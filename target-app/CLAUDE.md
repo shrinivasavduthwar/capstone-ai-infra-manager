@@ -9,11 +9,15 @@ ai-infra-manager to observe and control. Keep it simple. Shared names are in
 
 ```
 main.py           All endpoints + /metrics + CRASH_ON_START flag
-requirements.txt
-Dockerfile        One file; ARG BASE_IMAGE selects normal or vulnerable base
+requirements.txt  Pinned deps (Python 3.12 image)
+requirements-old.txt  Old deps for v1-vulnerable only (Python 3.8 base)
+Dockerfile        One file; ARGs BASE_IMAGE, REQS, APP_VERSION, CRASH_ON_START
 build.sh          Builds + pushes v1, v2-broken, v1-leaky, v1-vulnerable (linux/amd64)
 web.yaml          Namespace demo + Deployment + NodePort Service + ServiceMonitor
+monitoring-values.yaml  Helm values for kube-prometheus-stack on k3s
+lib.sh            Shared names + helpers (.state, run-with-echo, ssh) for the scripts
 setup.sh          AWS + k3s + Prometheus + worker ASG + S3 + deploy, run in stages
+                  (DRY_RUN=1 prints changing commands only)
 teardown.sh       Deletes every AWS resource tagged project=capstone
 faults.sh         Failure scenarios for demos and recovery-time tests
 ```
@@ -107,7 +111,16 @@ so later stages and `teardown.sh` can find them. Script must be safe to re-run.
 - Prometheus: persistent volume via k3s `local-path`, limited retention, resource limits.
   k3s-irrelevant targets/alerts (kube-controller-manager, kube-scheduler, kube-proxy,
   etcd) are disabled in the Helm values.
-- Prices (EC2, EBS, public IPv4) are fetched from the AWS Pricing API, never guessed.
+- Prices (EC2, EBS, public IPv4) are fetched from the AWS Pricing API, never guessed
+  (`./setup.sh prices`).
+- Pinned versions: k3s `v1.37.2+k3s1` (server and workers must match),
+  kube-prometheus-stack chart `93.3.0`.
+- Worker nodes join with `--node-name <EC2 instance id>` and label `capstone/role=worker`,
+  so the manager maps node ↔ instance directly. Workers get no IAM instance profile.
+- Budget uses `IncludeCredit=false` so alerts fire on real spend, not spend after credits.
+- Trivy on `v1` still lists many Debian CVEs (mostly unfixed upstream); `v1-vulnerable`
+  differs by CRITICAL findings, EOSL OS and old Python packages. The security agent should
+  judge on CRITICAL / EOSL / fix-available, not raw totals.
 
 ## Rules
 

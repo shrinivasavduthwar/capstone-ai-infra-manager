@@ -1,0 +1,64 @@
+# Helm values for kube-prometheus-stack (release "mon", namespace "monitoring") on k3s.
+
+# Pick up every ServiceMonitor/PodMonitor in the cluster (e.g. demo/web), not only
+# ones labelled for this Helm release.
+prometheus:
+  prometheusSpec:
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    # Keep data across pod restarts (needed for overnight data collection).
+    retention: 15d
+    retentionSize: 8GB
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: local-path   # built into k3s; the volume lives on the server's disk
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 10Gi
+    resources:
+      requests: {cpu: 200m, memory: 512Mi}
+      limits: {memory: 1536Mi}
+
+# k3s runs these components inside the k3s binary, so there is nothing to scrape.
+# Disabling them avoids permanently "down" targets and noisy alerts.
+kubeControllerManager: {enabled: false}
+kubeScheduler: {enabled: false}
+kubeProxy: {enabled: false}
+kubeEtcd: {enabled: false}
+defaultRules:
+  rules:
+    etcd: false
+    kubeControllerManager: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    kubeProxy: false
+
+# Alerts are handled by our own agents; Alertmanager is not needed.
+alertmanager:
+  enabled: false
+
+grafana:
+  persistence:
+    enabled: false   # dashboards come from the chart; nothing to keep
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 256Mi}
+
+prometheusOperator:
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 256Mi}
+
+kube-state-metrics:
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {memory: 256Mi}
+
+prometheus-node-exporter:
+  resources:
+    requests: {cpu: 20m, memory: 32Mi}
+    limits: {memory: 128Mi}
