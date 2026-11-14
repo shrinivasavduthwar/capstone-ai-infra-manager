@@ -118,9 +118,27 @@ Utilisation = forecast cores / (replicas × 0.2 cores request) is derived afterw
 
 ## Python environment
 
-Use `uv` to create a Python **3.12** venv at `ai-infra-manager/.venv` (WSL's system
-Python is 3.14, too new for some ML wheels). Example:
-`uv venv --python 3.12 .venv && uv pip install -r requirements.txt`.
+Use `uv` (`~/.local/bin/uv` in WSL) for a Python **3.12** venv (WSL's system Python is
+3.14, too new for some ML wheels). The venv lives on the **WSL filesystem** at
+`~/venvs/ai-infra-manager`; `ai-infra-manager/.venv` is a symlink to it. On `/mnt/d`
+imports and installs were 5-10x slower (import 33 s, install 114 s vs 10 s).
+Recreate: `uv venv --python 3.12 ~/venvs/ai-infra-manager && ln -s ~/venvs/ai-infra-manager .venv
+&& uv pip install --python .venv/bin/python -r requirements.txt`.
+Run everything as `.venv/bin/python -m ...` from `ai-infra-manager/`.
+Local Postgres: `docker compose up -d`. Prometheus: `scripts/prom-forward.sh` (localhost:9090).
+
+## actions.py behaviour (Day 2)
+
+- `execute(action, params, requested_by="human"|"agent"|"verifier", ...)` is the only entry point.
+- Order of checks: guardrails → mode → cooldown → run (or dry run). A guardrail refusal
+  wins over everything. Agents in `manual`/`recommend` mode get status `recommended`
+  (stored, not run); humans may always request. Cooldown counts only successful,
+  non-dry-run changes (not `wait`); `skip_cooldown=True` is for the verifier's rollback only.
+- Every request (also refused) is a row in `actions` and a JSON object in
+  `s3://<audit bucket>/actions/YYYY/MM/DD/HHMMSS-<id>-<action>.json`.
+- scale_nodes is ±1 per call. −1 drains the emptiest worker (evictions, 180 s timeout,
+  uncordons on failure), then `terminate-instance-in-auto-scaling-group` with decrement,
+  then deletes the node object.
 
 ## Security scanning
 

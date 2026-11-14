@@ -1,0 +1,286 @@
+"""THE ONLY CODE THAT CHANGES INFRASTRUCTURE.
+
+Every request goes through execute(), which:
+  1. checks the action and its parameters against the guardrails (pods 1-10, nodes 0-2)
+  2. checks the mode: agents only act in "autonomous" mode, otherwise the request is
+     stored as a recommendation; humans can always request (still guarded)
+  3. checks the 120 s cooldown since the last real infrastructure change
+  4. runs it (or only describes it when DRY_RUN is on)
+  5. stores the request and its result in PostgreSQL and in the S3 audit bucket
+     (also refused requests, so the audit trail is complete)
+
+Verification after 60 s and rollback-if-worse come with the agent loop (Day 4).
+
+CLI (for tests/demos):
+  python -m core.actions scale_pods replicas=4 [--dry-run] [--as agent]
+  python -m core.actions scale_nodes delta=-1 --dry-run
+  python -m core.actions state
+"""
+
+import json
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+
+import boto3
+from kubernetes import client
+
+from core.config import ALLOWED_ACTIONS, settings
+from core.db import Action, get_session
+from core.metrics import core_api
+from core.schemas import ActionResult
+
+NS, DEP = settings.k8s_namespace, settings.k8s_deployment
+SESSION_FACTORY = None          # tests replace this with a SQLite session factory
+
+
+class Rejected(Exception):
+    """A guardrail, the mode or the cooldown refused the request."""
+
+
+# ===================== pure rules (no cluster needed, unit-tested) =====================
+
+def _int(params: dict, key: str) -> int:
+    value = params.get(key)
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise Rejected(f"'{key}' must be an integer, got {value!r}")
+    return value
+
+
+def check_guardrails(action: str, params: dict, state: dict) -> None:
+    """Raise Rejected if the request breaks a rule. `state` is the current cluster state."""
+    if action not in ALLOWED_ACTIONS:
+        raise Rejected(f"unknown action '{action}' (allowed: {', '.join(ALLOWED_ACTIONS)})")
+    allowed_params = {"scale_pods": {"replicas"}, "scale_nodes": {"delta"},
+                      "restart_pod": {"pod"}, "rollback": set(), "wait": {"seconds"}}[action]
+    extra = set(params) - allowed_params
+    if extra:
+        raise Rejected(f"unexpected parameters for {action}: {sorted(extra)}")
+
+    if action == "scale_pods":
+        replicas = _int(params, "replicas")
+        if not settings.min_pods <= replicas <= settings.max_pods:
+            raise Rejected(f"replicas={replicas} outside guardrail {settings.min_pods}-{settings.max_pods}")
+    elif action == "scale_nodes":
+        delta = _int(params, "delta")
+        if delta not in (1, -1):
+            raise Rejected("scale_nodes changes one node at a time (delta must be +1 or -1)")
+        target = state["asg_desired"] + delta
+        if not settings.min_nodes <= target <= settings.max_nodes:
+            raise Rejected(f"worker nodes would become {target}, outside guardrail "
+                           f"{settings.min_nodes}-{settings.max_nodes}")
+    elif action == "restart_pod":
+        pod = params.get("pod")
+        if pod is not None and not (isinstance(pod, str) and pod.startswith(f"{DEP}-")):
+            raise Rejected(f"restart_pod only restarts '{DEP}-*' pods, got {pod!r}")
+    elif action == "wait" and "seconds" in params:
+        if not 0 <= _int(params, "seconds") <= 300:
+            raise Rejected("wait seconds must be 0-300")
+
+
+def mode_allows(requested_by: str, mode: str) -> bool:
+    """Humans may always ask. Agents only act alone in autonomous mode."""
+    return requested_by != "agent" or mode == "autonomous"
+
+
+def cooldown_remaining(last_change: datetime | None, now: datetime) -> float:
+    if last_change is None:
+        return 0.0
+    if last_change.tzinfo is None:                     # SQLite returns naive UTC
+        last_change = last_change.replace(tzinfo=timezone.utc)
+    return max(0.0, settings.cooldown_seconds - (now - last_change).total_seconds())
+
+
+def last_real_change(session) -> datetime | None:
+    """Time of the last successful, non-dry-run change (wait does not count)."""
+    row = (session.query(Action)
+           .filter(Action.status == "success", Action.dry_run.is_(False), Action.action != "wait")
+           .order_by(Action.ts.desc()).first())
+    return row.ts if row else None
+
+
+# ===================== cluster state and the real operations =====================
+
+def apps_api() -> client.AppsV1Api:
+    core_api()                                         # loads kube config once
+    return client.AppsV1Api()
+
+
+def asg_client():
+    return boto3.client("autoscaling", region_name=settings.aws_region)
+
+
+def get_state() -> dict:
+    dep = apps_api().read_namespaced_deployment(DEP, NS)
+    group = asg_client().describe_auto_scaling_groups(
+        AutoScalingGroupNames=[settings.asg_name])["AutoScalingGroups"][0]
+    return {
+        "replicas_spec": dep.spec.replicas,
+        "replicas_available": dep.status.available_replicas or 0,
+        "image": dep.spec.template.spec.containers[0].image,
+        "revision": (dep.metadata.annotations or {}).get("deployment.kubernetes.io/revision"),
+        "asg_desired": group["DesiredCapacity"],
+        "asg_instances": [i["InstanceId"] for i in group["Instances"]],
+    }
+
+
+def do_scale_pods(params, state):
+    apps_api().patch_namespaced_deployment_scale(DEP, NS, {"spec": {"replicas": params["replicas"]}})
+    return f"scaled {DEP} {state['replicas_spec']} -> {params['replicas']} replicas"
+
+
+def do_restart_pod(params, state):
+    pods = core_api().list_namespaced_pod(NS, label_selector=f"app={DEP}").items
+    if params.get("pod"):
+        pod = next((p for p in pods if p.metadata.name == params["pod"]), None)
+        if pod is None:
+            raise Rejected(f"pod {params['pod']} not found in {NS}")
+    else:                                              # most restarts, then oldest
+        pod = max(pods, key=lambda p: (sum(c.restart_count for c in (p.status.container_statuses or [])),
+                                       -p.metadata.creation_timestamp.timestamp()))
+    core_api().delete_namespaced_pod(pod.metadata.name, NS)
+    return f"deleted pod {pod.metadata.name}; the Deployment creates a replacement"
+
+
+def do_rollback(params, state):
+    """Like `kubectl rollout undo`: copy the previous ReplicaSet's pod template."""
+    rev = "deployment.kubernetes.io/revision"
+    sets = [rs for rs in apps_api().list_namespaced_replica_set(NS, label_selector=f"app={DEP}").items
+            if any(o.kind == "Deployment" and o.name == DEP for o in rs.metadata.owner_references or [])]
+    sets.sort(key=lambda rs: int(rs.metadata.annotations.get(rev, 0)), reverse=True)
+    if len(sets) < 2:
+        raise Rejected("no previous revision to roll back to")
+    previous = sets[1]
+    template = previous.spec.template
+    template.metadata.labels.pop("pod-template-hash", None)
+    dep = apps_api().read_namespaced_deployment(DEP, NS)
+    dep.spec.template = template
+    apps_api().replace_namespaced_deployment(DEP, NS, dep)
+    return (f"rolled back to revision {previous.metadata.annotations.get(rev)} "
+            f"(image {template.spec.containers[0].image})")
+
+
+def do_scale_nodes(params, state):
+    asg = asg_client()
+    if params["delta"] == 1:
+        asg.set_desired_capacity(AutoScalingGroupName=settings.asg_name,
+                                 DesiredCapacity=state["asg_desired"] + 1, HonorCooldown=False)
+        return f"ASG desired {state['asg_desired']} -> {state['asg_desired'] + 1}"
+    # -1: drain the emptiest Ready worker, then terminate exactly that instance.
+    workers = [n for n in core_api().list_node(label_selector="capstone/role=worker").items
+               if n.metadata.name in state["asg_instances"]]
+    if not workers:
+        raise Rejected("no worker node in the ASG to remove")
+    pods_on = lambda n: [p for p in core_api().list_pod_for_all_namespaces(
+        field_selector=f"spec.nodeName={n}").items
+        if not any(o.kind == "DaemonSet" for o in p.metadata.owner_references or [])]
+    node = min(workers, key=lambda n: len(pods_on(n.metadata.name))).metadata.name
+    core_api().patch_node(node, {"spec": {"unschedulable": True}})            # cordon
+    for p in pods_on(node):                                                    # drain
+        core_api().create_namespaced_pod_eviction(p.metadata.name, p.metadata.namespace,
+            client.V1Eviction(metadata=client.V1ObjectMeta(name=p.metadata.name,
+                                                           namespace=p.metadata.namespace)))
+    deadline = time.time() + 180
+    while pods_on(node):
+        if time.time() > deadline:
+            core_api().patch_node(node, {"spec": {"unschedulable": False}})   # undo cordon
+            raise RuntimeError(f"drain of {node} timed out after 180 s; node uncordoned")
+        time.sleep(5)
+    asg.terminate_instance_in_auto_scaling_group(InstanceId=node, ShouldDecrementDesiredCapacity=True)
+    core_api().delete_node(node)
+    return f"drained and terminated worker {node}; ASG desired {state['asg_desired']} -> {state['asg_desired'] - 1}"
+
+
+def do_wait(params, state):
+    return "no change (wait)"
+
+
+OPERATIONS = {"scale_pods": do_scale_pods, "restart_pod": do_restart_pod, "rollback": do_rollback,
+              "scale_nodes": do_scale_nodes, "wait": do_wait}
+
+
+# ===================== audit =====================
+
+def audit_to_s3(row: Action) -> str:
+    key = f"actions/{row.ts:%Y/%m/%d}/{row.ts:%H%M%S}-{row.id}-{row.action}.json"
+    body = {c.name: getattr(row, c.name) for c in Action.__table__.columns}
+    boto3.client("s3", region_name=settings.aws_region).put_object(
+        Bucket=settings.audit_bucket, Key=key, ContentType="application/json",
+        Body=json.dumps(body, default=str, indent=2).encode())
+    return key
+
+
+# ===================== the one entry point =====================
+
+def execute(action: str, params: dict | None = None, requested_by: str = "human",
+            decision_id: int | None = None, mode: str | None = None, dry_run: bool | None = None,
+            skip_cooldown: bool = False) -> ActionResult:
+    """Run one action through all checks. Never raises for a refused or failed action."""
+    params = dict(params or {})
+    mode = mode or settings.mode
+    dry_run = settings.dry_run if dry_run is None else dry_run
+    now = datetime.now(timezone.utc)
+    row = Action(ts=now, decision_id=decision_id, action=str(action), params=params,
+                 requested_by=requested_by, mode=mode, dry_run=dry_run, status="failed", message="")
+
+    with get_session(SESSION_FACTORY) as session:
+        try:
+            state = get_state()
+            row.before = state
+            check_guardrails(action, params, state)
+            if not mode_allows(requested_by, mode):
+                row.status = "recommended"
+                row.message = f"mode '{mode}': stored as a recommendation, not executed"
+            else:
+                wait_s = 0.0 if (skip_cooldown or action == "wait") else \
+                    cooldown_remaining(last_real_change(session), now)
+                if wait_s > 0:
+                    raise Rejected(f"cooldown: {wait_s:.0f} s left of {settings.cooldown_seconds} s")
+                if dry_run:
+                    row.status = "dry_run"
+                    row.message = f"DRY RUN: would run {action} {params}"
+                else:
+                    row.message = OPERATIONS[action](params, state)
+                    row.status = "success"
+                    row.after = get_state()
+        except Rejected as e:
+            row.status, row.message = "rejected", str(e)
+        except Exception as e:                                  # API errors etc.
+            row.status, row.message = "failed", f"{type(e).__name__}: {e}"
+
+        session.add(row)
+        session.commit()                                        # gets row.id
+        try:
+            row.s3_key = audit_to_s3(row)
+        except Exception as e:
+            row.message += f" | S3 audit failed: {type(e).__name__}"
+        session.commit()
+
+        return ActionResult(action_id=row.id, action=action if action in ALLOWED_ACTIONS else "wait",
+                            params=params, status=row.status, before=row.before, after=row.after,
+                            message=row.message, ts=row.ts)
+
+
+def _parse_cli(argv):
+    action, params, kwargs = argv[0], {}, {}
+    for arg in argv[1:]:
+        if arg == "--dry-run":
+            kwargs["dry_run"] = True
+        elif arg == "--as":
+            continue
+        elif argv[argv.index(arg) - 1] == "--as":
+            kwargs["requested_by"] = arg
+        elif "=" in arg:
+            key, value = arg.split("=", 1)
+            params[key] = int(value) if value.lstrip("-").isdigit() else value
+    return action, params, kwargs
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["state"]:
+        print(json.dumps(get_state(), indent=2))
+    elif len(sys.argv) > 1:
+        action, params, kwargs = _parse_cli(sys.argv[1:])
+        print(execute(action, params, **kwargs).model_dump_json(indent=2))
+    else:
+        print(__doc__)
