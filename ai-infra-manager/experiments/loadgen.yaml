@@ -1,0 +1,148 @@
+# Overnight data collection, all inside the cluster (runs without the laptop).
+#   - locust:         headless Locust, mixed_night shape, hitting web.demo ClusterIP
+#   - replica-cycler: changes demo/web replicas 2..6 every 30-60 min
+# The two ConfigMaps with the Python files are created by collection.sh from
+# locustfile.py and cycler.py. Apply with:  ./experiments/collection.sh start
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: loadgen
+  labels:
+    project: capstone
+---
+# Pause/resume switch for the cycler (collection.sh pause|resume edits it).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cycler-control
+  namespace: loadgen
+data:
+  paused: "false"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: locust
+  namespace: loadgen
+  labels: {app: locust}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: locust}
+  template:
+    metadata:
+      labels: {app: locust}
+    spec:
+      containers:
+        - name: locust
+          image: locustio/locust:2.47.0
+          # WARNING level: Locust logs every user-count change at INFO, which would
+          # rotate away our segment lines (printed directly) over a 12-hour run.
+          args: ["-f", "/mnt/locust/locustfile.py", "--headless", "--only-summary", "--loglevel", "WARNING",
+                 "--host", "http://web.demo.svc.cluster.local"]
+          env:
+            - {name: LOAD_SHAPE, value: mixed_night}
+            - {name: BASE_USERS, value: "5"}
+            # 20 users measured ~0.40 cores (2026-11-14); 60 users ~1.2 cores saturates
+            # 2-3 replicas at peaks while staying under the node's 2 vCPUs.
+            - {name: PEAK_USERS, value: "60"}
+            - {name: SEED, value: "42"}
+          # Small request so 6 web replicas still fit on the 2-vCPU server;
+          # the limit stops Locust from starving the app.
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - {name: locustfile, mountPath: /mnt/locust}
+      volumes:
+        - name: locustfile
+          configMap: {name: locustfile}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: replica-cycler
+  namespace: loadgen
+---
+# Least privilege: only the scale subresource of demo/web ...
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: web-scaler
+  namespace: demo
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale"]
+    resourceNames: ["web"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: replica-cycler-web-scaler
+  namespace: demo
+subjects:
+  - {kind: ServiceAccount, name: replica-cycler, namespace: loadgen}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: web-scaler}
+---
+# ... and read-only access to its own pause switch.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cycler-control-reader
+  namespace: loadgen
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["cycler-control"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: replica-cycler-control
+  namespace: loadgen
+subjects:
+  - {kind: ServiceAccount, name: replica-cycler, namespace: loadgen}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: cycler-control-reader}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: replica-cycler
+  namespace: loadgen
+  labels: {app: replica-cycler}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: replica-cycler}
+  template:
+    metadata:
+      labels: {app: replica-cycler}
+    spec:
+      serviceAccountName: replica-cycler
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+      containers:
+        - name: cycler
+          image: python:3.12.16-slim
+          command: ["python", "-u", "/mnt/cycler/cycler.py"]
+          env:
+            - {name: MIN_REPLICAS, value: "2"}
+            - {name: MAX_REPLICAS, value: "6"}
+            - {name: MIN_WAIT_MINUTES, value: "30"}
+            - {name: MAX_WAIT_MINUTES, value: "60"}
+            - {name: INITIAL_DELAY_SECONDS, value: "120"}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - {name: cycler, mountPath: /mnt/cycler}
+      volumes:
+        - name: cycler
+          configMap: {name: cycler}

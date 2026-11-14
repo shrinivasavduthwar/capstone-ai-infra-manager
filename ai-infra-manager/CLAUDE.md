@@ -96,6 +96,26 @@ Measured with `faults.sh` on 2026-11-14 (use these when building the failure/sec
   source_ip 30 s later (smoothed over the 1-minute window).
 A new ServiceMonitor takes ~1-2 minutes before Prometheus scrapes it.
 
+## Forecasting target (decided Day 2)
+
+Forecast **demand**, not per-pod utilisation: total CPU cores used by `web`
+(`sum(rate(container_cpu_usage_seconds_total{namespace="demo",pod=~"web-.*",container!=""}[1m]))`)
+and request rate. Replicas change during collection (cycler) and during operation,
+so per-pod utilisation jumps whenever the pod count changes even if demand does not.
+Utilisation = forecast cores / (replicas × 0.2 cores request) is derived afterwards.
+
+## Training data collection (Day 2)
+
+- In-cluster, runs without the laptop: `experiments/collection.sh start|pause|resume|stop|status`.
+- Locust (`experiments/locustfile.py`, shape `mixed_night`, seed 42, 5–60 users) hits
+  `web.demo.svc.cluster.local`. Segment changes are JSON lines in the Locust pod log.
+- Replica cycler (`experiments/cycler.py`) sets `demo/web` to 2–6 replicas every 30–60 min.
+  Its ServiceAccount can only get/patch `deployments/scale` of `demo/web` and read
+  `loadgen/cycler-control`. **Pause it before any manual or manager scaling test.**
+- `experiments/results/collection_log.csv` has every start/pause/resume/stop (UTC).
+  Exclude paused windows from training data. Run 1 started 2026-11-14T18:59:00Z.
+- Single node (2 vCPU): 6 web replicas + Locust + monitoring request 1850m of 2000m CPU.
+
 ## Python environment
 
 Use `uv` to create a Python **3.12** venv at `ai-infra-manager/.venv` (WSL's system
