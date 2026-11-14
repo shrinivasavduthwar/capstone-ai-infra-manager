@@ -36,6 +36,9 @@ defaultRules:
     kubeSchedulerAlerting: false
     kubeSchedulerRecording: false
     kubeProxy: false
+  disabled:
+    # Alertmanager is disabled on purpose (below), so this alert would always fire.
+    PrometheusNotConnectedToAlertmanagers: true
 
 # Alerts are handled by our own agents; Alertmanager is not needed.
 alertmanager:
@@ -44,9 +47,9 @@ alertmanager:
 grafana:
   persistence:
     enabled: false   # dashboards come from the chart; nothing to keep
-  resources:
-    requests: {cpu: 50m, memory: 128Mi}
-    limits: {memory: 256Mi}
+  resources:   # 256Mi was OOMKilled at startup; idle use measured at 419Mi (2026-11-14)
+    requests: {cpu: 50m, memory: 384Mi}
+    limits: {memory: 768Mi}
 
 prometheusOperator:
   resources:

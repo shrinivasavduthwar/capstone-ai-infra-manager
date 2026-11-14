@@ -211,12 +211,23 @@ stage_kubeconfig() {
 stage_monitoring() {
   helm repo add prometheus-community https://prometheus-community.github.io/helm-charts >/dev/null 2>&1 || true
   helm repo update prometheus-community >/dev/null
+  # Download the chart once (with retries) and install from the local file:
+  # the GitHub release download sometimes times out.
+  local cache="$HOME/.cache/capstone-charts" chart
+  chart="$cache/kube-prometheus-stack-$CHART_VERSION.tgz"
+  mkdir -p "$cache"
+  for i in 1 2 3 4; do
+    [[ -f "$chart" ]] && break
+    timeout 120 helm pull prometheus-community/kube-prometheus-stack --version "$CHART_VERSION" -d "$cache" \
+      || { echo "  chart download failed (try $i), retrying"; sleep 10; }
+  done
+  [[ -f "$chart" ]] || die "could not download kube-prometheus-stack $CHART_VERSION"
   local pw; pw=$(state_get GRAFANA_PASSWORD)
   [[ -n "$pw" ]] || { pw=$(openssl rand -hex 12); state_set GRAFANA_PASSWORD "$pw"; }
   local secret; secret=$(mktemp); chmod 600 "$secret"
   echo "grafana: {adminPassword: \"$pw\"}" > "$secret"   # kept out of the printed command
   log "Installing kube-prometheus-stack $CHART_VERSION (5-10 minutes)"
-  run helm upgrade --install mon prometheus-community/kube-prometheus-stack --version "$CHART_VERSION" \
+  run helm upgrade --install mon "$chart" \
     --namespace monitoring --create-namespace -f monitoring-values.yaml -f "$secret" --wait --timeout 15m
   rm -f "$secret"
   kubectl -n monitoring get pods,pvc
