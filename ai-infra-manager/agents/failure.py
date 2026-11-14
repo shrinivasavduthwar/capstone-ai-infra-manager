@@ -66,7 +66,9 @@ def pod_findings(obs: dict, now: datetime) -> list[dict]:
         name, status = pod["metadata"]["name"], pod.get("status", {})
         if status.get("phase") == "Failed" and status.get("reason") == "Evicted":
             msg = status.get("message", "")
-            disk = "ephemeral-storage" in msg or "emptyDir" in msg
+            # kubelet: 'Usage of EmptyDir volume "data" exceeds the limit "200Mi"' or
+            # '... ephemeral local storage ...' / 'low on resource: ephemeral-storage'
+            disk = any(word in msg.lower() for word in ("emptydir", "ephemeral"))
             out.append(finding("evicted_disk_full" if disk else "evicted", name,
                                {"message": msg[:200], "node": pod["spec"].get("nodeName")},
                                ts(status.get("startTime")) or now))
