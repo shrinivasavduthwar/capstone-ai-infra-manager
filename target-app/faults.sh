@@ -59,9 +59,8 @@ case "$scenario" in
     echo "stopped worker $iid (k8s node name is the instance id)"
     ;;
 
-  reset)
-    run kubectl -n "$NS" set image deploy/web "web=$IMAGE_REPO:v1"
-    run kubectl -n "$NS" scale deploy/web --replicas=3
+  reset)           # re-apply web.yaml: image v1, 3 replicas, original spec
+    run kubectl apply -f web.yaml
     k rollout status deploy/web --timeout=180s
     run kubectl -n "$NS" delete pods --field-selector=status.phase=Failed --ignore-not-found
     k get pods -l app=web

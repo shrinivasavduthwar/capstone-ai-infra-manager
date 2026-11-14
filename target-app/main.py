@@ -5,6 +5,7 @@ Every endpoint is deliberately simple so its effect is easy to explain.
 """
 
 import json
+import logging
 import os
 import sys
 import time
@@ -26,6 +27,15 @@ if os.getenv("CRASH_ON_START", "false").lower() == "true":
     sys.exit(1)
 
 app = FastAPI(title="target-app", version=APP_VERSION)
+
+# One JSON line per login attempt. logging holds a lock per record, so lines from
+# parallel requests never merge (print() could interleave text and newline).
+login_log = logging.getLogger("login")
+_handler = logging.StreamHandler(sys.stdout)
+_handler.setFormatter(logging.Formatter("%(message)s"))
+login_log.addHandler(_handler)
+login_log.setLevel(logging.INFO)
+login_log.propagate = False
 
 # ---------- Prometheus metrics ----------
 # http_requests_total{handler,method,status} and
@@ -126,14 +136,14 @@ def login(body: LoginRequest, request: Request, response: Response):
         LOGIN_FAILURES.labels(source_ip=ip).inc()
         response.status_code = 401
     # One JSON line per attempt (never logs the password).
-    print(json.dumps({
+    login_log.info(json.dumps({
         "time": datetime.now(timezone.utc).isoformat(),
         "event": "login",
         "username": body.username,
         "source_ip": ip,
         "success": success,
         "pod": POD_NAME,
-    }), flush=True)
+    }))
     return {"success": success}
 
 

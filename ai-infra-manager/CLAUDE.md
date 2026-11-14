@@ -82,6 +82,18 @@ collect → monitoring → failure / cost / security → recovery → decision �
 - Login failures: `sum by (source_ip) (rate(login_failures_total{namespace="demo"}[1m]))`
 
 All queries above except the disk one were checked against the live cluster on 2026-11-14.
+
+Measured with `faults.sh` on 2026-11-14 (use these when building the failure/security agents):
+- **kill-pod does not increase restarts**: a deleted pod is replaced by a *new* pod.
+  Detect it via `min_over_time(kube_deployment_status_replicas_available[...])` dropping
+  below `spec.replicas`, or `kube_pod_created` (new pod in the last N minutes).
+  Restarts only rise for crashes/OOMKilled inside an existing pod.
+- **Login counters reset when pods are replaced** (they live in each pod).
+  `increase()` / `rate()` miss whatever happened before a new pod's first scrape: after a
+  reset, 600 sent failures showed as `increase(...[10m]) ≈ 159`. Treat brute-force numbers
+  as a lower bound; the app's JSON login log lines are the exact record.
+- Brute-force (300 failures in ~9 s) gave `rate(login_failures_total[1m]) ≈ 0.16/s` per
+  source_ip 30 s later (smoothed over the 1-minute window).
 A new ServiceMonitor takes ~1-2 minutes before Prometheus scrapes it.
 
 ## Python environment

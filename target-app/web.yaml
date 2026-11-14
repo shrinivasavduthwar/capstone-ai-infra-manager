@@ -34,7 +34,7 @@ spec:
       containers:
         - name: web
           image: shrinivas02/web:v1
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always   # tags are rebuilt in place; always fetch the current one
           ports:
             - name: http
               containerPort: 8000
