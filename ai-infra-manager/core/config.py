@@ -43,6 +43,25 @@ class Settings(BaseSettings):
     cooldown_seconds: int = 120
     verify_after_seconds: int = 60
 
+    # Monitoring thresholds: (warning, critical). A value >= threshold gets that status.
+    th_cpu_util: tuple[float, float] = (0.70, 0.90)        # cores used / cores requested
+    th_mem_util: tuple[float, float] = (0.80, 0.90)        # memory / (replicas x 256Mi limit)
+    th_p95_latency: tuple[float, float] = (0.25, 0.30)     # seconds; SLA is 300 ms
+    th_data_disk: tuple[float, float] = (0.70, 0.90)       # fullest /data / 200Mi emptyDir limit
+    th_node_disk: tuple[float, float] = (0.80, 0.90)       # root disk used fraction
+    th_node_cpu: tuple[float, float] = (0.80, 0.95)        # node CPU busy fraction
+    th_login_fail_rate: tuple[float, float] = (0.5, 2.0)   # failures/s from one source IP
+    pod_memory_limit_bytes: int = 256 * 1024 * 1024
+    data_disk_limit_bytes: int = 200 * 1024 * 1024
+    sla_p95_seconds: float = 0.30
+
+    # Failure detection
+    replica_dip_seconds: int = 60          # available < desired this long (no planned change) = failure
+    new_pod_window_seconds: int = 120      # pods younger than this, created without a planned change
+    planned_change_window_seconds: int = 180   # deployment spec changes within this window are planned
+    recent_image_change_minutes: int = 30  # current ReplicaSet younger than this = "new image"
+    node_join_grace_seconds: int = 300     # ASG instance without a k8s node for longer = missing
+
     @model_validator(mode="after")
     def check_limits(self):
         if not (1 <= self.min_pods <= self.max_pods):

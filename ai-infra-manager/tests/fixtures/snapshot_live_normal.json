@@ -1,0 +1,33 @@
+{
+  "ts": "2026-11-14T20:53:53.386334+00:00",
+  "errors": {},
+  "cpu_cores": 0.44834371349029206,
+  "cpu_util": 0.74723952248382,
+  "memory_bytes": 133349376.0,
+  "request_rate": 21.466666666666665,
+  "p95_latency": 0.0997610294117647,
+  "net_rx_bytes": 9998.829730893714,
+  "net_tx_bytes": 757625.1263347265,
+  "replicas": 3.0,
+  "replicas_spec": 3.0,
+  "restarts": 0.0,
+  "node_disk_used_frac": 0.24737115558053513,
+  "node_cpu_busy": 0.3256666666666813,
+  "login_failures_by_ip": {
+    "198.51.100.77": 0.0,
+    "10.42.0.26": 0.0,
+    "10.42.0.30": 0.1111111111111111
+  },
+  "data_disk_bytes": {
+    "web-56d74b86c6-754qj": 4096,
+    "web-56d74b86c6-g6p7d": 4096,
+    "web-56d74b86c6-h94lm": 4096
+  },
+  "worker_nodes": {
+    "asg_desired": 0,
+    "asg_in_service": 0,
+    "k8s_ready": 0
+  },
+  "ec2_server_cpu": 30.64,
+  "data_disk_max_bytes": 4096
+}
