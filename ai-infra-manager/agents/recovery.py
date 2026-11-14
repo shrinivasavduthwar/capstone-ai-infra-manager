@@ -1,0 +1,149 @@
+"""Recovery agent: turns failures into PROPOSED actions with reasons.
+
+It never changes anything and must never import core.actions (a test checks this).
+The decision agent (Day 4) decides; core.actions executes.
+
+Rules
+  crash_loop       image changed recently -> rollback; otherwise restart_pod (low confidence)
+  image_pull       image changed recently -> rollback; otherwise wait for a human
+  oom_killed       repeated (>= 2 restarts or >= 2 pods): new image -> rollback, else restart_pod;
+                   a single OOM -> wait (the kubelet already restarted the container)
+  evicted*         restart_pod on the evicted pod (removes the Failed pod; the
+                   ReplicaSet has already started a replacement)
+  node_not_ready / node_missing
+                   scale_nodes +1, plus a follow-up to clean up the dead node
+  high_latency     scale_pods replicas + 1 (scale_nodes +1 if pods are at the maximum)
+  replica_dip      pod_replaced and back to desired -> wait (self-healed);
+                   stuck -> wait + ask a human (cause unknown)
+"""
+
+from core.config import settings
+from core.schemas import AgentReport
+
+PRIORITY = {"rollback": 0, "scale_nodes": 1, "restart_pod": 2, "scale_pods": 3, "wait": 9}
+
+
+def proposal(action, params, reasons, failures, confidence, followup=None):
+    return {"action": action, "params": params, "reasons": reasons, "confidence": confidence,
+            "for_failures": [f"{f['type']}:{f['target']}" for f in failures],
+            "followup": followup}
+
+
+def image_change_reason(ctx):
+    return (f"image changed from {ctx['previous_image']} to {ctx['current_image']} "
+            f"(revision {ctx['current_revision']}, created {ctx['current_rs_created']}, "
+            f"< {settings.recent_image_change_minutes} min ago)")
+
+
+def propose(failures: list[dict], ctx: dict) -> list[dict]:
+    by_type: dict[str, list[dict]] = {}
+    for f in failures:
+        by_type.setdefault(f["type"], []).append(f)
+    out = []
+    recent_image = ctx.get("image_changed_recently", False)
+
+    crash = by_type.get("crash_loop", [])
+    if crash:
+        what = [f"{f['target']} in CrashLoopBackOff (restarts {f['evidence']['restarts']}, "
+                f"last exit code {f['evidence']['last_exit_code']})" for f in crash]
+        if recent_image:
+            out.append(proposal("rollback", {}, what + [image_change_reason(ctx),
+                                "the crash started with the new image, so the old image is the safe state"],
+                                crash, 0.9))
+        else:
+            out.append(proposal("restart_pod", {"pod": crash[0]["target"]}, what + [
+                "no recent image change, so a rollback would not help; a restart may clear a bad state"],
+                crash, 0.3, followup="check the container logs if it keeps crashing"))
+
+    pull = by_type.get("image_pull", [])
+    if pull:
+        what = [f"{f['target']}: {f['evidence']['reason']} for {f['evidence']['image']}" for f in pull]
+        if recent_image and ctx.get("previous_image"):
+            out.append(proposal("rollback", {}, what + [image_change_reason(ctx),
+                                "the new image cannot be pulled; the previous image is known to work"], pull, 0.9))
+        else:
+            out.append(proposal("wait", {}, what + ["no recent image change to roll back"], pull, 0.5,
+                                followup="a human should check the image name and registry"))
+
+    oom = by_type.get("oom_killed", [])
+    if oom:
+        restarts = max(f["evidence"]["restarts"] for f in oom)
+        what = [f"{f['target']} OOMKilled at {f['evidence']['oom_finished_at']} "
+                f"(limit {f['evidence']['memory_limit'] // 2**20} MiB, restarts {f['evidence']['restarts']})"
+                for f in oom]
+        repeated = restarts >= 2 or len(oom) >= 2
+        if repeated and recent_image:
+            out.append(proposal("rollback", {}, what + ["repeated OOM", image_change_reason(ctx),
+                                "a memory leak that arrived with the new image"], oom, 0.8))
+        elif repeated:
+            worst = max(oom, key=lambda f: f["evidence"]["restarts"])
+            out.append(proposal("restart_pod", {"pod": worst["target"]}, what + [
+                "repeated OOM without an image change: restart frees the leaked memory"], oom, 0.5,
+                followup="memory keeps growing: look for a leak or raise the limit"))
+        else:
+            out.append(proposal("wait", {}, what + ["single OOM: the kubelet already restarted the container"],
+                                oom, 0.6))
+
+    for kind in ("evicted_disk_full", "evicted"):
+        for f in by_type.get(kind, []):
+            reasons = [f"{f['target']} was evicted: {f['evidence']['message']}"]
+            if kind == "evicted_disk_full":
+                reasons.append(f"/data is limited to {settings.data_disk_limit_bytes // 2**20} MiB; "
+                               "the replacement pod starts with an empty /data")
+            out.append(proposal("restart_pod", {"pod": f["target"]},
+                                reasons + ["deleting the Failed pod cleans it up; the ReplicaSet "
+                                           "has already replaced it"], [f], 0.7))
+
+    dead = by_type.get("node_not_ready", []) + by_type.get("node_missing", [])
+    if dead:
+        out.append(proposal("scale_nodes", {"delta": 1}, [
+            f"{f['target']}: {f['type']} ({f['evidence'].get('reason') or f['evidence'].get('note')})"
+            for f in dead] + ["add a healthy worker so pods can move off the dead node",
+                              f"guardrail: at most {settings.max_nodes} workers; actions.py will refuse if full"],
+            dead, 0.7,
+            followup="clean up dead node(s) " + ", ".join(f["target"] for f in dead) +
+                     ": delete the Kubernetes node object and terminate that instance in the ASG. "
+                     "Not one of the 5 allowed actions yet, so a human must do it."))
+
+    slow = by_type.get("high_latency", [])
+    if slow:
+        p95 = slow[0]["evidence"]["p95_min_2m_seconds"]
+        replicas = ctx.get("replicas_spec") or 0
+        reason = f"p95 latency stayed above {settings.sla_p95_seconds}s for 2 minutes (lowest {p95}s)"
+        if replicas < settings.max_pods:
+            out.append(proposal("scale_pods", {"replicas": replicas + 1},
+                                [reason, f"add one pod: {replicas} -> {replicas + 1}"], slow, 0.7))
+        else:
+            out.append(proposal("scale_nodes", {"delta": 1},
+                                [reason, f"pods already at the maximum ({settings.max_pods}); add a node"], slow, 0.5))
+
+    dips = by_type.get("replica_dip", [])
+    if dips:
+        stuck = [f for f in dips if f["evidence"]["kind"] == "stuck"]
+        replaced = [f for f in dips if f["evidence"]["kind"] == "pod_replaced"]
+        if stuck:
+            f = stuck[0]["evidence"]
+            out.append(proposal("wait", {}, [f"{f['available']} of {f['desired']} replicas available "
+                                             f"for over {settings.replica_dip_seconds} s",
+                                             "cause not identified by another detector"], stuck, 0.4,
+                                followup="a human should check pending pods and events"))
+        if replaced:
+            healed = all(f["evidence"]["available"] >= f["evidence"]["desired"] for f in replaced)
+            out.append(proposal("wait", {}, [
+                f"pod replaced without a planned change: {', '.join(f['target'] for f in replaced)}",
+                "already back to the desired replica count, the Deployment healed itself" if healed
+                else "replacement still starting"], replaced, 0.8 if healed else 0.6))
+    return out
+
+
+def run(failure_report: AgentReport) -> AgentReport:
+    failures = failure_report.findings.get("failures", [])
+    ctx = failure_report.findings.get("context", {})
+    proposals = sorted(propose(failures, ctx), key=lambda p: (PRIORITY[p["action"]], -p["confidence"]))
+    top = proposals[0] if proposals else None
+    return AgentReport(
+        agent="recovery",
+        status=failure_report.status,
+        findings={"proposals": proposals, "failures_considered": len(failures)},
+        proposed_action={"action": top["action"], "params": top["params"]} if top else None,
+        confidence=top["confidence"] if top else 1.0)
