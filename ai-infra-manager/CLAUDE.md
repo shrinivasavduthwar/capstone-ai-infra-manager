@@ -71,10 +71,18 @@ collect → monitoring → failure / cost / security → recovery → decision �
 - Request rate: `sum(rate(http_requests_total{namespace="demo"}[1m]))`
 - p95 latency: `histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{namespace="demo"}[1m])) by (le))`
 - Network: `sum(rate(container_network_transmit_bytes_total{namespace="demo",pod=~"web-.*"}[1m]))` (+ receive)
-- Disk: `sum(container_fs_usage_bytes{namespace="demo",pod=~"web-.*"})` and node filesystem metrics
+- Disk: `container_fs_usage_bytes` returns **no data on k3s/containerd** (checked 2026-11-14).
+  Use instead:
+  - per-pod `/data` usage (emptyDir, limit 200Mi): kubelet stats via the API server,
+    `GET /api/v1/nodes/<node>/proxy/stats/summary` → `pods[].volume[name=="data"].usedBytes`
+    (also `pods[]."ephemeral-storage".usedBytes`)
+  - node disk: `1 - node_filesystem_avail_bytes{mountpoint="/",fstype!="rootfs"} / node_filesystem_size_bytes{mountpoint="/",fstype!="rootfs"}`
 - Replicas: `kube_deployment_status_replicas_available{namespace="demo",deployment="web"}`
 - Restarts: `sum(kube_pod_container_status_restarts_total{namespace="demo"})`
 - Login failures: `sum by (source_ip) (rate(login_failures_total{namespace="demo"}[1m]))`
+
+All queries above except the disk one were checked against the live cluster on 2026-11-14.
+A new ServiceMonitor takes ~1-2 minutes before Prometheus scrapes it.
 
 ## Python environment
 

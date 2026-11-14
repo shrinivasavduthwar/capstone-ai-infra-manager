@@ -299,6 +299,8 @@ stage_s3() {
 
 stage_app() {
   need EIP server
+  # The namespace must exist before the server can validate the objects inside it.
+  kubectl get namespace demo >/dev/null 2>&1 || run kubectl create namespace demo --save-config
   log "Validating web.yaml against the cluster"
   kubectl apply --dry-run=server -f web.yaml
   run kubectl apply -f web.yaml
