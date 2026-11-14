@@ -1,0 +1,190 @@
+"""Monitoring, failure and recovery agents, tested only with saved fixtures.
+Nothing here touches the cluster, AWS or Postgres.
+
+Run:  .venv/bin/python -m pytest -q tests/test_agents.py
+"""
+
+import ast
+import copy
+import json
+import subprocess
+import sys
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from agents import monitoring, recovery
+from agents.failure import FailureAgent
+
+ROOT = Path(__file__).resolve().parent.parent
+FIX = ROOT / "tests" / "fixtures"
+
+
+def load(name):
+    obs = json.loads((FIX / f"obs_{name}.json").read_text())
+    return obs, datetime.fromisoformat(obs["observed_at"])
+
+
+# fixture -> (failure types, failure status, recovery's top action)
+CASES = {
+    "healthy":                      (set(), "normal", None),
+    "crash_loop_new_image":         ({"crash_loop"}, "critical", "rollback"),
+    "crash_loop_old_image":         ({"crash_loop"}, "critical", "restart_pod"),
+    "oom_repeated_new_image":       ({"oom_killed"}, "critical", "rollback"),
+    "oom_repeated_no_image_change": ({"oom_killed"}, "critical", "restart_pod"),
+    "oom_single":                   ({"oom_killed"}, "critical", "wait"),
+    "oom_old":                      (set(), "normal", None),
+    "image_pull":                   ({"image_pull"}, "critical", "rollback"),
+    "evicted_disk_full":            ({"evicted_disk_full"}, "critical", "restart_pod"),
+    "evicted_other":                ({"evicted"}, "warning", "restart_pod"),
+    "node_not_ready":               ({"node_not_ready"}, "critical", "scale_nodes"),
+    "node_missing":                 ({"node_missing"}, "critical", "scale_nodes"),
+    "node_joining":                 (set(), "normal", None),
+    "replica_dip_stuck":            ({"replica_dip"}, "warning", "wait"),
+    "pod_replaced_kill_pod":        ({"replica_dip"}, "warning", "wait"),
+    "planned_scale_up":             (set(), "normal", None),
+    "high_latency":                 ({"high_latency"}, "critical", "scale_pods"),
+    "latency_short_spike":          (set(), "normal", None),
+}
+
+
+def test_every_fixture_has_a_case():
+    on_disk = {p.stem[4:] for p in FIX.glob("obs_*.json")} - {"live_normal"}
+    assert on_disk == set(CASES)
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_failure_detection_and_recovery(name):
+    types, status, top = CASES[name]
+    obs, now = load(name)
+    report = FailureAgent().run(obs, now)
+    assert {f["type"] for f in report.findings["failures"]} == types
+    assert report.status == status
+    for f in report.findings["failures"]:
+        assert set(f) >= {"type", "target", "evidence", "first_seen", "severity"}
+        assert f["first_seen"] <= now.isoformat()
+    rec = recovery.run(report)
+    assert (rec.proposed_action or {}).get("action") == top
+    for p in rec.findings["proposals"]:
+        assert p["reasons"] and p["for_failures"]
+
+
+def test_live_snapshot_of_the_running_cluster_is_failure_free():
+    obs = json.loads((FIX / "obs_live_normal.json").read_text())
+    report = FailureAgent().run(obs, datetime.fromisoformat(obs["observed_at"]))
+    assert report.status == "normal" and report.findings["failures"] == []
+
+
+# ---------- specific evidence ----------
+
+def test_crash_rollback_reasons_use_real_values():
+    obs, now = load("crash_loop_new_image")
+    rec = recovery.run(FailureAgent().run(obs, now))
+    text = " ".join(rec.findings["proposals"][0]["reasons"])
+    assert "restarts 4" in text and "exit code 1" in text
+    assert "shrinivas02/web:v1 to shrinivas02/web:v2-broken" in text
+
+
+def test_kill_pod_is_a_replica_dip_not_a_restart():
+    obs, now = load("pod_replaced_kill_pod")
+    [f] = FailureAgent().run(obs, now).findings["failures"]
+    assert f["type"] == "replica_dip" and f["evidence"]["kind"] == "pod_replaced"
+    assert f["target"] == "web-56d74b86c6-new01"
+
+
+def test_high_latency_proposes_one_more_pod():
+    obs, now = load("high_latency")
+    rec = recovery.run(FailureAgent().run(obs, now))
+    assert rec.proposed_action == {"action": "scale_pods", "params": {"replicas": 4}}
+
+
+def test_node_failure_has_cleanup_followup():
+    obs, now = load("node_not_ready")
+    rec = recovery.run(FailureAgent().run(obs, now))
+    assert "i-0123456789abcdef0" in rec.findings["proposals"][0]["followup"]
+
+
+# ---------- dedup across loop runs ----------
+
+def test_repeated_finding_is_deduplicated_and_then_resolved():
+    agent = FailureAgent()
+    obs, now = load("crash_loop_new_image")
+    first = agent.run(obs, now).findings["failures"]
+    second = agent.run(obs, now + timedelta(seconds=30)).findings["failures"]
+    assert len(first) == len(second) == 1
+    assert first[0]["new"] is True and second[0]["new"] is False
+    assert second[0]["seen_count"] == 2 and second[0]["first_seen"] == first[0]["first_seen"]
+    healthy, _ = load("healthy")
+    after = agent.run(healthy, now + timedelta(seconds=60))
+    assert after.findings["failures"] == []
+    assert [r["type"] for r in after.findings["resolved"]] == ["crash_loop"]
+    assert agent.run(healthy, now + timedelta(seconds=90)).findings["resolved"] == []
+
+
+# ---------- monitoring ----------
+
+SNAP = json.loads((FIX / "snapshot_live_normal.json").read_text())
+
+
+def mon(**changes):
+    snap = copy.deepcopy(SNAP)
+    snap.update(changes)
+    return monitoring.evaluate(snap)
+
+
+def test_monitoring_levels():
+    assert mon(cpu_util=0.5, p95_latency=0.1).findings["metrics"]["cpu_util"]["status"] == "normal"
+    assert mon(cpu_util=0.75).findings["metrics"]["cpu_util"]["status"] == "warning"
+    assert mon(p95_latency=0.35).status == "critical"
+    assert mon(data_disk_max_bytes=190 * 2**20).findings["metrics"]["data_disk"]["status"] == "critical"
+    assert mon(login_failures_by_ip={"198.51.100.77": 3.0}).status == "critical"
+
+
+def test_monitoring_missing_data_lowers_confidence():
+    r = mon(cpu_util=None, p95_latency=None)
+    assert set(r.findings["missing"]) == {"cpu_util", "p95_latency"} and r.confidence < 1
+
+
+def test_monitoring_has_ml_placeholders():
+    r = mon()
+    assert r.findings["forecast"] is None and r.findings["anomaly_score"] is None
+
+
+# ---------- safety: agents never change infrastructure ----------
+
+AGENT_FILES = sorted((ROOT / "agents").glob("*.py"))
+
+
+def imported_modules(path):
+    tree = ast.parse(path.read_text())
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names |= {a.name for a in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            names.add(node.module or "")
+            names |= {f"{node.module}.{a.name}" for a in node.names}
+    return names
+
+
+@pytest.mark.parametrize("path", AGENT_FILES, ids=lambda p: p.name)
+def test_agents_do_not_import_core_actions(path):
+    assert not any(m == "core.actions" or m.startswith("core.actions.") for m in imported_modules(path))
+
+
+def test_importing_recovery_does_not_load_core_actions():
+    code = "import sys, agents.recovery; print('core.actions' in sys.modules)"
+    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == "False"
+
+
+WRITE_CALLS = ("patch_", "delete_", "create_", "replace_", "set_desired_capacity",
+               "terminate_instance", "put_object")
+
+
+@pytest.mark.parametrize("path", AGENT_FILES, ids=lambda p: p.name)
+def test_agents_make_no_write_api_calls(path):
+    tree = ast.parse(path.read_text())
+    called = {n.func.attr for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)}
+    assert not [c for c in called if c.startswith(WRITE_CALLS)]

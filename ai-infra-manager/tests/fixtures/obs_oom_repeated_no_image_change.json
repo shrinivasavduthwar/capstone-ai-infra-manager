@@ -1,0 +1,1525 @@
+{
+ "_description": "repeated OOM, same image for hours",
+ "observed_at": "2026-11-15T03:00:00+00:00",
+ "deployment": {
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+   "annotations": {
+    "deployment.kubernetes.io/revision": "2"
+   },
+   "creationTimestamp": "2026-11-14T11:50:27Z",
+   "generation": 8,
+   "labels": {
+    "app": "web",
+    "project": "capstone"
+   },
+   "name": "web",
+   "namespace": "demo",
+   "resourceVersion": "15761",
+   "uid": "d4a91e17-3837-425f-b078-abd884b4fba1"
+  },
+  "spec": {
+   "progressDeadlineSeconds": 600,
+   "replicas": 3,
+   "revisionHistoryLimit": 10,
+   "selector": {
+    "matchLabels": {
+     "app": "web"
+    }
+   },
+   "strategy": {
+    "rollingUpdate": {
+     "maxSurge": "25%",
+     "maxUnavailable": "25%"
+    },
+    "type": "RollingUpdate"
+   },
+   "template": {
+    "metadata": {
+     "labels": {
+      "app": "web"
+     }
+    },
+    "spec": {
+     "containers": [
+      {
+       "env": [
+        {
+         "name": "POD_NAME",
+         "valueFrom": {
+          "fieldRef": {
+           "apiVersion": "v1",
+           "fieldPath": "metadata.name"
+          }
+         }
+        }
+       ],
+       "image": "shrinivas02/web:v1",
+       "imagePullPolicy": "Always",
+       "livenessProbe": {
+        "failureThreshold": 3,
+        "httpGet": {
+         "path": "/health",
+         "port": "http",
+         "scheme": "HTTP"
+        },
+        "initialDelaySeconds": 10,
+        "periodSeconds": 10,
+        "successThreshold": 1,
+        "timeoutSeconds": 1
+       },
+       "name": "web",
+       "ports": [
+        {
+         "containerPort": 8000,
+         "name": "http",
+         "protocol": "TCP"
+        }
+       ],
+       "readinessProbe": {
+        "failureThreshold": 3,
+        "httpGet": {
+         "path": "/health",
+         "port": "http",
+         "scheme": "HTTP"
+        },
+        "periodSeconds": 5,
+        "successThreshold": 1,
+        "timeoutSeconds": 1
+       },
+       "resources": {
+        "limits": {
+         "cpu": "500m",
+         "memory": "256Mi"
+        },
+        "requests": {
+         "cpu": "200m",
+         "memory": "128Mi"
+        }
+       },
+       "securityContext": {
+        "allowPrivilegeEscalation": false
+       },
+       "terminationMessagePath": "/dev/termination-log",
+       "terminationMessagePolicy": "File",
+       "volumeMounts": [
+        {
+         "mountPath": "/data",
+         "name": "data"
+        }
+       ]
+      }
+     ],
+     "dnsPolicy": "ClusterFirst",
+     "restartPolicy": "Always",
+     "schedulerName": "default-scheduler",
+     "securityContext": {
+      "fsGroup": 10001,
+      "runAsGroup": 10001,
+      "runAsNonRoot": true,
+      "runAsUser": 10001
+     },
+     "terminationGracePeriodSeconds": 30,
+     "volumes": [
+      {
+       "emptyDir": {
+        "sizeLimit": "200Mi"
+       },
+       "name": "data"
+      }
+     ]
+    }
+   }
+  },
+  "status": {
+   "availableReplicas": 3,
+   "conditions": [
+    {
+     "lastTransitionTime": "2026-11-14T11:50:27Z",
+     "lastUpdateTime": "2026-11-14T12:14:10Z",
+     "message": "ReplicaSet \"web-56d74b86c6\" has successfully progressed.",
+     "reason": "NewReplicaSetAvailable",
+     "status": "True",
+     "type": "Progressing"
+    },
+    {
+     "lastTransitionTime": "2026-11-14T19:31:14Z",
+     "lastUpdateTime": "2026-11-14T19:31:14Z",
+     "message": "Deployment has minimum availability.",
+     "reason": "MinimumReplicasAvailable",
+     "status": "True",
+     "type": "Available"
+    }
+   ],
+   "observedGeneration": 8,
+   "readyReplicas": 3,
+   "replicas": 3,
+   "terminatingReplicas": 0,
+   "updatedReplicas": 3
+  }
+ },
+ "replicasets": [
+  {
+   "apiVersion": "apps/v1",
+   "kind": "ReplicaSet",
+   "metadata": {
+    "annotations": {
+     "deployment.kubernetes.io/desired-replicas": "3",
+     "deployment.kubernetes.io/max-replicas": "4",
+     "deployment.kubernetes.io/revision": "1"
+    },
+    "creationTimestamp": "2026-11-14T11:50:27Z",
+    "generation": 4,
+    "labels": {
+     "app": "web",
+     "pod-template-hash": "5dc6f955d"
+    },
+    "name": "web-5dc6f955d",
+    "namespace": "demo",
+    "ownerReferences": [
+     {
+      "apiVersion": "apps/v1",
+      "blockOwnerDeletion": true,
+      "controller": true,
+      "kind": "Deployment",
+      "name": "web",
+      "uid": "d4a91e17-3837-425f-b078-abd884b4fba1"
+     }
+    ],
+    "resourceVersion": "2927",
+    "uid": "aa631a97-68ee-4825-934e-c3ed1caf8077"
+   },
+   "spec": {
+    "replicas": 0,
+    "selector": {
+     "matchLabels": {
+      "app": "web",
+      "pod-template-hash": "5dc6f955d"
+     }
+    },
+    "template": {
+     "metadata": {
+      "labels": {
+       "app": "web",
+       "pod-template-hash": "5dc6f955d"
+      }
+     },
+     "spec": {
+      "containers": [
+       {
+        "env": [
+         {
+          "name": "POD_NAME",
+          "valueFrom": {
+           "fieldRef": {
+            "apiVersion": "v1",
+            "fieldPath": "metadata.name"
+           }
+          }
+         }
+        ],
+        "image": "shrinivas02/web:v1",
+        "imagePullPolicy": "IfNotPresent",
+        "livenessProbe": {
+         "failureThreshold": 3,
+         "httpGet": {
+          "path": "/health",
+          "port": "http",
+          "scheme": "HTTP"
+         },
+         "initialDelaySeconds": 10,
+         "periodSeconds": 10,
+         "successThreshold": 1,
+         "timeoutSeconds": 1
+        },
+        "name": "web",
+        "ports": [
+         {
+          "containerPort": 8000,
+          "name": "http",
+          "protocol": "TCP"
+         }
+        ],
+        "readinessProbe": {
+         "failureThreshold": 3,
+         "httpGet": {
+          "path": "/health",
+          "port": "http",
+          "scheme": "HTTP"
+         },
+         "periodSeconds": 5,
+         "successThreshold": 1,
+         "timeoutSeconds": 1
+        },
+        "resources": {
+         "limits": {
+          "cpu": "500m",
+          "memory": "256Mi"
+         },
+         "requests": {
+          "cpu": "200m",
+          "memory": "128Mi"
+         }
+        },
+        "securityContext": {
+         "allowPrivilegeEscalation": false
+        },
+        "terminationMessagePath": "/dev/termination-log",
+        "terminationMessagePolicy": "File",
+        "volumeMounts": [
+         {
+          "mountPath": "/data",
+          "name": "data"
+         }
+        ]
+       }
+      ],
+      "dnsPolicy": "ClusterFirst",
+      "restartPolicy": "Always",
+      "schedulerName": "default-scheduler",
+      "securityContext": {
+       "fsGroup": 10001,
+       "runAsGroup": 10001,
+       "runAsNonRoot": true,
+       "runAsUser": 10001
+      },
+      "terminationGracePeriodSeconds": 30,
+      "volumes": [
+       {
+        "emptyDir": {
+         "sizeLimit": "200Mi"
+        },
+        "name": "data"
+       }
+      ]
+     }
+    }
+   },
+   "status": {
+    "observedGeneration": 4,
+    "replicas": 0,
+    "terminatingReplicas": 0
+   }
+  },
+  {
+   "apiVersion": "apps/v1",
+   "kind": "ReplicaSet",
+   "metadata": {
+    "annotations": {
+     "deployment.kubernetes.io/desired-replicas": "3",
+     "deployment.kubernetes.io/max-replicas": "4",
+     "deployment.kubernetes.io/revision": "2"
+    },
+    "creationTimestamp": "2026-11-14T12:13:46Z",
+    "generation": 9,
+    "labels": {
+     "app": "web",
+     "pod-template-hash": "56d74b86c6"
+    },
+    "name": "web-56d74b86c6",
+    "namespace": "demo",
+    "ownerReferences": [
+     {
+      "apiVersion": "apps/v1",
+      "blockOwnerDeletion": true,
+      "controller": true,
+      "kind": "Deployment",
+      "name": "web",
+      "uid": "d4a91e17-3837-425f-b078-abd884b4fba1"
+     }
+    ],
+    "resourceVersion": "15760",
+    "uid": "c52d9b14-7025-43f6-be81-c9f9f1b3ac91"
+   },
+   "spec": {
+    "replicas": 3,
+    "selector": {
+     "matchLabels": {
+      "app": "web",
+      "pod-template-hash": "56d74b86c6"
+     }
+    },
+    "template": {
+     "metadata": {
+      "labels": {
+       "app": "web",
+       "pod-template-hash": "56d74b86c6"
+      }
+     },
+     "spec": {
+      "containers": [
+       {
+        "env": [
+         {
+          "name": "POD_NAME",
+          "valueFrom": {
+           "fieldRef": {
+            "apiVersion": "v1",
+            "fieldPath": "metadata.name"
+           }
+          }
+         }
+        ],
+        "image": "shrinivas02/web:v1",
+        "imagePullPolicy": "Always",
+        "livenessProbe": {
+         "failureThreshold": 3,
+         "httpGet": {
+          "path": "/health",
+          "port": "http",
+          "scheme": "HTTP"
+         },
+         "initialDelaySeconds": 10,
+         "periodSeconds": 10,
+         "successThreshold": 1,
+         "timeoutSeconds": 1
+        },
+        "name": "web",
+        "ports": [
+         {
+          "containerPort": 8000,
+          "name": "http",
+          "protocol": "TCP"
+         }
+        ],
+        "readinessProbe": {
+         "failureThreshold": 3,
+         "httpGet": {
+          "path": "/health",
+          "port": "http",
+          "scheme": "HTTP"
+         },
+         "periodSeconds": 5,
+         "successThreshold": 1,
+         "timeoutSeconds": 1
+        },
+        "resources": {
+         "limits": {
+          "cpu": "500m",
+          "memory": "256Mi"
+         },
+         "requests": {
+          "cpu": "200m",
+          "memory": "128Mi"
+         }
+        },
+        "securityContext": {
+         "allowPrivilegeEscalation": false
+        },
+        "terminationMessagePath": "/dev/termination-log",
+        "terminationMessagePolicy": "File",
+        "volumeMounts": [
+         {
+          "mountPath": "/data",
+          "name": "data"
+         }
+        ]
+       }
+      ],
+      "dnsPolicy": "ClusterFirst",
+      "restartPolicy": "Always",
+      "schedulerName": "default-scheduler",
+      "securityContext": {
+       "fsGroup": 10001,
+       "runAsGroup": 10001,
+       "runAsNonRoot": true,
+       "runAsUser": 10001
+      },
+      "terminationGracePeriodSeconds": 30,
+      "volumes": [
+       {
+        "emptyDir": {
+         "sizeLimit": "200Mi"
+        },
+        "name": "data"
+       }
+      ]
+     }
+    }
+   },
+   "status": {
+    "availableReplicas": 3,
+    "fullyLabeledReplicas": 3,
+    "observedGeneration": 9,
+    "readyReplicas": 3,
+    "replicas": 3,
+    "terminatingReplicas": 0
+   }
+  }
+ ],
+ "pods": [
+  {
+   "apiVersion": "v1",
+   "kind": "Pod",
+   "metadata": {
+    "creationTimestamp": "2026-11-14T17:00:00Z",
+    "generateName": "web-56d74b86c6-",
+    "generation": 1,
+    "labels": {
+     "app": "web",
+     "pod-template-hash": "56d74b86c6"
+    },
+    "name": "web-56d74b86c6-leak",
+    "namespace": "demo",
+    "ownerReferences": [
+     {
+      "apiVersion": "apps/v1",
+      "blockOwnerDeletion": true,
+      "controller": true,
+      "kind": "ReplicaSet",
+      "name": "web-56d74b86c6",
+      "uid": "c52d9b14-7025-43f6-be81-c9f9f1b3ac91"
+     }
+    ],
+    "resourceVersion": "2865",
+    "uid": "ccbd7ea3-cc4b-41c6-9a05-1c2c02b8ae48"
+   },
+   "spec": {
+    "containers": [
+     {
+      "env": [
+       {
+        "name": "POD_NAME",
+        "valueFrom": {
+         "fieldRef": {
+          "apiVersion": "v1",
+          "fieldPath": "metadata.name"
+         }
+        }
+       }
+      ],
+      "image": "shrinivas02/web:v1",
+      "imagePullPolicy": "Always",
+      "livenessProbe": {
+       "failureThreshold": 3,
+       "httpGet": {
+        "path": "/health",
+        "port": "http",
+        "scheme": "HTTP"
+       },
+       "initialDelaySeconds": 10,
+       "periodSeconds": 10,
+       "successThreshold": 1,
+       "timeoutSeconds": 1
+      },
+      "name": "web",
+      "ports": [
+       {
+        "containerPort": 8000,
+        "name": "http",
+        "protocol": "TCP"
+       }
+      ],
+      "readinessProbe": {
+       "failureThreshold": 3,
+       "httpGet": {
+        "path": "/health",
+        "port": "http",
+        "scheme": "HTTP"
+       },
+       "periodSeconds": 5,
+       "successThreshold": 1,
+       "timeoutSeconds": 1
+      },
+      "resources": {
+       "limits": {
+        "cpu": "500m",
+        "memory": "256Mi"
+       },
+       "requests": {
+        "cpu": "200m",
+        "memory": "128Mi"
+       }
+      },
+      "securityContext": {
+       "allowPrivilegeEscalation": false
+      },
+      "terminationMessagePath": "/dev/termination-log",
+      "terminationMessagePolicy": "File",
+      "volumeMounts": [
+       {
+        "mountPath": "/data",
+        "name": "data"
+       },
+       {
+        "mountPath": "/var/run/secrets/kubernetes.io/serviceaccount",
+        "name": "kube-api-access-fhj28",
+        "readOnly": true
+       }
+      ]
+     }
+    ],
+    "dnsPolicy": "ClusterFirst",
+    "enableServiceLinks": true,
+    "nodeName": "ip-172-31-37-28",
+    "preemptionPolicy": "PreemptLowerPriority",
+    "priority": 0,
+    "restartPolicy": "Always",
+    "schedulerName": "default-scheduler",
+    "securityContext": {
+     "fsGroup": 10001,
+     "runAsGroup": 10001,
+     "runAsNonRoot": true,
+     "runAsUser": 10001
+    },
+    "serviceAccount": "default",
+    "serviceAccountName": "default",
+    "terminationGracePeriodSeconds": 30,
+    "tolerations": [
+     {
+      "effect": "NoExecute",
+      "key": "node.kubernetes.io/not-ready",
+      "operator": "Exists",
+      "tolerationSeconds": 300
+     },
+     {
+      "effect": "NoExecute",
+      "key": "node.kubernetes.io/unreachable",
+      "operator": "Exists",
+      "tolerationSeconds": 300
+     }
+    ],
+    "volumes": [
+     {
+      "emptyDir": {
+       "sizeLimit": "200Mi"
+      },
+      "name": "data"
+     },
+     {
+      "name": "kube-api-access-fhj28",
+      "projected": {
+       "defaultMode": 420,
+       "sources": [
+        {
+         "serviceAccountToken": {
+          "expirationSeconds": 3607,
+          "path": "token"
+         }
+        },
+        {
+         "configMap": {
+          "items": [
+           {
+            "key": "ca.crt",
+            "path": "ca.crt"
+           }
+          ],
+          "name": "kube-root-ca.crt"
+         }
+        },
+        {
+         "downwardAPI": {
+          "items": [
+           {
+            "fieldRef": {
+             "apiVersion": "v1",
+             "fieldPath": "metadata.namespace"
+            },
+            "path": "namespace"
+           }
+          ]
+         }
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "status": {
+    "allocatedResources": {
+     "cpu": "200m",
+     "memory": "128Mi"
+    },
+    "conditions": [
+     {
+      "lastProbeTime": null,
+      "lastTransitionTime": "2026-11-14T12:13:56Z",
+      "observedGeneration": 1,
+      "status": "True",
+      "type": "PodReadyToStartContainers"
+     },
+     {
+      "lastProbeTime": null,
+      "lastTransitionTime": "2026-11-14T12:13:56Z",
+      "observedGeneration": 1,
+      "status": "True",
+      "type": "Initialized"
+     },
+     {
+      "lastProbeTime": null,
+      "lastTransitionTime": "2026-11-14T12:14:03Z",
+      "observedGeneration": 1,
+      "status": "True",
+      "type": "Ready"
+     },
+     {
+      "lastProbeTime": null,
+      "lastTransitionTime": "2026-11-14T12:14:03Z",
+      "observedGeneration": 1,
+      "status": "True",
+      "type": "ContainersReady"
+     },
+     {
+      "lastProbeTime": null,
+      "lastTransitionTime": "2026-11-14T12:13:56Z",
+      "observedGeneration": 1,
+      "status": "True",
+      "type": "PodScheduled"
+     }
+    ],
+    "containerStatuses": [
+     {
+      "allocatedResources": {
+       "cpu": "200m",
+       "memory": "128Mi"
+      },
+      "containerID": "containerd://3936f17a7a1c02e490a5e87a40ccb818ad91fadd7044bc75cfbbfed2515fa81f",
+      "image": "docker.io/shrinivas02/web:v1",
+      "imageID": "docker.io/shrinivas02/web@sha256:3c7cb83f5609f00a6ba8ab8048e1f26535cee32942de39d5ce0ef05971982df9",
+      "lastState": {
+       "terminated": {
+        "exitCode": 137,
+        "reason": "OOMKilled",
+        "startedAt": "2026-11-15T02:56:00Z",
+        "finishedAt": "2026-11-15T02:58:00Z"
+       }
+      },
+      "name": "web",
+      "ready": true,
+      "resources": {
+       "limits": {
+        "cpu": "500m",
+        "memory": "256Mi"
+       },
+       "requests": {
+        "cpu": "200m",
+        "memory": "128Mi"
+       }
+      },
+      "restartCount": 3,
+      "started": true,
+      "state": {
+       "running": {
+        "startedAt": "2026-11-14T12:13:58Z"
+       }
+      },
+      "user": {
+       "linux": {
+        "gid": 10001,
+        "supplementalGroups": [
+         10001
+        ],
+        "uid": 10001
+       }
+      },
+      "volumeMounts": [
+       {
+        "mountPath": "/data",
+        "name": "data"
+       },
+       {
+        "mountPath": "/var/run/secrets/kubernetes.io/serviceaccount",
+        "name": "kube-api-access-fhj28",
+        "readOnly": true,
+        "recursiveReadOnly": "Disabled"
+       }
+      ]
+     }
+    ],
+    "hostIP": "172.31.37.28",
+    "hostIPs": [
+     {
+      "ip": "172.31.37.28"
+     }
+    ],
+    "observedGeneration": 1,
+    "phase": "Running",
+    "podIP": "10.42.0.23",
+    "podIPs": [
+     {
+      "ip": "10.42.0.23"
+     }
+    ],
+    "qosClass": "Burstable",
+    "resources": {
+     "limits": {
+      "cpu": "500m",
+      "memory": "256Mi"
+     },
+     "requests": {
+      "cpu": "181m",
+      "memory": "128Mi"
+     }
+    },
+    "startTime": "2026-11-14T12:13:56Z"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Pod",
+   "metadata": {
+    "creationTimestamp": "2026-11-14T17:00:00Z",
+    "generateName": "web-56d74b86c6-",
+    "generation": 1,
+    "labels": {
+     "app": "web",
+     "pod-template-hash": "56d74b86c6"
+    },
+    "name": "web-56d74b86c6-ok1",
+    "namespace": "demo",
+    "ownerReferences": [
+     {
+      "apiVersion": "apps/v1",
+      "blockOwnerDeletion": true,
+      "controller": true,
+      "kind": "ReplicaSet",
+      "name": "web-56d74b86c6",
+      "uid": "c52d9b14-7025-43f6-be81-c9f9f1b3ac91"
+     }
+    ],
+    "resourceVersion": "2865",
+    "uid": "ccbd7ea3-cc4b-41c6-9a05-1c2c02b8ae48"
+   },
+   "spec": {
+    "containers": [
+     {
+      "env": [
+       {
+        "name": "POD_NAME",
+        "valueFrom": {
+         "fieldRef": {
+          "apiVersion": "v1",
+          "fieldPath": "metadata.name"
+         }
+        }
+       }
+      ],
+      "image": "shrinivas02/web:v1",
+      "imagePullPolicy": "Always",
+      "livenessProbe": {
+       "failureThreshold": 3,
+       "httpGet": {
+        "path": "/health",
+        "port": "http",
+        "scheme": "HTTP"
+       },
+       "initialDelaySeconds": 10,
+       "periodSeconds": 10,
+       "successThreshold": 1,
+       "timeoutSeconds": 1
+      },
+      "name": "web",
+      "ports": [
+       {
+        "containerPort": 8000,
+        "name": "http",
+        "protocol": "TCP"
+       }
+      ],
+      "readinessProbe": {
+       "failureThreshold": 3,
+       "httpGet": {
+        "path": "/health",
+        "port": "http",
+        "scheme": "HTTP"
+       },
+       "periodSeconds": 5,
+       "successThreshold": 1,
+       "timeoutSeconds": 1
+      },
+      "resources": {
+       "limits": {
+        "cpu": "500m",
+        "memory": "256Mi"
+       },
+       "requests": {
+        "cpu": "200m",
+        "memory": "128Mi"
+       }
+      },
+      "securityContext": {
+       "allowPrivilegeEscalation": false
+      },
+      "terminationMessagePath": "/dev/termination-log",
+      "terminationMessagePolicy": "File",
+      "volumeMounts": [
+       {
+        "mountPath": "/data",
+        "name": "data"
+       },
+       {
+        "mountPath": "/var/run/secrets/kubernetes.io/serviceaccount",
+        "name": "kube-api-access-fhj28",
+        "readOnly": true
+       }
+      ]
+     }
+    ],
+    "dnsPolicy": "ClusterFirst",
+    "enableServiceLinks": true,
+    "nodeName": "ip-172-31-37-28",
+    "preemptionPolicy": "PreemptLowerPriority",
+    "priority": 0,
+    "restartPolicy": "Always",
+    "schedulerName": "default-scheduler",
+    "securityContext": {
+     "fsGroup": 10001,
+     "runAsGroup": 10001,
+     "runAsNonRoot": true,
+     "runAsUser": 10001
+    },
+    "serviceAccount": "default",
+    "serviceAccountName": "default",
+    "terminationGracePeriodSeconds": 30,
+    "tolerations": [
+     {
+      "effect": "NoExecute",
+      "key": "node.kubernetes.io/not-ready",
+      "operator": "Exists",
+      "tolerationSeconds": 300
+     },
+     {
+      "effect": "NoExecute",
+      "key": "node.kubernetes.io/unreachable",
+      "operator": "Exists",
+      "tolerationSeconds": 300
+     }
+    ],
+    "volumes": [
+     {
+      "emptyDir": {
+       "sizeLimit": "200Mi"
+      },
+      "name": "data"
+     },
+     {
+      "name": "kube-api-access-fhj28",
+      "projected": {
+       "defaultMode": 420,
+       "sources": [
+        {
+         "serviceAccountToken": {
+          "expirationSeconds": 3607,
+          "path": "token"
+         }
+        },
+        {
+         "configMap": {
+          "items": [
+           {
+            "key": "ca.crt",
+            "path": "ca.crt"
+           }
+          ],
+          "name": "kube-root-ca.crt"
+         }
+        },
+        {
+         "downwardAPI": {
+          "items": [
+           {
+            "fieldRef": {
+             "apiVersion": "v1",
+             "fieldPath": "metadata.namespace"
+            },
+            "path": "namespace"
+           }
+          ]
+         }
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "status": {
+    "allocatedResources": {
+     "cpu": "200m",
+     "memory": "128Mi"
+    },
+    "conditions": [
+     {
+      "lastProbeTime": null,
+      "lastTransitionTime": "2026-11-14T12:13:56Z",
+      "observedGeneration": 1,
+      "status": "True",
+      "type": "PodReadyToStartContainers"
+     },
+     {
+      "lastProbeTime": null,
+      "lastTransitionTime": "2026-11-14T12:13:56Z",
+      "observedGeneration": 1,
+      "status": "True",
+      "type": "Initialized"
+     },
+     {
+      "lastProbeTime": null,
+      "lastTransitionTime": "2026-11-14T12:14:03Z",
+      "observedGeneration": 1,
+      "status": "True",
+      "type": "Ready"
+     },
+     {
+      "lastProbeTime": null,
+      "lastTransitionTime": "2026-11-14T12:14:03Z",
+      "observedGeneration": 1,
+      "status": "True",
+      "type": "ContainersReady"
+     },
+     {
+      "lastProbeTime": null,
+      "lastTransitionTime": "2026-11-14T12:13:56Z",
+      "observedGeneration": 1,
+      "status": "True",
+      "type": "PodScheduled"
+     }
+    ],
+    "containerStatuses": [
+     {
+      "allocatedResources": {
+       "cpu": "200m",
+       "memory": "128Mi"
+      },
+      "containerID": "containerd://3936f17a7a1c02e490a5e87a40ccb818ad91fadd7044bc75cfbbfed2515fa81f",
+      "image": "docker.io/shrinivas02/web:v1",
+      "imageID": "docker.io/shrinivas02/web@sha256:3c7cb83f5609f00a6ba8ab8048e1f26535cee32942de39d5ce0ef05971982df9",
+      "lastState": {},
+      "name": "web",
+      "ready": true,
+      "resources": {
+       "limits": {
+        "cpu": "500m",
+        "memory": "256Mi"
+       },
+       "requests": {
+        "cpu": "200m",
+        "memory": "128Mi"
+       }
+      },
+      "restartCount": 0,
+      "started": true,
+      "state": {
+       "running": {
+        "startedAt": "2026-11-14T12:13:58Z"
+       }
+      },
+      "user": {
+       "linux": {
+        "gid": 10001,
+        "supplementalGroups": [
+         10001
+        ],
+        "uid": 10001
+       }
+      },
+      "volumeMounts": [
+       {
+        "mountPath": "/data",
+        "name": "data"
+       },
+       {
+        "mountPath": "/var/run/secrets/kubernetes.io/serviceaccount",
+        "name": "kube-api-access-fhj28",
+        "readOnly": true,
+        "recursiveReadOnly": "Disabled"
+       }
+      ]
+     }
+    ],
+    "hostIP": "172.31.37.28",
+    "hostIPs": [
+     {
+      "ip": "172.31.37.28"
+     }
+    ],
+    "observedGeneration": 1,
+    "phase": "Running",
+    "podIP": "10.42.0.23",
+    "podIPs": [
+     {
+      "ip": "10.42.0.23"
+     }
+    ],
+    "qosClass": "Burstable",
+    "resources": {
+     "limits": {
+      "cpu": "500m",
+      "memory": "256Mi"
+     },
+     "requests": {
+      "cpu": "181m",
+      "memory": "128Mi"
+     }
+    },
+    "startTime": "2026-11-14T12:13:56Z"
+   }
+  },
+  {
+   "apiVersion": "v1",
+   "kind": "Pod",
+   "metadata": {
+    "creationTimestamp": "2026-11-14T17:00:00Z",
+    "generateName": "web-56d74b86c6-",
+    "generation": 1,
+    "labels": {
+     "app": "web",
+     "pod-template-hash": "56d74b86c6"
+    },
+    "name": "web-56d74b86c6-ok2",
+    "namespace": "demo",
+    "ownerReferences": [
+     {
+      "apiVersion": "apps/v1",
+      "blockOwnerDeletion": true,
+      "controller": true,
+      "kind": "ReplicaSet",
+      "name": "web-56d74b86c6",
+      "uid": "c52d9b14-7025-43f6-be81-c9f9f1b3ac91"
+     }
+    ],
+    "resourceVersion": "2865",
+    "uid": "ccbd7ea3-cc4b-41c6-9a05-1c2c02b8ae48"
+   },
+   "spec": {
+    "containers": [
+     {
+      "env": [
+       {
+        "name": "POD_NAME",
+        "valueFrom": {
+         "fieldRef": {
+          "apiVersion": "v1",
+          "fieldPath": "metadata.name"
+         }
+        }
+       }
+      ],
+      "image": "shrinivas02/web:v1",
+      "imagePullPolicy": "Always",
+      "livenessProbe": {
+       "failureThreshold": 3,
+       "httpGet": {
+        "path": "/health",
+        "port": "http",
+        "scheme": "HTTP"
+       },
+       "initialDelaySeconds": 10,
+       "periodSeconds": 10,
+       "successThreshold": 1,
+       "timeoutSeconds": 1
+      },
+      "name": "web",
+      "ports": [
+       {
+        "containerPort": 8000,
+        "name": "http",
+        "protocol": "TCP"
+       }
+      ],
+      "readinessProbe": {
+       "failureThreshold": 3,
+       "httpGet": {
+        "path": "/health",
+        "port": "http",
+        "scheme": "HTTP"
+       },
+       "periodSeconds": 5,
+       "successThreshold": 1,
+       "timeoutSeconds": 1
+      },
+      "resources": {
+       "limits": {
+        "cpu": "500m",
+        "memory": "256Mi"
+       },
+       "requests": {
+        "cpu": "200m",
+        "memory": "128Mi"
+       }
+      },
+      "securityContext": {
+       "allowPrivilegeEscalation": false
+      },
+      "terminationMessagePath": "/dev/termination-log",
+      "terminationMessagePolicy": "File",
+      "volumeMounts": [
+       {
+        "mountPath": "/data",
+        "name": "data"
+       },
+       {
+        "mountPath": "/var/run/secrets/kubernetes.io/serviceaccount",
+        "name": "kube-api-access-fhj28",
+        "readOnly": true
+       }
+      ]
+     }
+    ],
+    "dnsPolicy": "ClusterFirst",
+    "enableServiceLinks": true,
+    "nodeName": "ip-172-31-37-28",
+    "preemptionPolicy": "PreemptLowerPriority",
+    "priority": 0,
+    "restartPolicy": "Always",
+    "schedulerName": "default-scheduler",
+    "securityContext": {
+     "fsGroup": 10001,
+     "runAsGroup": 10001,
+     "runAsNonRoot": true,
+     "runAsUser": 10001
+    },
+    "serviceAccount": "default",
+    "serviceAccountName": "default",
+    "terminationGracePeriodSeconds": 30,
+    "tolerations": [
+     {
+      "effect": "NoExecute",
+      "key": "node.kubernetes.io/not-ready",
+      "operator": "Exists",
+      "tolerationSeconds": 300
+     },
+     {
+      "effect": "NoExecute",
+      "key": "node.kubernetes.io/unreachable",
+      "operator": "Exists",
+      "tolerationSeconds": 300
+     }
+    ],
+    "volumes": [
+     {
+      "emptyDir": {
+       "sizeLimit": "200Mi"
+      },
+      "name": "data"
+     },
+     {
+      "name": "kube-api-access-fhj28",
+      "projected": {
+       "defaultMode": 420,
+       "sources": [
+        {
+         "serviceAccountToken": {
+          "expirationSeconds": 3607,
+          "path": "token"
+         }
+        },
+        {
+         "configMap": {
+          "items": [
+           {
+            "key": "ca.crt",
+            "path": "ca.crt"
+           }
+          ],
+          "name": "kube-root-ca.crt"
+         }
+        },
+        {
+         "downwardAPI": {
+          "items": [
+           {
+            "fieldRef": {
+             "apiVersion": "v1",
+             "fieldPath": "metadata.namespace"
+            },
+            "path": "namespace"
+           }
+          ]
+         }
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "status": {
+    "allocatedResources": {
+     "cpu": "200m",
+     "memory": "128Mi"
+    },
+    "conditions": [
+     {
+      "lastProbeTime": null,
+      "lastTransitionTime": "2026-11-14T12:13:56Z",
+      "observedGeneration": 1,
+      "status": "True",
+      "type": "PodReadyToStartContainers"
+     },
+     {
+      "lastProbeTime": null,
+      "lastTransitionTime": "2026-11-14T12:13:56Z",
+      "observedGeneration": 1,
+      "status": "True",
+      "type": "Initialized"
+     },
+     {
+      "lastProbeTime": null,
+      "lastTransitionTime": "2026-11-14T12:14:03Z",
+      "observedGeneration": 1,
+      "status": "True",
+      "type": "Ready"
+     },
+     {
+      "lastProbeTime": null,
+      "lastTransitionTime": "2026-11-14T12:14:03Z",
+      "observedGeneration": 1,
+      "status": "True",
+      "type": "ContainersReady"
+     },
+     {
+      "lastProbeTime": null,
+      "lastTransitionTime": "2026-11-14T12:13:56Z",
+      "observedGeneration": 1,
+      "status": "True",
+      "type": "PodScheduled"
+     }
+    ],
+    "containerStatuses": [
+     {
+      "allocatedResources": {
+       "cpu": "200m",
+       "memory": "128Mi"
+      },
+      "containerID": "containerd://3936f17a7a1c02e490a5e87a40ccb818ad91fadd7044bc75cfbbfed2515fa81f",
+      "image": "docker.io/shrinivas02/web:v1",
+      "imageID": "docker.io/shrinivas02/web@sha256:3c7cb83f5609f00a6ba8ab8048e1f26535cee32942de39d5ce0ef05971982df9",
+      "lastState": {},
+      "name": "web",
+      "ready": true,
+      "resources": {
+       "limits": {
+        "cpu": "500m",
+        "memory": "256Mi"
+       },
+       "requests": {
+        "cpu": "200m",
+        "memory": "128Mi"
+       }
+      },
+      "restartCount": 0,
+      "started": true,
+      "state": {
+       "running": {
+        "startedAt": "2026-11-14T12:13:58Z"
+       }
+      },
+      "user": {
+       "linux": {
+        "gid": 10001,
+        "supplementalGroups": [
+         10001
+        ],
+        "uid": 10001
+       }
+      },
+      "volumeMounts": [
+       {
+        "mountPath": "/data",
+        "name": "data"
+       },
+       {
+        "mountPath": "/var/run/secrets/kubernetes.io/serviceaccount",
+        "name": "kube-api-access-fhj28",
+        "readOnly": true,
+        "recursiveReadOnly": "Disabled"
+       }
+      ]
+     }
+    ],
+    "hostIP": "172.31.37.28",
+    "hostIPs": [
+     {
+      "ip": "172.31.37.28"
+     }
+    ],
+    "observedGeneration": 1,
+    "phase": "Running",
+    "podIP": "10.42.0.23",
+    "podIPs": [
+     {
+      "ip": "10.42.0.23"
+     }
+    ],
+    "qosClass": "Burstable",
+    "resources": {
+     "limits": {
+      "cpu": "500m",
+      "memory": "256Mi"
+     },
+     "requests": {
+      "cpu": "181m",
+      "memory": "128Mi"
+     }
+    },
+    "startTime": "2026-11-14T12:13:56Z"
+   }
+  }
+ ],
+ "nodes": [
+  {
+   "apiVersion": "v1",
+   "kind": "Node",
+   "metadata": {
+    "annotations": {
+     "alpha.kubernetes.io/provided-node-ip": "172.31.37.28",
+     "flannel.alpha.coreos.com/backend-data": "{\"VNI\":1,\"VtepMAC\":\"fe:fe:d8:8b:20:fe\"}",
+     "flannel.alpha.coreos.com/backend-type": "vxlan",
+     "flannel.alpha.coreos.com/kube-subnet-manager": "true",
+     "flannel.alpha.coreos.com/public-ip": "172.31.37.28",
+     "k3s.io/hostname": "ip-172-31-37-28",
+     "k3s.io/internal-ip": "172.31.37.28",
+     "k3s.io/node-args": "[\"server\",\"--tls-san\",\"43.204.183.171\",\"--write-kubeconfig-mode\",\"600\",\"--disable\",\"traefik\",\"--disable\",\"servicelb\",\"--node-label\",\"capstone/role=server\"]",
+     "k3s.io/node-config-hash": "BILMEF3WLDYIYAID7WFPTC3H4FXN74CANWUV46UCTM5RODIZZ5JA====",
+     "k3s.io/node-env": "{}",
+     "node.alpha.kubernetes.io/ttl": "0",
+     "volumes.kubernetes.io/controller-managed-attach-detach": "true"
+    },
+    "creationTimestamp": "2026-11-14T11:21:23Z",
+    "finalizers": [
+     "wrangler.cattle.io/node"
+    ],
+    "labels": {
+     "beta.kubernetes.io/arch": "amd64",
+     "beta.kubernetes.io/instance-type": "k3s",
+     "beta.kubernetes.io/os": "linux",
+     "capstone/role": "server",
+     "kubernetes.io/arch": "amd64",
+     "kubernetes.io/hostname": "ip-172-31-37-28",
+     "kubernetes.io/os": "linux",
+     "node-role.kubernetes.io/control-plane": "true",
+     "node.kubernetes.io/instance-type": "k3s"
+    },
+    "name": "ip-172-31-37-28",
+    "resourceVersion": "16256",
+    "uid": "6ba5fc04-11d0-4cca-93af-c4524f1c2336"
+   },
+   "spec": {
+    "podCIDR": "10.42.0.0/24",
+    "podCIDRs": [
+     "10.42.0.0/24"
+    ],
+    "providerID": "k3s://ip-172-31-37-28"
+   },
+   "status": {
+    "addresses": [
+     {
+      "address": "172.31.37.28",
+      "type": "InternalIP"
+     },
+     {
+      "address": "ip-172-31-37-28",
+      "type": "Hostname"
+     }
+    ],
+    "allocatable": {
+     "cpu": "2",
+     "ephemeral-storage": "28579587664",
+     "hugepages-1Gi": "0",
+     "hugepages-2Mi": "0",
+     "memory": "7962844Ki",
+     "pods": "110"
+    },
+    "capacity": {
+     "cpu": "2",
+     "ephemeral-storage": "30083776512",
+     "hugepages-1Gi": "0",
+     "hugepages-2Mi": "0",
+     "memory": "7962844Ki",
+     "pods": "110"
+    },
+    "conditions": [
+     {
+      "lastHeartbeatTime": "2026-11-14T20:49:33Z",
+      "lastTransitionTime": "2026-11-14T11:21:23Z",
+      "message": "kubelet has sufficient memory available",
+      "reason": "KubeletHasSufficientMemory",
+      "status": "False",
+      "type": "MemoryPressure"
+     },
+     {
+      "lastHeartbeatTime": "2026-11-14T20:49:33Z",
+      "lastTransitionTime": "2026-11-14T11:21:23Z",
+      "message": "kubelet has no disk pressure",
+      "reason": "KubeletHasNoDiskPressure",
+      "status": "False",
+      "type": "DiskPressure"
+     },
+     {
+      "lastHeartbeatTime": "2026-11-14T20:49:33Z",
+      "lastTransitionTime": "2026-11-14T11:21:23Z",
+      "message": "kubelet has sufficient PID available",
+      "reason": "KubeletHasSufficientPID",
+      "status": "False",
+      "type": "PIDPressure"
+     },
+     {
+      "lastHeartbeatTime": "2026-11-14T20:49:33Z",
+      "lastTransitionTime": "2026-11-14T11:21:23Z",
+      "message": "kubelet is posting ready status",
+      "reason": "KubeletReady",
+      "status": "True",
+      "type": "Ready"
+     }
+    ],
+    "daemonEndpoints": {
+     "kubeletEndpoint": {
+      "Port": 10250
+     }
+    },
+    "declaredFeatures": [
+     "ExtendWebSocketsToKubelet",
+     "InPlacePodLevelResourcesVerticalScaling",
+     "InPlacePodVerticalScalingInitContainers",
+     "RestartAllContainersOnContainerExits"
+    ],
+    "features": {
+     "supplementalGroupsPolicy": true
+    },
+    "nodeInfo": {
+     "architecture": "amd64",
+     "bootID": "68cfa2f0-2eea-4477-9bea-5fb7f852fc53",
+     "containerRuntimeVersion": "containerd://2.3.7-k3s1",
+     "kernelVersion": "7.0.0-1014-aws",
+     "kubeProxyVersion": "",
+     "kubeletVersion": "v1.37.2+k3s1",
+     "machineID": "ec2312ccf7e9cd3d87d4a40a51b6308d",
+     "operatingSystem": "linux",
+     "osImage": "Ubuntu 24.04.5 LTS",
+     "runningInUserNamespace": false,
+     "systemUUID": "ec2312cc-f7e9-cd3d-87d4-a40a51b6308d"
+    },
+    "runtimeHandlers": [
+     {
+      "features": {
+       "recursiveReadOnlyMounts": true,
+       "userNamespaces": true
+      },
+      "name": ""
+     },
+     {
+      "features": {
+       "recursiveReadOnlyMounts": true,
+       "userNamespaces": true
+      },
+      "name": "runc"
+     },
+     {
+      "features": {
+       "recursiveReadOnlyMounts": false,
+       "userNamespaces": false
+      },
+      "name": "runhcs-wcow-process"
+     }
+    ]
+   }
+  }
+ ],
+ "asg_instances": [],
+ "prom": {
+  "dip_min_60s": 0.0,
+  "generation_changes": 0.0,
+  "p95_min_2m": 0.1
+ }
+}
