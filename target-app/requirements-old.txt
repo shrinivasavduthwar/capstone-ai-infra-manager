@@ -1,0 +1,6 @@
+# Old versions for the v1-vulnerable image only (Python 3.8 base).
+# Deliberately outdated so Trivy reports real CVEs. Never use for v1.
+fastapi==0.95.2
+uvicorn==0.22.0
+prometheus-client==0.17.1
+prometheus-fastapi-instrumentator==6.1.0

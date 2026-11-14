@@ -51,7 +51,7 @@ MAX_LEAK_MB = 100
 DEMO_USERS = {"alice": "alice123", "bob": "bob123", "carol": "carol123"}
 
 # Memory that /leak never frees.
-_leaked: list[bytes] = []
+_leaked = []  # list of bytes objects (no type hint: must also run on Python 3.8)
 
 
 def clamp(value: int, low: int, high: int) -> int:

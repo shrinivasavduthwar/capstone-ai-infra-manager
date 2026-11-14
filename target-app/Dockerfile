@@ -1,9 +1,11 @@
 # One Dockerfile for every tag.
 #   BASE_IMAGE      normal: current slim Python; vulnerable: an old EOL base (pip only, no apt)
 #   CRASH_ON_START  "true" bakes the crash flag into the image (v2-broken)
+#   REQS            requirements file (requirements-old.txt for the vulnerable image)
 ARG BASE_IMAGE=python:3.12-slim
 FROM ${BASE_IMAGE}
 
+ARG REQS=requirements.txt
 ARG APP_VERSION=v1
 ARG CRASH_ON_START=false
 ENV APP_VERSION=${APP_VERSION} \
@@ -14,7 +16,7 @@ ENV APP_VERSION=${APP_VERSION} \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
 WORKDIR /app
-COPY requirements.txt .
+COPY ${REQS} requirements.txt
 RUN pip install -r requirements.txt
 
 COPY main.py .
