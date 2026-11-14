@@ -1,0 +1,157 @@
+"""PostgreSQL tables (SQLAlchemy 2.0) and a session helper.
+
+Tables: users, metrics, agent_reports, decisions, actions, experiments.
+
+Usage:
+    from core.db import init_db, get_session, Action
+    init_db()                       # creates missing tables (safe to re-run)
+    with get_session() as s:
+        s.add(Action(...)); s.commit()
+Check:  python -m core.db           (creates tables, writes + reads + deletes one row each)
+"""
+
+from contextlib import contextmanager
+from datetime import datetime, timezone
+
+from sqlalchemy import (JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text,
+                        create_engine, inspect)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
+
+from core.config import settings
+
+
+def now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(50), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    role: Mapped[str] = mapped_column(String(20), default="viewer")      # viewer | admin
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class Metric(Base):
+    """One snapshot of the cluster per loop iteration (one column per signal)."""
+    __tablename__ = "metrics"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
+    cpu_util: Mapped[float | None] = mapped_column(Float)          # cores used / cores requested
+    cpu_cores: Mapped[float | None] = mapped_column(Float)         # demand: total cores used
+    memory_bytes: Mapped[float | None] = mapped_column(Float)
+    request_rate: Mapped[float | None] = mapped_column(Float)      # req/s
+    p95_latency: Mapped[float | None] = mapped_column(Float)       # seconds
+    net_rx_bytes: Mapped[float | None] = mapped_column(Float)      # bytes/s
+    net_tx_bytes: Mapped[float | None] = mapped_column(Float)
+    data_disk_max_bytes: Mapped[float | None] = mapped_column(Float)   # fullest /data volume
+    node_disk_used_frac: Mapped[float | None] = mapped_column(Float)
+    replicas: Mapped[int | None] = mapped_column(Integer)
+    restarts: Mapped[int | None] = mapped_column(Integer)
+    worker_nodes: Mapped[int | None] = mapped_column(Integer)
+    ec2_cpu: Mapped[float | None] = mapped_column(Float)            # CloudWatch %, server
+    extra: Mapped[dict] = mapped_column(JSON, default=dict)        # e.g. login failures by IP
+
+
+class AgentReportRow(Base):
+    __tablename__ = "agent_reports"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
+    agent: Mapped[str] = mapped_column(String(30))
+    status: Mapped[str] = mapped_column(String(10))
+    findings: Mapped[dict] = mapped_column(JSON, default=dict)
+    proposed_action: Mapped[dict | None] = mapped_column(JSON)
+    confidence: Mapped[float] = mapped_column(Float)
+
+
+class DecisionRow(Base):
+    __tablename__ = "decisions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
+    action: Mapped[str] = mapped_column(String(20))
+    params: Mapped[dict] = mapped_column(JSON, default=dict)
+    reasons: Mapped[list] = mapped_column(JSON, default=list)
+    simulated: Mapped[dict | None] = mapped_column(JSON)
+    policy: Mapped[str] = mapped_column(String(10))
+    mode: Mapped[str] = mapped_column(String(12))
+
+
+class Action(Base):
+    """Every action request, including refused ones (audit trail)."""
+    __tablename__ = "actions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
+    decision_id: Mapped[int | None] = mapped_column(ForeignKey("decisions.id"))
+    action: Mapped[str] = mapped_column(String(20))
+    params: Mapped[dict] = mapped_column(JSON, default=dict)
+    requested_by: Mapped[str] = mapped_column(String(20))         # human | agent | verifier
+    mode: Mapped[str] = mapped_column(String(12))
+    dry_run: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(12), index=True)
+    message: Mapped[str] = mapped_column(Text, default="")
+    verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    before: Mapped[dict] = mapped_column(JSON, default=dict)
+    after: Mapped[dict] = mapped_column(JSON, default=dict)
+    s3_key: Mapped[str | None] = mapped_column(String(255))
+
+
+class Experiment(Base):
+    __tablename__ = "experiments"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    setup: Mapped[str] = mapped_column(String(30))       # threshold | hpa | aws_target | ours ...
+    scenario: Mapped[str] = mapped_column(String(30))    # steady | ramp | spike | wave ...
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    results: Mapped[dict] = mapped_column(JSON, default=dict)   # measured values only
+    notes: Mapped[str] = mapped_column(Text, default="")
+
+
+engine = create_engine(settings.database_url, pool_pre_ping=True)
+SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+
+
+def init_db(bind=None) -> list[str]:
+    """Create any missing tables. Returns the table names now in the database."""
+    bind = bind or engine
+    Base.metadata.create_all(bind)
+    return sorted(inspect(bind).get_table_names())
+
+
+@contextmanager
+def get_session(session_factory=None):
+    session = (session_factory or SessionLocal)()
+    try:
+        yield session
+    finally:
+        session.close()
+
+
+if __name__ == "__main__":
+    print("tables:", init_db())
+    with get_session() as s:
+        rows = [
+            User(username="_selftest", password_hash="x"),
+            Metric(cpu_cores=0.4, request_rate=20.0, replicas=3, extra={"login_failures": {"1.2.3.4": 0.1}}),
+            AgentReportRow(agent="selftest", status="normal", findings={"ok": True}, confidence=1.0),
+            DecisionRow(action="wait", reasons=["self test"], policy="rules", mode="recommend"),
+            Experiment(name="_selftest", setup="none", scenario="none", started_at=now_utc()),
+        ]
+        s.add_all(rows)
+        s.flush()
+        rows.append(Action(decision_id=rows[3].id, action="wait", requested_by="human",
+                           mode="recommend", status="success", before={"replicas": 3}))
+        s.add(rows[-1])
+        s.commit()
+        for r in rows:
+            back = s.get(type(r), r.id)
+            print(f"  {type(r).__tablename__:14} id={back.id} read back ok")
+        for r in reversed(rows):
+            s.delete(r)
+        s.commit()
+        print("self-test rows deleted")
