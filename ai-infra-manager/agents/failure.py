@@ -5,7 +5,9 @@ node_not_ready, node_missing, replica_dip (stuck dip or a pod replaced without a
 planned change: the kill-pod signature), high_latency (p95 > SLA for 2 minutes).
 
     obs = collect_observation()                 # live, read-only
-    report = FailureAgent().run(obs, now)        # pure; keeps first_seen across runs
+    agent = FailureAgent.load(session)          # open failures from Postgres
+    report = agent.run(obs, now)                # pure; keeps first_seen across runs
+    agent.save(session)                         # write back (resolved ones removed)
 
 An observation is plain JSON (Kubernetes objects as `kubectl get -o json` shows them),
 so every detector is unit-tested from saved fixtures.
@@ -163,8 +165,31 @@ def detect(obs: dict, now: datetime) -> tuple[list[dict], dict]:
 # ---------------- agent with memory (dedup across loop runs) ----------------
 
 class FailureAgent:
-    def __init__(self):
-        self.active: dict[tuple[str, str], dict] = {}
+    def __init__(self, active: dict[tuple[str, str], dict] | None = None):
+        self.active: dict[tuple[str, str], dict] = dict(active or {})
+
+    # ---- persistence: open failures live in the open_failures table ----
+
+    @classmethod
+    def load(cls, session) -> "FailureAgent":
+        from core.db import OpenFailure
+        rows = session.query(OpenFailure).all()
+        return cls({(r.type, r.target): {**r.finding, "first_seen": r.first_seen, "seen_count": r.seen_count}
+                    for r in rows})
+
+    def save(self, session) -> None:
+        """Make open_failures equal to self.active (insert new, update seen, delete resolved)."""
+        from core.db import OpenFailure
+        rows = {(r.type, r.target): r for r in session.query(OpenFailure).all()}
+        for key, row in rows.items():
+            if key not in self.active:
+                session.delete(row)
+        for key, f in self.active.items():
+            row = rows.get(key) or OpenFailure(type=key[0], target=key[1])
+            row.first_seen, row.seen_count = f["first_seen"], f["seen_count"]
+            row.finding, row.last_seen = f, datetime.now(timezone.utc)
+            session.add(row)
+        session.commit()
 
     def run(self, obs: dict, now: datetime | None = None) -> AgentReport:
         now = now or datetime.now(timezone.utc)

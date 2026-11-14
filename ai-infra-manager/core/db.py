@@ -1,6 +1,7 @@
 """PostgreSQL tables (SQLAlchemy 2.0) and a session helper.
 
-Tables: users, metrics, agent_reports, decisions, actions, experiments.
+Tables: users, metrics, agent_reports, decisions, actions, experiments,
+        open_failures (active failures, so the failure agent's dedup survives restarts).
 
 Usage:
     from core.db import init_db, get_session, Action
@@ -14,7 +15,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 
 from sqlalchemy import (JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text,
-                        create_engine, inspect)
+                        UniqueConstraint, create_engine, inspect)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from core.config import settings
@@ -98,6 +99,20 @@ class Action(Base):
     before: Mapped[dict] = mapped_column(JSON, default=dict)
     after: Mapped[dict] = mapped_column(JSON, default=dict)
     s3_key: Mapped[str | None] = mapped_column(String(255))
+
+
+class OpenFailure(Base):
+    """Failures that are still active, so dedup survives a loop restart / run_once.
+    A row is deleted when the failure is no longer detected (resolved)."""
+    __tablename__ = "open_failures"
+    __table_args__ = (UniqueConstraint("type", "target"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    type: Mapped[str] = mapped_column(String(30))
+    target: Mapped[str] = mapped_column(String(100))
+    first_seen: Mapped[str] = mapped_column(String(40))          # ISO time, as in the finding
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    seen_count: Mapped[int] = mapped_column(Integer, default=1)
+    finding: Mapped[dict] = mapped_column(JSON, default=dict)    # latest full finding
 
 
 class Experiment(Base):

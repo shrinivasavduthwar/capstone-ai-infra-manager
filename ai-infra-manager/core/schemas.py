@@ -12,7 +12,7 @@ from core.config import ALLOWED_ACTIONS, Mode
 
 Status = Literal["normal", "warning", "critical"]
 Policy = Literal["rules", "rl", "hybrid"]
-ActionName = Literal["scale_pods", "restart_pod", "rollback", "scale_nodes", "wait"]
+ActionName = Literal["scale_pods", "restart_pod", "rollback", "scale_nodes", "replace_node", "wait"]
 # success: done | rejected: guardrail/cooldown/mode said no | recommended: logged, not run
 # dry_run: would have run | failed: tried and got an error | rolled_back: undone after verify
 ActionStatus = Literal["success", "rejected", "recommended", "dry_run", "failed", "rolled_back"]

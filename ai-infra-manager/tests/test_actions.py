@@ -73,6 +73,43 @@ def test_scale_nodes_limits(monkeypatch, desired, delta, ok):
     assert (run("scale_nodes", {"delta": delta}).status == "success") is ok
 
 
+@pytest.mark.parametrize("params,ok", [
+    ({"instance_id": "i-1"}, True),               # a capstone-workers instance
+    ({"instance_id": "i-0server"}, False),        # not in the ASG (e.g. the k3s server)
+    ({"instance_id": "web-1"}, False),            # not an instance id
+    ({"instance_id": 5}, False),
+    ({}, False),                                  # instance_id is required
+    ({"instance_id": "i-1", "delta": 1}, False),  # unknown parameter
+])
+def test_replace_node_guardrails(params, ok, fake_world):
+    assert (run("replace_node", params).status == "success") is ok
+    assert fake_world["calls"] == (["replace_node"] if ok else [])
+
+
+@pytest.mark.parametrize("params,ok", [
+    ({"delta": -1, "instance_id": "i-1"}, True),        # remove exactly this worker
+    ({"delta": -1, "instance_id": "i-other"}, False),   # not in the ASG
+    ({"delta": 1, "instance_id": "i-1"}, False),        # target only makes sense for -1
+])
+def test_scale_nodes_target_instance(params, ok):
+    assert (run("scale_nodes", params).status == "success") is ok
+
+
+def test_replace_node_obeys_cooldown_and_dry_run(fake_world):
+    assert run("replace_node", {"instance_id": "i-1"}, dry_run=True).status == "dry_run"
+    add_past_action(fake_world["factory"], 30, action="scale_pods")
+    result = run("replace_node", {"instance_id": "i-1"})
+    assert result.status == "rejected" and "cooldown" in result.message
+    assert fake_world["calls"] == []
+
+
+def test_replace_node_is_audited(fake_world):
+    run("replace_node", {"instance_id": "i-1"})
+    with fake_world["factory"]() as s:
+        row = s.query(Action).one()
+    assert row.action == "replace_node" and row.s3_key and row.params == {"instance_id": "i-1"}
+
+
 @pytest.mark.parametrize("pod,ok", [(None, True), ("web-abc-123", True), ("postgres-0", False),
                                     ("mon-grafana-1", False)])
 def test_restart_pod_only_web_pods(pod, ok):

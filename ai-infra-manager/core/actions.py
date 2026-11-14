@@ -13,7 +13,8 @@ Verification after 60 s and rollback-if-worse come with the agent loop (Day 4).
 
 CLI (for tests/demos):
   python -m core.actions scale_pods replicas=4 [--dry-run] [--as agent]
-  python -m core.actions scale_nodes delta=-1 --dry-run
+  python -m core.actions scale_nodes delta=-1 [instance_id=i-...] --dry-run
+  python -m core.actions replace_node instance_id=i-... --dry-run
   python -m core.actions state
 """
 
@@ -47,12 +48,21 @@ def _int(params: dict, key: str) -> int:
     return value
 
 
+def check_asg_member(instance_id, state: dict) -> None:
+    """Only instances of the capstone-workers ASG may be removed or replaced (never the server)."""
+    if not isinstance(instance_id, str) or not instance_id.startswith("i-"):
+        raise Rejected(f"instance_id must look like 'i-...', got {instance_id!r}")
+    if instance_id not in state["asg_instances"]:
+        raise Rejected(f"{instance_id} is not an instance of ASG {settings.asg_name}")
+
+
 def check_guardrails(action: str, params: dict, state: dict) -> None:
     """Raise Rejected if the request breaks a rule. `state` is the current cluster state."""
     if action not in ALLOWED_ACTIONS:
         raise Rejected(f"unknown action '{action}' (allowed: {', '.join(ALLOWED_ACTIONS)})")
-    allowed_params = {"scale_pods": {"replicas"}, "scale_nodes": {"delta"},
-                      "restart_pod": {"pod"}, "rollback": set(), "wait": {"seconds"}}[action]
+    allowed_params = {"scale_pods": {"replicas"}, "scale_nodes": {"delta", "instance_id"},
+                      "replace_node": {"instance_id"}, "restart_pod": {"pod"}, "rollback": set(),
+                      "wait": {"seconds"}}[action]
     extra = set(params) - allowed_params
     if extra:
         raise Rejected(f"unexpected parameters for {action}: {sorted(extra)}")
@@ -69,6 +79,14 @@ def check_guardrails(action: str, params: dict, state: dict) -> None:
         if not settings.min_nodes <= target <= settings.max_nodes:
             raise Rejected(f"worker nodes would become {target}, outside guardrail "
                            f"{settings.min_nodes}-{settings.max_nodes}")
+        if "instance_id" in params:
+            if delta != -1:
+                raise Rejected("instance_id is only used with delta=-1 (which worker to remove)")
+            check_asg_member(params["instance_id"], state)
+    elif action == "replace_node":
+        if "instance_id" not in params:
+            raise Rejected("replace_node needs instance_id")
+        check_asg_member(params["instance_id"], state)
     elif action == "restart_pod":
         pod = params.get("pod")
         if pod is not None and not (isinstance(pod, str) and pod.startswith(f"{DEP}-")):
@@ -160,35 +178,72 @@ def do_rollback(params, state):
             f"(image {template.spec.containers[0].image})")
 
 
+def _pods_on(node: str) -> list:
+    """Pods on a node that must move away (DaemonSet pods stay)."""
+    return [p for p in core_api().list_pod_for_all_namespaces(field_selector=f"spec.nodeName={node}").items
+            if not any(o.kind == "DaemonSet" for o in p.metadata.owner_references or [])]
+
+
+def _node_ready(node: str) -> bool | None:
+    """True/False from the Ready condition; None if the Node object does not exist."""
+    try:
+        n = core_api().read_node(node)
+    except client.ApiException as e:
+        if e.status == 404:
+            return None
+        raise
+    return any(c.type == "Ready" and c.status == "True" for c in n.status.conditions or [])
+
+
+def _remove_worker(node: str, decrement: bool) -> str:
+    """Cordon + drain (only if the node is still Ready), terminate that exact instance
+    in the ASG, delete the Node object. decrement=False makes the ASG launch a replacement.
+    Worker node name == EC2 instance id (set by the launch template user-data)."""
+    ready = _node_ready(node)
+    steps = []
+    if ready:
+        core_api().patch_node(node, {"spec": {"unschedulable": True}})            # cordon
+        for p in _pods_on(node):                                                   # drain
+            core_api().create_namespaced_pod_eviction(p.metadata.name, p.metadata.namespace,
+                client.V1Eviction(metadata=client.V1ObjectMeta(name=p.metadata.name,
+                                                               namespace=p.metadata.namespace)))
+        deadline = time.time() + 180
+        while _pods_on(node):
+            if time.time() > deadline:
+                core_api().patch_node(node, {"spec": {"unschedulable": False}})   # undo cordon
+                raise RuntimeError(f"drain of {node} timed out after 180 s; node uncordoned")
+            time.sleep(5)
+        steps.append("drained")
+    else:
+        # A NotReady node cannot run evictions; its pods are removed with the Node object.
+        steps.append("not drained (node not Ready)" if ready is False else "no Node object")
+    asg_client().terminate_instance_in_auto_scaling_group(InstanceId=node,
+                                                          ShouldDecrementDesiredCapacity=decrement)
+    steps.append("terminated in ASG" + (" (desired -1)" if decrement else " (desired unchanged, replacement launches)"))
+    if ready is not None:
+        core_api().delete_node(node)
+        steps.append("Node object deleted")
+    return f"{node}: " + ", ".join(steps)
+
+
 def do_scale_nodes(params, state):
-    asg = asg_client()
     if params["delta"] == 1:
-        asg.set_desired_capacity(AutoScalingGroupName=settings.asg_name,
-                                 DesiredCapacity=state["asg_desired"] + 1, HonorCooldown=False)
+        asg_client().set_desired_capacity(AutoScalingGroupName=settings.asg_name,
+                                          DesiredCapacity=state["asg_desired"] + 1, HonorCooldown=False)
         return f"ASG desired {state['asg_desired']} -> {state['asg_desired'] + 1}"
-    # -1: drain the emptiest Ready worker, then terminate exactly that instance.
-    workers = [n for n in core_api().list_node(label_selector="capstone/role=worker").items
-               if n.metadata.name in state["asg_instances"]]
-    if not workers:
-        raise Rejected("no worker node in the ASG to remove")
-    pods_on = lambda n: [p for p in core_api().list_pod_for_all_namespaces(
-        field_selector=f"spec.nodeName={n}").items
-        if not any(o.kind == "DaemonSet" for o in p.metadata.owner_references or [])]
-    node = min(workers, key=lambda n: len(pods_on(n.metadata.name))).metadata.name
-    core_api().patch_node(node, {"spec": {"unschedulable": True}})            # cordon
-    for p in pods_on(node):                                                    # drain
-        core_api().create_namespaced_pod_eviction(p.metadata.name, p.metadata.namespace,
-            client.V1Eviction(metadata=client.V1ObjectMeta(name=p.metadata.name,
-                                                           namespace=p.metadata.namespace)))
-    deadline = time.time() + 180
-    while pods_on(node):
-        if time.time() > deadline:
-            core_api().patch_node(node, {"spec": {"unschedulable": False}})   # undo cordon
-            raise RuntimeError(f"drain of {node} timed out after 180 s; node uncordoned")
-        time.sleep(5)
-    asg.terminate_instance_in_auto_scaling_group(InstanceId=node, ShouldDecrementDesiredCapacity=True)
-    core_api().delete_node(node)
-    return f"drained and terminated worker {node}; ASG desired {state['asg_desired']} -> {state['asg_desired'] - 1}"
+    # -1: the given worker, or else the emptiest worker that is in the ASG.
+    node = params.get("instance_id")
+    if node is None:
+        workers = [n.metadata.name for n in core_api().list_node(label_selector="capstone/role=worker").items
+                   if n.metadata.name in state["asg_instances"]]
+        if not workers:
+            raise Rejected("no worker node in the ASG to remove")
+        node = min(workers, key=lambda n: len(_pods_on(n)))
+    return _remove_worker(node, decrement=True) + f"; ASG desired {state['asg_desired']} -> {state['asg_desired'] - 1}"
+
+
+def do_replace_node(params, state):
+    return _remove_worker(params["instance_id"], decrement=False)
 
 
 def do_wait(params, state):
@@ -196,7 +251,7 @@ def do_wait(params, state):
 
 
 OPERATIONS = {"scale_pods": do_scale_pods, "restart_pod": do_restart_pod, "rollback": do_rollback,
-              "scale_nodes": do_scale_nodes, "wait": do_wait}
+              "scale_nodes": do_scale_nodes, "replace_node": do_replace_node, "wait": do_wait}
 
 
 # ===================== audit =====================

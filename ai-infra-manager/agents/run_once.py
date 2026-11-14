@@ -23,12 +23,18 @@ def run_once(store: bool = True):
     now = datetime.now(timezone.utc)
 
     reports = [monitoring.run(snapshot)]
-    failure_report = FailureAgent().run(observation, now)
-    reports += [failure_report, recovery.run(failure_report)]
-
     if store:
         from core.db import AgentReportRow, get_session, init_db
         init_db()
+        with get_session() as s:
+            agent = FailureAgent.load(s)          # open failures from earlier runs
+            failure_report = agent.run(observation, now)
+            agent.save(s)
+    else:
+        failure_report = FailureAgent().run(observation, now)
+    reports += [failure_report, recovery.run(failure_report)]
+
+    if store:
         with get_session() as s:
             for r in reports:
                 s.add(AgentReportRow(ts=r.ts, agent=r.agent, status=r.status,

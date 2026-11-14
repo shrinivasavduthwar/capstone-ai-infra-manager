@@ -10,8 +10,9 @@ Rules
                    a single OOM -> wait (the kubelet already restarted the container)
   evicted*         restart_pod on the evicted pod (removes the Failed pod; the
                    ReplicaSet has already started a replacement)
-  node_not_ready / node_missing
-                   scale_nodes +1, plus a follow-up to clean up the dead node
+  node_not_ready / node_missing (worker in the ASG)
+                   replace_node(instance_id): the ASG launches a replacement and the stale
+                   Node object is removed; not in the ASG (server) -> wait + human
   high_latency     scale_pods replicas + 1 (scale_nodes +1 if pods are at the maximum)
   replica_dip      pod_replaced and back to desired -> wait (self-healed);
                    stuck -> wait + ask a human (cause unknown)
@@ -20,7 +21,7 @@ Rules
 from core.config import settings
 from core.schemas import AgentReport
 
-PRIORITY = {"rollback": 0, "scale_nodes": 1, "restart_pod": 2, "scale_pods": 3, "wait": 9}
+PRIORITY = {"rollback": 0, "replace_node": 1, "scale_nodes": 2, "restart_pod": 3, "scale_pods": 4, "wait": 9}
 
 
 def proposal(action, params, reasons, failures, confidence, followup=None):
@@ -95,15 +96,21 @@ def propose(failures: list[dict], ctx: dict) -> list[dict]:
                                            "has already replaced it"], [f], 0.7))
 
     dead = by_type.get("node_not_ready", []) + by_type.get("node_missing", [])
-    if dead:
-        out.append(proposal("scale_nodes", {"delta": 1}, [
-            f"{f['target']}: {f['type']} ({f['evidence'].get('reason') or f['evidence'].get('note')})"
-            for f in dead] + ["add a healthy worker so pods can move off the dead node",
-                              f"guardrail: at most {settings.max_nodes} workers; actions.py will refuse if full"],
-            dead, 0.7,
-            followup="clean up dead node(s) " + ", ".join(f["target"] for f in dead) +
-                     ": delete the Kubernetes node object and terminate that instance in the ASG. "
-                     "Not one of the 5 allowed actions yet, so a human must do it."))
+    for f in dead:
+        detail = f["evidence"].get("reason") or f["evidence"].get("note")
+        in_asg = f["type"] == "node_missing" or f["evidence"].get("in_asg")
+        if in_asg:
+            out.append(proposal("replace_node", {"instance_id": f["target"]}, [
+                f"{f['target']}: {f['type']} since {f['first_seen']} ({detail})",
+                "terminate exactly this instance without lowering the ASG desired count, so the ASG "
+                "launches a fresh worker; the stale Node object is deleted and its pods are recreated"],
+                [f], 0.8))
+        else:
+            out.append(proposal("wait", {}, [
+                f"{f['target']}: {f['type']} ({detail})",
+                f"not an instance of {settings.asg_name} (the k3s server or an already-removed worker), "
+                "so replace_node is not allowed"], [f], 0.4,
+                followup=f"a human should check {f['target']}"))
 
     slow = by_type.get("high_latency", [])
     if slow:

@@ -25,10 +25,16 @@ React + Vite + Recharts, Locust.
 
 1. **Only `core/actions.py` changes infrastructure.** Agents, ML, backend and LLM never
    call the Kubernetes or AWS write APIs directly.
-2. Allowed actions only: `scale_pods`, `restart_pod`, `rollback`, `scale_nodes`, `wait`.
+2. Allowed actions only (6): `scale_pods`, `restart_pod`, `rollback`, `scale_nodes`,
+   `replace_node`, `wait`. `replace_node` was added on Day 3 because "replace unhealthy
+   nodes" is in the original project scope.
 3. Guardrails (from config): pods 1–10, worker nodes 0–2, 120 s cooldown, mode
    `manual | recommend | autonomous`, security veto. Scale-down of a node = drain first,
-   then terminate that instance in the ASG with desired capacity decremented.
+   then terminate that instance in the ASG with desired capacity decremented
+   (`scale_nodes delta=-1`, optional `instance_id` so the right worker is removed).
+   `replace_node(instance_id)` = drain if still Ready, terminate that exact instance in
+   the ASG **without** decrementing desired (the ASG launches a replacement), delete the
+   stale Node object. Only instances of `capstone-workers` are accepted (never the server).
 4. Every action is logged to PostgreSQL and to the S3 audit bucket.
 5. Every action is verified: wait 60 s, re-read metrics, roll back if worse.
 6. The LLM only returns JSON matching a Pydantic schema. It never executes anything.
@@ -136,9 +142,22 @@ Local Postgres: `docker compose up -d`. Prometheus: `scripts/prom-forward.sh` (l
   non-dry-run changes (not `wait`); `skip_cooldown=True` is for the verifier's rollback only.
 - Every request (also refused) is a row in `actions` and a JSON object in
   `s3://<audit bucket>/actions/YYYY/MM/DD/HHMMSS-<id>-<action>.json`.
-- scale_nodes is ±1 per call. −1 drains the emptiest worker (evictions, 180 s timeout,
-  uncordons on failure), then `terminate-instance-in-auto-scaling-group` with decrement,
-  then deletes the node object.
+- scale_nodes is ±1 per call. −1 removes `instance_id` if given, else the emptiest worker:
+  drain (only if Ready; evictions, 180 s timeout, uncordons on failure), then
+  `terminate-instance-in-auto-scaling-group` with decrement, then deletes the node object.
+- replace_node uses the same steps without the decrement. A NotReady node is not drained
+  (evictions cannot finish there); deleting its Node object lets Kubernetes recreate its pods.
+- Day 3: replace_node tested with DRY_RUN and fake clients only; the live test is Part B
+  (`faults.sh stop-node`).
+
+## Failure agent state
+
+Open failures are stored in the `open_failures` table (one row per type + target,
+first_seen, seen_count, latest finding). `FailureAgent.load(session)` before a run and
+`agent.save(session)` after keep dedup across loop restarts and `run_once`; resolved
+failures are deleted from the table and reported once under `resolved`.
+CPU utilisation stays measured against the 200m request (same basis as HPA, the
+Day 8 baseline), so `warning`/`critical` cpu_util under heavy load is expected.
 
 ## Security scanning
 

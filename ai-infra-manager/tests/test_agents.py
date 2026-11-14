@@ -38,8 +38,8 @@ CASES = {
     "image_pull":                   ({"image_pull"}, "critical", "rollback"),
     "evicted_disk_full":            ({"evicted_disk_full"}, "critical", "restart_pod"),
     "evicted_other":                ({"evicted"}, "warning", "restart_pod"),
-    "node_not_ready":               ({"node_not_ready"}, "critical", "scale_nodes"),
-    "node_missing":                 ({"node_missing"}, "critical", "scale_nodes"),
+    "node_not_ready":               ({"node_not_ready"}, "critical", "replace_node"),
+    "node_missing":                 ({"node_missing"}, "critical", "replace_node"),
     "node_joining":                 (set(), "normal", None),
     "replica_dip_stuck":            ({"replica_dip"}, "warning", "wait"),
     "pod_replaced_kill_pod":        ({"replica_dip"}, "warning", "wait"),
@@ -99,10 +99,19 @@ def test_high_latency_proposes_one_more_pod():
     assert rec.proposed_action == {"action": "scale_pods", "params": {"replicas": 4}}
 
 
-def test_node_failure_has_cleanup_followup():
-    obs, now = load("node_not_ready")
+@pytest.mark.parametrize("name", ["node_not_ready", "node_missing"])
+def test_dead_worker_gets_replace_node_for_that_exact_instance(name):
+    obs, now = load(name)
     rec = recovery.run(FailureAgent().run(obs, now))
-    assert "i-0123456789abcdef0" in rec.findings["proposals"][0]["followup"]
+    assert rec.proposed_action == {"action": "replace_node", "params": {"instance_id": "i-0123456789abcdef0"}}
+
+
+def test_not_ready_node_outside_the_asg_is_not_replaced():
+    obs, now = load("node_not_ready")
+    obs["asg_instances"] = []                    # e.g. the k3s server, or a worker already removed
+    rec = recovery.run(FailureAgent().run(obs, now))
+    assert rec.proposed_action["action"] == "wait"
+    assert "replace_node is not allowed" in " ".join(rec.findings["proposals"][0]["reasons"])
 
 
 # ---------- dedup across loop runs ----------
@@ -120,6 +129,37 @@ def test_repeated_finding_is_deduplicated_and_then_resolved():
     assert after.findings["failures"] == []
     assert [r["type"] for r in after.findings["resolved"]] == ["crash_loop"]
     assert agent.run(healthy, now + timedelta(seconds=90)).findings["resolved"] == []
+
+
+def test_open_failures_survive_a_restart():
+    """Dedup state is saved to the open_failures table and loaded by a NEW agent."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from core.db import OpenFailure, init_db
+    engine = create_engine("sqlite://")
+    init_db(engine)
+    Session = sessionmaker(bind=engine, expire_on_commit=False)
+    obs, now = load("crash_loop_new_image")
+
+    with Session() as s:                                    # loop run 1, then the process stops
+        agent = FailureAgent.load(s)
+        first = agent.run(obs, now).findings["failures"][0]
+        agent.save(s)
+    with Session() as s:                                    # a fresh process (or run_once)
+        agent = FailureAgent.load(s)
+        again = agent.run(obs, now + timedelta(seconds=30)).findings["failures"][0]
+        agent.save(s)
+        assert s.query(OpenFailure).count() == 1
+    assert again["new"] is False and again["seen_count"] == 2
+    assert again["first_seen"] == first["first_seen"]
+
+    healthy, _ = load("healthy")
+    with Session() as s:
+        agent = FailureAgent.load(s)
+        report = agent.run(healthy, now + timedelta(seconds=60))
+        agent.save(s)
+        assert [r["type"] for r in report.findings["resolved"]] == ["crash_loop"]
+        assert s.query(OpenFailure).count() == 0
 
 
 # ---------- monitoring ----------
