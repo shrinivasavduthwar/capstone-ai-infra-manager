@@ -98,6 +98,21 @@ compared separately so every comparison is like-for-like:
 | B — node scaling | pod count fixed | AWS Auto Scaling target tracking on `capstone-workers` vs this system (node actions only) |
 | Bonus | — | this system with pod + node actions together |
 
+**Day 8 write-up note:** every method ran on the same instance types — server
+m7i-flex.large, workers c7i-flex.large (the AWS Free plan does not allow t3). Flex
+instances have a 40% CPU baseline and can burst to full CPU most of the time, so some
+run-to-run variation comes from the hardware; it affects all methods equally.
+
+## Cluster facts the agents rely on
+
+- Instance types: server `m7i-flex.large`, workers `c7i-flex.large` (AWS Free plan).
+  The cost agent fetches their prices from the Pricing API (`pricing:GetProducts`,
+  region `ap-south-1`); never hardcode prices.
+- Worker k8s node name = its EC2 instance id; label `capstone/role=worker`.
+- Security agent: S3 calls can return `NoSuchBucketPolicy` and
+  `NoSuchPublicAccessBlockConfiguration`. These mean "not configured" (a finding), not a
+  failure. On 2026-11-14 account-level S3 Block Public Access was not configured.
+
 Metrics: average + p95 response time, SLA violations (seconds with p95 > 300 ms),
 scaling operations, cost (node-hours × real EC2 price), recovery time.
 Results are saved raw in `experiments/results/`. Report them as measured.

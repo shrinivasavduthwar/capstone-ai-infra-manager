@@ -11,7 +11,7 @@ stage_prices() {  # read-only: real on-demand prices from the AWS Pricing API
   local od='.[] | fromjson | .terms.OnDemand[].priceDimensions[] | "  \(.pricePerUnit.USD) USD per \(.unit)  (\(.description))"'
   local P="aws pricing get-products --region ap-south-1 --query PriceList[] --output json"
   local R="Type=TERM_MATCH,Field=regionCode,Value=$AWS_DEFAULT_REGION"
-  for t in t3.large t3.medium; do
+  for t in "$SERVER_TYPE" "$WORKER_TYPE"; do
     log "EC2 $t (Linux, on-demand)"
     $P --service-code AmazonEC2 --filters "$R" Type=TERM_MATCH,Field=instanceType,Value=$t \
       Type=TERM_MATCH,Field=operatingSystem,Value=Linux Type=TERM_MATCH,Field=tenancy,Value=Shared \
@@ -22,9 +22,7 @@ stage_prices() {  # read-only: real on-demand prices from the AWS Pricing API
     Type=TERM_MATCH,Field=productFamily,Value=Storage | jq -r "$od"
   log "Public IPv4 address"
   $P --service-code AmazonVPC --filters "$R" Type=TERM_MATCH,Field=group,Value=VPCPublicIPv4Address | jq -r "$od"
-  log "T3 CPU credits (unlimited mode, only charged under sustained high CPU)"
-  $P --service-code AmazonEC2 --filters "$R" "Type=TERM_MATCH,Field=productFamily,Value=CPU Credits" \
-    Type=TERM_MATCH,Field=operatingSystem,Value=Linux | jq -r "$od" | grep 'T3 CPU' || true
+  # Flex instances are not burstable (no CPU-credit charges), unlike t3.
 }
 
 stage_budget() {
@@ -179,8 +177,8 @@ curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION='$K3S_VERSION' sh -s - server
   --tls-san $eip --write-kubeconfig-mode 600 --disable traefik --disable servicelb \\
   --node-label capstone/role=server
 EOF
-  log "Launching t3.large server ($ami, k3s $K3S_VERSION)"
-  iid=$(run aws ec2 run-instances --image-id "$ami" --instance-type t3.large --key-name "$KEY_NAME" \
+  log "Launching $SERVER_TYPE server ($ami, k3s $K3S_VERSION)"
+  iid=$(run aws ec2 run-instances --image-id "$ami" --instance-type "$SERVER_TYPE" --key-name "$KEY_NAME" \
         --security-group-ids "$(state_get SG_ID)" --iam-instance-profile "Name=$ROLE_NAME" \
         --user-data "file://$userdata" --metadata-options HttpTokens=required,HttpEndpoint=enabled \
         --block-device-mappings 'DeviceName=/dev/sda1,Ebs={VolumeSize=30,VolumeType=gp3,DeleteOnTermination=true}' \
@@ -241,8 +239,9 @@ curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION='$K3S_VERSION' K3S_URL='https
   K3S_TOKEN='$token' sh -s - agent --node-name "\$IID" --node-label capstone/role=worker
 EOF
 )
-  jq -n --arg ami "$(state_get AMI_ID)" --arg key "$KEY_NAME" --arg sg "$(state_get SG_ID)" --arg ud "$userdata" '{
-    ImageId: $ami, InstanceType: "t3.medium", KeyName: $key, SecurityGroupIds: [$sg], UserData: $ud,
+  jq -n --arg ami "$(state_get AMI_ID)" --arg key "$KEY_NAME" --arg sg "$(state_get SG_ID)" --arg ud "$userdata" \
+        --arg type "$WORKER_TYPE" '{
+    ImageId: $ami, InstanceType: $type, KeyName: $key, SecurityGroupIds: [$sg], UserData: $ud,
     MetadataOptions: {HttpTokens: "required", HttpEndpoint: "enabled"},
     BlockDeviceMappings: [{DeviceName: "/dev/sda1", Ebs: {VolumeSize: 20, VolumeType: "gp3", DeleteOnTermination: true}}],
     TagSpecifications: (["instance", "volume"] | map({ResourceType: ., Tags: [
@@ -254,7 +253,7 @@ EOF
       --launch-template-data "file://$data" --query LaunchTemplateVersion.VersionNumber --output text)
     run aws ec2 modify-launch-template --launch-template-name "$LT_NAME" --default-version "$v" >/dev/null
   else
-    log "Creating launch template $LT_NAME (t3.medium, joins k3s $K3S_VERSION)"
+    log "Creating launch template $LT_NAME ($WORKER_TYPE, joins k3s $K3S_VERSION)"
     run aws ec2 create-launch-template --launch-template-name "$LT_NAME" --launch-template-data "file://$data" \
       --tag-specifications "$(tag_spec launch-template)" >/dev/null
   fi

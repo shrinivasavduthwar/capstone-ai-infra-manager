@@ -69,12 +69,12 @@ Run in stages so each step can be checked: `./setup.sh <stage>`
                 autoscaling describe/set-desired/terminate-in-ASG, ec2 describe,
                 cloudwatch get-metric-data/list-metrics, s3 on the audit bucket only,
                 iam read-only (get/list)
-4. `server`     EC2 t3.large, Ubuntu 24.04 (AMI from SSM parameter), 30 GB gp3,
+4. `server`     EC2 m7i-flex.large, Ubuntu 24.04 (AMI from SSM parameter), 30 GB gp3,
                 Elastic IP; install k3s with `--tls-san <elastic-ip>`
 5. `kubeconfig` Copy k3s kubeconfig to `~/.kube/config`, replace 127.0.0.1 with the Elastic IP
 6. `monitoring` Helm kube-prometheus-stack, release `mon`, namespace `monitoring`,
                 `serviceMonitorSelectorNilUsesHelmValues=false`
-7. `workers`    Launch template (t3.medium, user-data joins k3s with server private IP + token),
+7. `workers`    Launch template (c7i-flex.large, user-data joins k3s with server private IP + token),
                 ASG `capstone-workers` min 0 / max 2 / desired 0
 8. `s3`         Audit bucket with public access blocked
 9. `app`        `kubectl apply -f web.yaml`, wait for rollout, print app URL
@@ -111,8 +111,17 @@ so later stages and `teardown.sh` can find them. Script must be safe to re-run.
 - Prometheus: persistent volume via k3s `local-path`, limited retention, resource limits.
   k3s-irrelevant targets/alerts (kube-controller-manager, kube-scheduler, kube-proxy,
   etcd) are disabled in the Helm values.
+- **Instance types (AWS Free plan):** the account is on the Free plan, which rejected
+  t3.large (`InvalidParameterCombination: not eligible for Free Tier`). Only
+  free-tier-eligible types can launch, so: server **m7i-flex.large** (2 vCPU / 8 GB),
+  workers **c7i-flex.large** (2 vCPU / 4 GB). Set in `lib.sh` (`SERVER_TYPE`, `WORKER_TYPE`).
+  Note: `--dry-run` does NOT detect the Free plan restriction; only real launches do.
 - Prices (EC2, EBS, public IPv4) are fetched from the AWS Pricing API, never guessed
-  (`./setup.sh prices`).
+  (`./setup.sh prices`). On-demand ap-south-1, fetched 2026-11-14: m7i-flex.large
+  $0.10075/hr, c7i-flex.large $0.08479/hr, gp3 $0.0912/GB-month, public IPv4 $0.005/hr.
+  Usage is paid from the $120 Free-plan credit; the plan cannot spend beyond it.
+- Flex instances are not burstable (no CPU-credit charges): they give a 40% CPU baseline
+  and can burst to full CPU most of the time.
 - Pinned versions: k3s `v1.37.2+k3s1` (server and workers must match),
   kube-prometheus-stack chart `93.3.0`.
 - Worker nodes join with `--node-name <EC2 instance id>` and label `capstone/role=worker`,

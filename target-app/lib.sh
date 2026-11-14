@@ -24,6 +24,9 @@ K3S_VERSION="v1.37.2+k3s1"        # pinned so server and workers always match
 CHART_VERSION="93.3.0"            # kube-prometheus-stack
 UBUNTU_AMI_PARAM=/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
 APP_PORT=30080
+# The account is on the AWS Free plan, which only allows "free-tier-eligible" types.
+SERVER_TYPE=m7i-flex.large        # 2 vCPU / 8 GB (instead of t3.large)
+WORKER_TYPE=c7i-flex.large        # 2 vCPU / 4 GB (instead of t3.medium)
 
 # ---------- .state file: KEY=value lines with created IDs (gitignored) ----------
 STATE_FILE=.state
