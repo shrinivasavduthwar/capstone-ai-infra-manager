@@ -92,6 +92,23 @@ so later stages and `teardown.sh` can find them. Script must be safe to re-run.
 | `stop-node` | Stop one worker EC2 instance in `capstone-workers` |
 | `reset` | Restore image `v1`, 3 replicas |
 
+## Decisions (agreed before Day 1)
+
+- Docker Hub user `shrinivas02`; repos are public (no pull secret needed).
+- `v1-vulnerable`: old base image, **pip only, no apt** (EOL apt repos break builds).
+- Budget alerts go to the email in `.env` (`BUDGET_EMAIL`).
+- `setup.sh` also has `stop` / `start` stages: stop the server (and set the worker ASG
+  to 0) when idle; keep it on for data-collection nights and experiment days.
+- `network` stage is re-runnable: it replaces the SG rules for my old IP with my current IP.
+- `iam` policy also includes `pricing:GetProducts` and read-only permissions for the cost
+  and security agents (EC2 volumes/SGs, S3 bucket policy / public-access block, IAM get/list).
+- k3s join token is stored in the launch-template user-data. **Known limitation**, noted in
+  the report (anyone with `ec2:DescribeLaunchTemplateVersions` can read it).
+- Prometheus: persistent volume via k3s `local-path`, limited retention, resource limits.
+  k3s-irrelevant targets/alerts (kube-controller-manager, kube-scheduler, kube-proxy,
+  etcd) are disabled in the Helm values.
+- Prices (EC2, EBS, public IPv4) are fetched from the AWS Pricing API, never guessed.
+
 ## Rules
 
 - Show every AWS create/delete command before running it.

@@ -76,10 +76,28 @@ collect → monitoring → failure / cost / security → recovery → decision �
 - Restarts: `sum(kube_pod_container_status_restarts_total{namespace="demo"})`
 - Login failures: `sum by (source_ip) (rate(login_failures_total{namespace="demo"}[1m]))`
 
+## Python environment
+
+Use `uv` to create a Python **3.12** venv at `ai-infra-manager/.venv` (WSL's system
+Python is 3.14, too new for some ML wheels). Example:
+`uv venv --python 3.12 .venv && uv pip install -r requirements.txt`.
+
+## Security scanning
+
+Run Trivy through the Docker image `aquasec/trivy` (not installed locally), e.g.
+`docker run --rm aquasec/trivy image --format json <image>`.
+
 ## Experiments
 
-Same Locust scenario for every run. Setups: threshold (CPU > 80% → +1 pod), Kubernetes
-HPA, AWS Auto Scaling target tracking, this system. Only one active at a time.
+Same Locust scenario for every run. Only one setup active at a time. Pods and nodes are
+compared separately so every comparison is like-for-like:
+
+| Group | Fixed | Setups compared |
+|---|---|---|
+| A — pod scaling | worker nodes fixed | threshold (CPU > 80% → +1 pod) vs Kubernetes HPA vs this system (pod actions only) |
+| B — node scaling | pod count fixed | AWS Auto Scaling target tracking on `capstone-workers` vs this system (node actions only) |
+| Bonus | — | this system with pod + node actions together |
+
 Metrics: average + p95 response time, SLA violations (seconds with p95 > 300 ms),
 scaling operations, cost (node-hours × real EC2 price), recovery time.
 Results are saved raw in `experiments/results/`. Report them as measured.
