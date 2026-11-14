@@ -1,0 +1,85 @@
+# ai-infra-manager — Autonomous Multi-Agent Cloud Infrastructure Manager
+
+The main capstone system. It manages the `target-app` running on AWS EC2 + k3s.
+Core loop: **Observe → Understand → Predict → Decide → Act → Verify → Explain**.
+Shared names are in `../CLAUDE.md`.
+
+## Structure
+
+```
+core/       config.py, db.py, metrics.py, actions.py
+agents/     monitoring, failure, recovery, cost, security, decision, loop (LangGraph)
+ml/         forecast (LSTM + baselines), anomaly (Isolation Forest), twin, rl (PPO), models/
+backend/    main.py (FastAPI), auth.py (JWT), llm.py (text → JSON tasks)
+frontend/   React + Vite: Login, Overview, Decisions, Security, Experiments
+experiments/ locustfile, baselines (threshold, HPA, AWS Auto Scaling), run, analyze, results/
+```
+
+## Stack
+
+Python 3.11+, FastAPI, SQLAlchemy + PostgreSQL, kubernetes client, boto3, requests
+(Prometheus HTTP API), LangGraph, PyTorch, scikit-learn, Gymnasium, Stable-Baselines3,
+React + Vite + Recharts, Locust.
+
+## Hard rules
+
+1. **Only `core/actions.py` changes infrastructure.** Agents, ML, backend and LLM never
+   call the Kubernetes or AWS write APIs directly.
+2. Allowed actions only: `scale_pods`, `restart_pod`, `rollback`, `scale_nodes`, `wait`.
+3. Guardrails (from config): pods 1–10, worker nodes 0–2, 120 s cooldown, mode
+   `manual | recommend | autonomous`, security veto. Scale-down of a node = drain first,
+   then terminate that instance in the ASG with desired capacity decremented.
+4. Every action is logged to PostgreSQL and to the S3 audit bucket.
+5. Every action is verified: wait 60 s, re-read metrics, roll back if worse.
+6. The LLM only returns JSON matching a Pydantic schema. It never executes anything.
+7. Explanations are built from real data only. Never invent numbers.
+8. Every module gets a small runnable check (`python -m ...` or pytest).
+
+## Data contracts (Pydantic, in core/)
+
+```python
+AgentReport:  agent, status ("normal"|"warning"|"critical"), findings: dict,
+              proposed_action: dict | None, confidence: float, ts
+Decision:     action, params: dict, reasons: list[str], simulated: dict | None,
+              policy ("rules"|"rl"|"hybrid"), mode, ts
+ActionResult: action_id, action, params, status, verified: bool,
+              before: dict, after: dict, ts
+```
+
+## Database tables
+
+`users`, `metrics`, `agent_reports`, `decisions`, `actions`, `experiments`
+
+## Agents
+
+| Agent | Responsibility |
+|---|---|
+| monitoring | CPU, memory, disk, network, request rate, p95 latency, replicas, restarts, login failures + forecast + anomaly score |
+| failure | CrashLoopBackOff, OOMKilled, node NotReady, disk full / eviction, high latency |
+| recovery | Proposes restart, rollback, replace node, add replicas |
+| cost | Over-provisioned replicas, idle worker nodes, unattached EBS volumes, S3 storage, real EC2 hourly prices |
+| security | Open SG rules (0.0.0.0/0), IAM policies with "*", public S3, root pods, missing limits, brute-force logins, Trivy image scan |
+| decision | Builds candidate actions, scores them (rules / RL / hybrid), checks twin, applies security veto, writes reasons |
+
+`agents/loop.py`: LangGraph graph run every 30 s:
+collect → monitoring → failure / cost / security → recovery → decision → execute → verify → log.
+
+## Key PromQL (namespace demo, deployment web)
+
+- CPU utilisation: `sum(rate(container_cpu_usage_seconds_total{namespace="demo",pod=~"web-.*",container!=""}[1m])) / sum(kube_pod_container_resource_requests{namespace="demo",pod=~"web-.*",resource="cpu"})`
+- Memory: `sum(container_memory_working_set_bytes{namespace="demo",pod=~"web-.*",container!=""})`
+- Request rate: `sum(rate(http_requests_total{namespace="demo"}[1m]))`
+- p95 latency: `histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{namespace="demo"}[1m])) by (le))`
+- Network: `sum(rate(container_network_transmit_bytes_total{namespace="demo",pod=~"web-.*"}[1m]))` (+ receive)
+- Disk: `sum(container_fs_usage_bytes{namespace="demo",pod=~"web-.*"})` and node filesystem metrics
+- Replicas: `kube_deployment_status_replicas_available{namespace="demo",deployment="web"}`
+- Restarts: `sum(kube_pod_container_status_restarts_total{namespace="demo"})`
+- Login failures: `sum by (source_ip) (rate(login_failures_total{namespace="demo"}[1m]))`
+
+## Experiments
+
+Same Locust scenario for every run. Setups: threshold (CPU > 80% → +1 pod), Kubernetes
+HPA, AWS Auto Scaling target tracking, this system. Only one active at a time.
+Metrics: average + p95 response time, SLA violations (seconds with p95 > 300 ms),
+scaling operations, cost (node-hours × real EC2 price), recovery time.
+Results are saved raw in `experiments/results/`. Report them as measured.

@@ -1,0 +1,99 @@
+# target-app — the workload managed by the AI system
+
+A small FastAPI service deployed on AWS EC2 running k3s. Its only job is to produce
+realistic signals (CPU, memory, disk, network, logins, failures) for the
+ai-infra-manager to observe and control. Keep it simple. Shared names are in
+`../CLAUDE.md`.
+
+## Files
+
+```
+main.py           All endpoints + /metrics + CRASH_ON_START flag
+requirements.txt
+Dockerfile        One file; ARG BASE_IMAGE selects normal or vulnerable base
+build.sh          Builds + pushes v1, v2-broken, v1-leaky, v1-vulnerable (linux/amd64)
+web.yaml          Namespace demo + Deployment + NodePort Service + ServiceMonitor
+setup.sh          AWS + k3s + Prometheus + worker ASG + S3 + deploy, run in stages
+teardown.sh       Deletes every AWS resource tagged project=capstone
+faults.sh         Failure scenarios for demos and recovery-time tests
+```
+
+## Endpoints (main.py)
+
+| Endpoint | Behaviour |
+|---|---|
+| `GET /` | Returns app name, version (env `APP_VERSION`), pod name (env `POD_NAME`) |
+| `GET /work?ms=50` | Busy-loop CPU for `ms` milliseconds (cap 2000) |
+| `GET /io?kb=500` | Write a temp file of `kb` KB to `/data`, read it back, delete it (cap 5000) |
+| `GET /payload?kb=200` | Return `kb` KB of bytes (cap 5000) to generate network traffic |
+| `POST /login` | JSON `{username, password}`; 3 hardcoded demo users; logs one JSON line per attempt (time, username, source_ip, success); increments `login_failures_total{source_ip}` or `login_success_total`; source_ip from `X-Forwarded-For` if present, else client host |
+| `GET /leak?mb=10` | Allocates `mb` MB and keeps it in a global list (never freed) → OOMKilled |
+| `GET /health` | 200 OK |
+| `GET /metrics` | Prometheus metrics via prometheus-fastapi-instrumentator + custom counters |
+| env `CRASH_ON_START=true` | Process exits with error at startup → CrashLoopBackOff |
+
+## Images (build.sh)
+
+| Tag | How |
+|---|---|
+| `v1` | Normal: current slim Python base, runs as non-root user |
+| `v2-broken` | Same image with `CRASH_ON_START=true` baked in |
+| `v1-leaky` | Same as v1 (leak triggered via `/leak`); separate tag for the demo |
+| `v1-vulnerable` | Old end-of-life Python base image so Trivy reports real CVEs |
+
+Always build with `--platform linux/amd64`. Docker Hub user comes from env `DOCKERHUB_USER`.
+
+## web.yaml
+
+- Namespace `demo`; Deployment `web`, 3 replicas, image `v1`
+- CPU request 200m / limit 500m; memory request 128Mi / limit 256Mi
+- `emptyDir` volume at `/data` with `sizeLimit: 200Mi` (disk-full → eviction)
+- Liveness + readiness probes on `/health`
+- `runAsNonRoot: true`
+- env `POD_NAME` from the downward API, `APP_VERSION`
+- Service `web`, type NodePort, port 30080
+- ServiceMonitor scraping `/metrics` every 15 s
+
+## setup.sh (run from WSL with AWS CLI configured)
+
+Run in stages so each step can be checked: `./setup.sh <stage>`
+
+1. `budget`     AWS Budget with email alerts at $40, $70, $100
+2. `network`    Key pair `capstone-key`, security group `capstone-sg`
+                (SSH 22, 6443, 30000-32767 from my IP only; all traffic from the SG itself)
+3. `iam`        Role + instance profile `capstone-ec2-role` with least-privilege policy:
+                autoscaling describe/set-desired/terminate-in-ASG, ec2 describe,
+                cloudwatch get-metric-data/list-metrics, s3 on the audit bucket only,
+                iam read-only (get/list)
+4. `server`     EC2 t3.large, Ubuntu 24.04 (AMI from SSM parameter), 30 GB gp3,
+                Elastic IP; install k3s with `--tls-san <elastic-ip>`
+5. `kubeconfig` Copy k3s kubeconfig to `~/.kube/config`, replace 127.0.0.1 with the Elastic IP
+6. `monitoring` Helm kube-prometheus-stack, release `mon`, namespace `monitoring`,
+                `serviceMonitorSelectorNilUsesHelmValues=false`
+7. `workers`    Launch template (t3.medium, user-data joins k3s with server private IP + token),
+                ASG `capstone-workers` min 0 / max 2 / desired 0
+8. `s3`         Audit bucket with public access blocked
+9. `app`        `kubectl apply -f web.yaml`, wait for rollout, print app URL
+
+Every AWS resource gets tag `project=capstone`. Save created IDs to `.state` (gitignored)
+so later stages and `teardown.sh` can find them. Script must be safe to re-run.
+
+## faults.sh
+
+`./faults.sh <scenario>`, each prints a UTC timestamp at start:
+
+| Scenario | Action |
+|---|---|
+| `kill-pod` | Delete one random `web` pod |
+| `broken-deploy` | Set image to `v2-broken` |
+| `memory-leak` | Set image to `v1-leaky`, then call `/leak` repeatedly |
+| `fill-disk` | `kubectl exec` into one pod and write files to `/data` beyond 200Mi |
+| `brute-force` | ~300 failed `/login` calls with one fake IP in `X-Forwarded-For` |
+| `stop-node` | Stop one worker EC2 instance in `capstone-workers` |
+| `reset` | Restore image `v1`, 3 replicas |
+
+## Rules
+
+- Show every AWS create/delete command before running it.
+- Test locally with Docker before pushing images.
+- Keep main.py under ~200 lines; no database, no extra services.

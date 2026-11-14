@@ -1,0 +1,11 @@
+.env
+.state
+*.pem
+kubeconfig*
+*.kubeconfig
+.aws/
+node_modules/
+__pycache__/
+.venv/
+ai-infra-manager/ml/models/*
+!ai-infra-manager/ml/models/.gitkeep
