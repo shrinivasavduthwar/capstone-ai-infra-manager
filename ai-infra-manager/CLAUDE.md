@@ -168,6 +168,10 @@ Local Postgres: `docker compose up -d`. Prometheus: `scripts/prom-forward.sh` (l
   `Terminating` forever until the Node object is deleted. `replace_node` on an instance the
   ASG already terminated (EC2 tag `aws:autoscaling:groupName`) only deletes that Node object.
 - New worker joins k3s ~26-40 s after the instance launches.
+- **ReplicaSet reuse:** setting an image used before reuses its old ReplicaSet (new revision
+  number, OLD creationTimestamp). "When did this revision start" = oldest pod of the current
+  ReplicaSet, not the ReplicaSet's creation time.
+- Fault windows for anomaly-detection evaluation (Day 5): `experiments/results/fault_log.csv`.
 
 ## Failure agent state
 

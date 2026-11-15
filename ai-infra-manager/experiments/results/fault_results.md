@@ -1,14 +1,16 @@
-| fault | detected | type(s) | detection time | top proposal | self-healed before reset |
-|---|---|---|---|---|---|
-| memory-leak (run 1) | yes | oom_killed, crash_loop, replica_dip | 57 s, 102 s, 192 s | rollback | no |
-| broken-deploy (run 1) | yes | crash_loop | 16 s | rollback | no |
-| fill-disk (run 1) | yes | replica_dip | 85 s | wait | no |
-| fill-disk (run 2) | yes | evicted_disk_full, replica_dip | 84 s, 84 s | restart_pod {'pod': 'web-56d74b86c6-scc49'} | no |
-| kill-pod | yes | replica_dip | 7 s | wait | no |
-| brute-force | no | - | - | - | yes |
-| stop-node | yes | node_not_ready, replica_dip | 68 s, 127 s | replace_node {'instance_id': 'i-0253041e894b34b96'} | no |
-| memory-leak (run 2) | yes | oom_killed | 60 s | wait | no |
-| broken-deploy (run 2) | yes | crash_loop | 12 s | restart_pod {'pod': 'web-7c7c999679-8sptm'} | no |
+| fault | detected | type(s) | detection time | proposal: first -> last in window |
+|---|---|---|---|---|
+| memory-leak (run 1) | yes | oom_killed, crash_loop, replica_dip | 57 s, 102 s, 192 s | rollback |
+| broken-deploy (run 1) | yes | crash_loop | 16 s | rollback |
+| fill-disk (run 1) | yes | replica_dip | 85 s | wait |
+| fill-disk (run 2) | yes | evicted_disk_full, replica_dip | 84 s, 84 s | restart_pod {'pod': 'web-56d74b86c6-scc49'} |
+| kill-pod | yes | replica_dip | 7 s | wait |
+| brute-force | yes (monitoring) | login_fail_rate_max=1.7 is warning (warning 0.5, critical 2. | 26 s | - |
+| stop-node | yes | node_not_ready, replica_dip | 68 s, 127 s | replace_node {'instance_id': 'i-0253041e894b34b96'} -> wait |
+| memory-leak (run 2) | yes | oom_killed | 60 s | wait -> restart_pod {'pod': 'web-76d596b687-2n4px'} |
+| broken-deploy (run 2) | yes | crash_loop | 12 s | restart_pod {'pod': 'web-7c7c999679-8sptm'} |
+| memory-leak (run 3) | yes | oom_killed | 72 s | rollback |
+| broken-deploy (run 3) | yes | crash_loop | 40 s | rollback |
 
 ### memory-leak (run 1) (start 08:44:17Z, 27 watcher passes)
 - oom_killed on web-76d596b687-6m6fj after 57 s: {"container": "web", "image": "docker.io/shrinivas02/web:v1-leaky", "restarts": 1, "last_exit_code": 137, "last_reason": "OOMKilled", "oom_finished_at": "2026-11-15T08:45:11+00:00", "memory_limit": 268435456}
@@ -61,11 +63,24 @@
 - oom_killed on web-76d596b687-2n4px after 60 s: {"container": "web", "image": "docker.io/shrinivas02/web:v1-leaky", "restarts": 1, "last_exit_code": 137, "last_reason": "OOMKilled", "oom_finished_at": "2026-11-15T09:46:35+00:00", "memory_limit": 268435456}
 - proposal wait {} (conf 0.6): web-76d596b687-2n4px OOMKilled at 2026-11-15T09:46:35+00:00 (limit 256 MiB, restarts 1) | single OOM: the kubelet already restarted the container
 - replicas dipped: True; max total restarts: 4; failures clear 70 s after reset
-- notes: re-test after fix
+- notes: run 2: rollout/flap fixes confirmed; proposal wrong (reused ReplicaSet looked old); fixed, see run 3
 
 ### broken-deploy (run 2) (start 09:53:08Z, 24 watcher passes)
 - crash_loop on web-7c7c999679-8sptm after 12 s: {"container": "web", "image": "docker.io/shrinivas02/web:v2-broken", "restarts": 1, "last_exit_code": 1, "last_reason": "Error", "message": "back-off 10s restarting failed container=web pod=web-7c7c999679-8sptm_demo(8239a1fd-987d-4d2b-800c-47371dbb27e1)"}
 - proposal restart_pod {'pod': 'web-7c7c999679-8sptm'} (conf 0.3): web-7c7c999679-8sptm in CrashLoopBackOff (restarts 1, last exit code 1) | no recent image change, so a rollback would not help; a restart may clear a bad state
   followup: check the container logs if it keeps crashing
 - replicas dipped: False; max total restarts: 4; failures clear 54 s after reset
-- notes: re-test after fix
+- notes: run 2: rollout/flap fixes confirmed; proposal wrong (reused ReplicaSet looked old); fixed, see run 3
+
+### memory-leak (run 3) (start 10:00:50Z, 28 watcher passes)
+- oom_killed on web-76d596b687-2z9lj after 72 s: {"container": "web", "image": "docker.io/shrinivas02/web:v1-leaky", "restarts": 1, "last_exit_code": 137, "last_reason": "OOMKilled", "oom_finished_at": "2026-11-15T10:01:51+00:00", "memory_limit": 268435456}
+- proposal rollback {} (conf 0.8): web-76d596b687-2z9lj OOMKilled at 2026-11-15T10:01:51+00:00 (limit 256 MiB, restarts 1) | web-76d596b687-8slfb OOMKilled at 2026-11-15T10:01:48+00:00 (limit 256 MiB, restarts 1) | web-76d596b687-swbn2 OOMKilled at 2026-11-15T10:01:46+00:00 (limit 256 MiB, restarts 1) | repeated OOM | image changed from shrinivas02/web:v1 to shrinivas02/web:v1-leaky (revision 11, created 2026-11-15T10:00:51+00:00, < 30 min ago) | a memory leak that arrived with the new image
+- monitoring first non-normal after 133 s: warning ['mem_util=0.843 is warning (warning 0.8, critical 0.9)']
+- replicas dipped: False; max total restarts: 3; failures clear 79 s after reset
+- notes: run 3: re-test after ReplicaSet-reuse fix
+
+### broken-deploy (run 3) (start 10:07:53Z, 24 watcher passes)
+- crash_loop on web-7c7c999679-rvdgv after 40 s: {"container": "web", "image": "docker.io/shrinivas02/web:v2-broken", "restarts": 2, "last_exit_code": 1, "last_reason": "Error", "message": "back-off 20s restarting failed container=web pod=web-7c7c999679-rvdgv_demo(2f946417-b2b5-4c8b-a2a0-23c24cff8781)"}
+- proposal rollback {} (conf 0.9): web-7c7c999679-rvdgv in CrashLoopBackOff (restarts 2, last exit code 1) | image changed from shrinivas02/web:v1 to shrinivas02/web:v2-broken (revision 13, created 2026-11-15T10:07:53+00:00, < 30 min ago) | the crash started with the new image, so the old image is the safe state
+- replicas dipped: False; max total restarts: 4; failures clear 68 s after reset
+- notes: run 3: re-test after ReplicaSet-reuse fix
