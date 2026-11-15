@@ -175,6 +175,48 @@ def test_cli_refuses_autonomous_without_confirmation():
     assert "allow-autonomous" in str(e.value)
 
 
+class FakeClock:
+    def __init__(self, pass_seconds):
+        self.t, self.pass_seconds = 1000.0, pass_seconds
+
+    def now(self):
+        return self.t
+
+    def sleep(self, s):
+        self.t += s
+
+
+class CountingLoop:
+    mode, dry_run = "recommend", False
+
+    def __init__(self, clock):
+        self.clock, self.starts = clock, []
+
+    def run_once(self):
+        self.starts.append(self.clock.t)
+        self.clock.t += self.clock.pass_seconds
+        return {}
+
+
+@pytest.mark.parametrize("pass_seconds", [10.0, 25.0, 45.0])
+def test_run_never_starts_a_pass_after_the_time_limit(pass_seconds, capsys):
+    clock = FakeClock(pass_seconds)
+    lp = CountingLoop(clock)
+    end = clock.t + 60 * 60
+    passes = loop_mod.run(lp, 30.0, end, now=clock.now, sleep=clock.sleep, report=lambda st, s: None)
+    assert passes == len(lp.starts) and all(s < end for s in lp.starts)
+    assert clock.t < end + pass_seconds                    # ends within one pass of the limit
+    out = capsys.readouterr().out
+    assert "loop start pid=" in out and "reason=time limit" in out
+
+
+def test_run_once_stops_after_one_pass(capsys):
+    clock = FakeClock(5.0)
+    assert loop_mod.run(CountingLoop(clock), 30.0, once=True, now=clock.now, sleep=clock.sleep,
+                        report=lambda st, s: None) == 1
+    assert "reason=once" in capsys.readouterr().out
+
+
 def test_worse_rules():
     w = loop_mod.Loop.worse
     assert w({"p95": 0.1}, {"p95": 0.45}, {}) and not w({"p95": 0.25}, {"p95": 0.32}, {})

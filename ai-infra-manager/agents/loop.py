@@ -25,6 +25,7 @@ Autonomous mode without --dry-run needs --allow-autonomous (live tests only afte
 import argparse
 import json
 import operator
+import os
 import sys
 import time
 from datetime import datetime, timedelta, timezone
@@ -315,17 +316,39 @@ def main(argv=None):
         sys.exit("autonomous mode changes the cluster: add --dry-run, or --allow-autonomous after the user confirms")
     loop = Loop(mode=a.mode, dry_run=a.dry_run, out_path=a.out)
     end = time.time() + a.minutes * 60 if a.minutes else None
+    run(loop, a.interval, end, a.once)
+
+
+def _print_pass(st, seconds):
+    d = st["decision"]
+    print(f"{st['now']:%H:%M:%S} rps={st['demand'].get('rps_1m') and round(st['demand']['rps_1m'], 1)} "
+          f"p95={st['demand'].get('p95') and round(st['demand']['p95'] * 1000)}ms "
+          f"spec={st['state'].get('replicas_spec')} -> {d.action} {d.params} "
+          f"[{(st.get('action') or {}).get('status', '-')}] ({seconds:.1f} s)", flush=True)
+
+
+def run(loop, interval, end=None, once=False, now=time.time, sleep=time.sleep, report=_print_pass):
+    """Run passes every `interval` s. A pass is never STARTED at or after `end` (epoch s), so a
+    --minutes N run finishes within N minutes + one pass. Start and stop lines (with the PID)
+    go to stdout, so the log shows that the run ended and a waiter can use `kill -0 <pid>`."""
+    def stamp(t):
+        return datetime.fromtimestamp(t, timezone.utc).strftime("%H:%M:%SZ")
+    print(f"loop start pid={os.getpid()} mode={loop.mode} dry_run={loop.dry_run} interval={interval}s "
+          f"until={stamp(end) if end else 'none'}", flush=True)
+    passes, reason = 0, "once"
     while True:
-        started = time.time()
-        st = loop.run_once()
-        d = st["decision"]
-        print(f"{st['now']:%H:%M:%S} rps={st['demand'].get('rps_1m') and round(st['demand']['rps_1m'], 1)} "
-              f"p95={st['demand'].get('p95') and round(st['demand']['p95'] * 1000)}ms "
-              f"spec={st['state'].get('replicas_spec')} -> {d.action} {d.params} "
-              f"[{(st.get('action') or {}).get('status', '-')}] ({time.time() - started:.1f} s)", flush=True)
-        if a.once or (end and time.time() >= end):
+        started = now()
+        report(loop.run_once(), now() - started)
+        passes += 1
+        if once:
             break
-        time.sleep(max(0.0, a.interval - (time.time() - started)))
+        next_start = started + interval
+        if end is not None and max(next_start, now()) >= end:
+            reason = "time limit"
+            break
+        sleep(max(0.0, next_start - now()))
+    print(f"loop stop pid={os.getpid()} passes={passes} reason={reason} at={stamp(now())}", flush=True)
+    return passes
 
 
 if __name__ == "__main__":

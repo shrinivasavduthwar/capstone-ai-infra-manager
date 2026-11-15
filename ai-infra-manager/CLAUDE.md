@@ -225,6 +225,13 @@ p95 > 300 ms twice in a row (every step ended on that SLA rule).
   (Docker Hub login expired) and **not deployed**. Rollout: `target-app/web-v1.1-patch.yaml`.
   Async alone does not keep `/health` fast under CPU overload (GIL), measured.
 - Crash-loop detection time varies 12–40 s.
+- **Shadow run (2026-11-15 18:01–19:01Z, recommend, against night2):** 121 passes, 0 collector
+  errors, 90 wait + 31 scale_pods recommendations, nothing executed, no idle-worker proposal
+  for Locust's worker. Under overload spikes `replicas_available` often fell to 0 (readiness
+  1 s timeout on the pinned, saturated server). Report: `experiments/results/shadow_night2_report.md`.
+- The loop prints `loop start pid=... until=...` and `loop stop ... reason=...`; it never
+  starts a pass after the `--minutes` limit. To wait for a run, use `kill -0 <pid>`, not
+  `pgrep -f 'agents.loop ...'` (that pattern also matches the waiting shell itself).
 
 ## Python environment
 
