@@ -13,7 +13,8 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 
 STEP = 15
-SHAPES = ("steady", "ramp", "spike", "wave")
+NIGHT_SHAPES = ("steady", "ramp", "spike", "wave")
+OVERLOAD_SHAPES = ("spikes", "ramp", "wave", "steady")
 
 
 def when(text):
@@ -61,6 +62,7 @@ def main(csv_path, locust_log, collection_log):
 
     # Locust segments: each lasts until the next one starts (the last until the halt).
     segs = [json.loads(line) for line in open(locust_log) if '"segment"' in line]
+    SHAPES = OVERLOAD_SHAPES if any(s["shape"] == "spikes" for s in segs) else NIGHT_SHAPES
     out += ["", "## Load shapes (Locust mixed_night segments)", "",
             "| # | start (UTC) | shape | planned min | actual min | strength |", "|---|---|---|---|---|---|"]
     per_shape = defaultdict(float)
@@ -93,12 +95,21 @@ def main(csv_path, locust_log, collection_log):
         out.append(f"| {col} ({unit}) | {min(v):.3f} | {statistics.median(v):.3f} | {pct(v, 0.95):.3f} | {max(v):.3f} |")
     p95 = [float(r["p95_latency"]) for r in rows if r["p95_latency"] != ""]
     sla = sum(1 for v in p95 if v > 0.3)
-    out.append(f"\n- Samples with p95 > 300 ms (SLA): {sla} of {len(p95)} ({sla * STEP / 60:.1f} min)")
+    out.append(f"\n- Samples with p95 > 300 ms (SLA): {sla} of {len(p95)} = {sla * STEP} s "
+               f"({sla * STEP / 60:.1f} min, {sla / len(p95):.1%} of the run)")
+    out.append("- p95 distribution: " + ", ".join(f"p{int(q * 100)}={pct(p95, q):.3f} s"
+                                                    for q in (0.5, 0.9, 0.95, 0.99)) + f", max={max(p95):.3f} s")
+    edges = [0, 0.15, 0.2, 0.3, 0.5, 1.0, 2.0, float("inf")]
+    hist = [sum(1 for v in p95 if a <= v < b) for a, b in zip(edges, edges[1:])]
+    out.append("- p95 histogram (s): " + ", ".join(
+        f"[{a:g}-{'inf' if b == float('inf') else f'{b:g}'}): {n}" for a, b, n in zip(edges, edges[1:], hist)))
     by_rep = defaultdict(list)
     for r in rows:
         if r["p95_latency"] and r["replicas_spec"]:
             by_rep[float(r["replicas_spec"])].append(float(r["p95_latency"]))
-    out.append("- Max p95 by replica count: " + ", ".join(f"{k:.0f}: {max(v):.3f} s" for k, v in sorted(by_rep.items())))
+    out += ["", "| replicas | max p95 (s) | median p95 (s) | SLA violation seconds |", "|---|---|---|---|"]
+    for k, v in sorted(by_rep.items()):
+        out.append(f"| {k:.0f} | {max(v):.3f} | {statistics.median(v):.3f} | {sum(1 for x in v if x > 0.3) * STEP} |")
     restarts = {r["restarts"] for r in rows if r["restarts"]}
     out.append(f"- Container restarts during the run: {sorted(restarts)}")
 

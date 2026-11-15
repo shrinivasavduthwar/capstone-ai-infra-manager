@@ -43,7 +43,10 @@ QUERIES = {
     "restarts": f'sum(kube_pod_container_status_restarts_total{{namespace="{NS}"}})',
     "node_disk_used_frac": 'max(1 - node_filesystem_avail_bytes{mountpoint="/",fstype!="rootfs"}'
                            ' / node_filesystem_size_bytes{mountpoint="/",fstype!="rootfs"})',
-    "node_cpu_busy": 'avg(1 - rate(node_cpu_seconds_total{mode="idle"}[1m]))',
+    # CPU busy of the k3s SERVER node (runs the app). Workers are named i-..., so a worker
+    # running Locust or extra pods does not mix into this number.
+    "node_cpu_busy": 'avg((1 - rate(node_cpu_seconds_total{mode="idle"}[1m])) '
+                     '* on(instance) group_left node_uname_info{nodename!~"i-.*"})',
 }
 LOGIN_FAILURES = f'sum by (source_ip) (rate(login_failures_total{{namespace="{NS}"}}[1m]))'
 

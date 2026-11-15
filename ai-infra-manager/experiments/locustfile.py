@@ -11,8 +11,13 @@ the LOAD_SHAPE environment variable:
   mixed_night  endless random sequence of the four shapes above, 20-60 min each,
                with random strength and small noise. Seeded (SEED) so a run can be
                reproduced. Every segment change is printed as one JSON line.
+  spikes       BASE+30% of the range, with a 2-minute burst to PEAK every 6 minutes
+  mixed_overload  like mixed_night but 10-25 min segments, mostly spikes and ramps,
+               meant to run with PEAK_USERS above the measured capacity
+  step         capacity test: STEP_START users, +STEP_USERS every STEP_SECONDS, up to
+               MAX_USERS (then holds). Each step is printed as one JSON line.
 
-Other settings: BASE_USERS (default 5), PEAK_USERS (default 40),
+Other settings: BASE_USERS (default 5), PEAK_USERS (default 40), SPAWN_RATE (default 2),
 SHAPE_MINUTES (single shapes stop after this many minutes, default 30).
 """
 
@@ -30,7 +35,11 @@ BASE = int(os.getenv("BASE_USERS", "5"))
 PEAK = int(os.getenv("PEAK_USERS", "40"))
 SHAPE_SECONDS = int(os.getenv("SHAPE_MINUTES", "30")) * 60
 SEED = int(os.getenv("SEED", "42"))
-SPAWN_RATE = 2  # users started/stopped per second
+SPAWN_RATE = float(os.getenv("SPAWN_RATE", "2"))   # users started/stopped per second
+STEP_START = int(os.getenv("STEP_START", "5"))
+STEP_USERS = int(os.getenv("STEP_USERS", "5"))
+STEP_SECONDS = int(os.getenv("STEP_SECONDS", "90"))
+MAX_USERS = int(os.getenv("MAX_USERS", "200"))
 
 DEMO_USERS = [("alice", "alice123"), ("bob", "bob123"), ("carol", "carol123")]
 
@@ -86,7 +95,13 @@ def wave(t, length, strength):
     return level(0.5 - 0.5 * math.cos(2 * math.pi * t / 1200), strength)
 
 
-SHAPES = {"steady": steady, "ramp": ramp, "spike": spike, "wave": wave}
+def spikes(t, length, strength):
+    return level(1.0 if (t % 360) < 120 else 0.3, strength)    # 2-min burst every 6 min
+
+
+SHAPES = {"steady": steady, "ramp": ramp, "spike": spike, "wave": wave, "spikes": spikes}
+NIGHT_SHAPES = ["steady", "ramp", "spike", "wave"]
+OVERLOAD_SHAPES = ["spikes"] * 3 + ["ramp"] * 2 + ["wave"] * 2 + ["steady"]   # weighted choice
 
 
 def log_event(**fields):
@@ -103,18 +118,28 @@ class Shape(LoadTestShape):
         self.noise = 0
         self.noise_until = 0.0
 
+        self.step = -1
+
     def new_segment(self, now):
+        overload = SHAPE == "mixed_overload"
         self.segment = {
-            "shape": self.rng.choice(list(SHAPES)),
-            "length": self.rng.randint(20, 60) * 60,
-            "strength": round(self.rng.uniform(0.5, 1.0), 2),
+            "shape": self.rng.choice(OVERLOAD_SHAPES if overload else NIGHT_SHAPES),
+            "length": self.rng.randint(10, 25) * 60 if overload else self.rng.randint(20, 60) * 60,
+            "strength": round(self.rng.uniform(0.6, 1.0) if overload else self.rng.uniform(0.5, 1.0), 2),
         }
         self.segment_start = now
         log_event(event="segment", **self.segment)
 
     def tick(self):
         now = self.get_run_time()
-        if SHAPE != "mixed_night":
+        if SHAPE == "step":
+            step = int(now // STEP_SECONDS)
+            users = min(MAX_USERS, STEP_START + STEP_USERS * step)
+            if step != self.step:
+                self.step = step
+                log_event(event="step", step=step, users=users)
+            return users, SPAWN_RATE
+        if SHAPE not in ("mixed_night", "mixed_overload"):
             if now > SHAPE_SECONDS:
                 return None                  # single shapes stop after SHAPE_MINUTES
             return SHAPES[SHAPE](now, SHAPE_SECONDS, 1.0), SPAWN_RATE
