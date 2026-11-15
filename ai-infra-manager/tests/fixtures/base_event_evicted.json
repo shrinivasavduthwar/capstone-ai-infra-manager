@@ -1,0 +1,32 @@
+{
+  "apiVersion": "v1",
+  "count": 1,
+  "eventTime": null,
+  "firstTimestamp": "2026-11-15T09:02:31Z",
+  "involvedObject": {
+    "apiVersion": "v1",
+    "kind": "Pod",
+    "name": "web-56d74b86c6-w56h7",
+    "namespace": "demo",
+    "resourceVersion": "34708",
+    "uid": "b6de8e9f-d9ed-41ed-bce1-b5db144af349"
+  },
+  "kind": "Event",
+  "lastTimestamp": "2026-11-15T09:02:31Z",
+  "message": "Usage of EmptyDir volume \"data\" exceeds the limit \"200Mi\". ",
+  "metadata": {
+    "creationTimestamp": "2026-11-15T09:02:31Z",
+    "name": "web-56d74b86c6-w56h7.18e82c797f3b20d5",
+    "namespace": "demo",
+    "resourceVersion": "35250",
+    "uid": "214692dd-51be-405c-b74e-1ecf08eb95ce"
+  },
+  "reason": "Evicted",
+  "reportingComponent": "kubelet",
+  "reportingInstance": "ip-172-31-37-28",
+  "source": {
+    "component": "kubelet",
+    "host": "ip-172-31-37-28"
+  },
+  "type": "Warning"
+}

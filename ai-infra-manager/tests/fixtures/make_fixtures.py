@@ -145,6 +145,18 @@ def build():
         "cycler scaled 3 -> 5: two new pods, spec changed (planned, not a failure)",
         [ok(1), ok(2), ok(3), pod("web-56d74b86c6-new01", 0.3), pod("web-56d74b86c6-new02", 0.3)],
         prom={"generation_changes": 1.0}, available=5)
+    # REAL fill-disk result on k3s 1.37 (2026-11-15): pod 'Succeeded' + an Evicted Event.
+    real_pod = json.loads((HERE / "base_pod_evicted_succeeded.json").read_text())
+    real_event = json.loads((HERE / "base_event_evicted.json").read_text())
+    real = observation("REAL fill-disk eviction: pod left Succeeded, only the Event says Evicted",
+                       [real_pod, ok(1), ok(2)])
+    real["events"] = [real_event]
+    real["observed_at"] = "2026-11-15T09:03:00+00:00"
+    s["evicted_disk_full_real_k3s"] = real
+    old = copy.deepcopy(real)
+    old["_description"] = "same Evicted Event, but 20 minutes later (history, not current)"
+    old["observed_at"] = "2026-11-15T09:22:31+00:00"
+    s["evicted_event_old"] = old
     rss_roll, rs_r = with_new_rs("shrinivas02/web:v1-leaky", 20 / 60)
     s["rollout_prometheus_lag"] = observation(
         "rollout started 20 s ago; kube-state-metrics has not scraped the new generation yet "

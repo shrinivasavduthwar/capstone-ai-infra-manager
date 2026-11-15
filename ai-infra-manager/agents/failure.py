@@ -1,6 +1,7 @@
 """Failure agent: finds broken things in demo/web and the worker nodes. Read-only.
 
-Detects: crash_loop, oom_killed, image_pull, evicted / evicted_disk_full,
+Detects: crash_loop, oom_killed, image_pull, evicted / evicted_disk_full (pod status OR
+Evicted events: on k3s an emptyDir eviction leaves the pod 'Succeeded'),
 node_not_ready, node_missing, replica_dip (stuck dip or a pod replaced without a
 planned change: the kill-pod signature), high_latency (p95 > SLA for 2 minutes).
 
@@ -98,6 +99,28 @@ def pod_findings(obs: dict, now: datetime) -> list[dict]:
     return out
 
 
+EVICTION_RECENT_MINUTES = 15
+
+
+def eviction_event_findings(obs: dict, now: datetime) -> list[dict]:
+    """Evictions from Kubernetes Events. Seen live on k3s 1.37 (fill-disk, 2026-11-15): an
+    emptyDir eviction leaves the pod 'Succeeded' (graceful stop, exit 0), NOT 'Failed/Evicted',
+    so the Event is the only place that says it was evicted and why."""
+    out = []
+    for e in obs.get("events", []):
+        obj = e.get("involvedObject", {})
+        when_ = ts(e.get("lastTimestamp") or e.get("eventTime") or e.get("firstTimestamp"))
+        if (e.get("reason") != "Evicted" or obj.get("kind") != "Pod" or not obj.get("name", "").startswith(f"{DEP}-")
+                or not when_ or now - when_ > timedelta(minutes=EVICTION_RECENT_MINUTES)):
+            continue
+        msg = e.get("message", "")
+        disk = any(word in msg.lower() for word in ("emptydir", "ephemeral"))
+        out.append(finding("evicted_disk_full" if disk else "evicted", obj["name"],
+                           {"message": msg[:200], "source": "event", "event_time": iso(when_),
+                            "node": (e.get("source") or {}).get("host")}, when_))
+    return out
+
+
 def node_findings(obs: dict, now: datetime) -> list[dict]:
     out, names = [], set()
     for node in obs.get("nodes", []):
@@ -171,7 +194,7 @@ def latency_findings(obs: dict, now: datetime) -> list[dict]:
 
 def detect(obs: dict, now: datetime, seen_change_at: datetime | None = None) -> tuple[list[dict], dict]:
     ctx = rollout_context(obs, now)
-    found = pod_findings(obs, now) + node_findings(obs, now) + \
+    found = pod_findings(obs, now) + eviction_event_findings(obs, now) + node_findings(obs, now) + \
         replica_findings(obs, now, ctx, seen_change_at) + latency_findings(obs, now)
     return found, ctx
 
@@ -272,6 +295,7 @@ def collect_observation() -> dict:
         "deployment": plain(apps.read_namespaced_deployment(DEP, NS)),
         "replicasets": plain(apps.list_namespaced_replica_set(NS, label_selector=f"app={DEP}").items),
         "pods": plain(core.list_namespaced_pod(NS, label_selector=f"app={DEP}").items),
+        "events": plain(core.list_namespaced_event(NS, field_selector="reason=Evicted").items),
         "nodes": plain(core.list_node().items),
         "asg_instances": [{"InstanceId": i["InstanceId"], "LifecycleState": i["LifecycleState"],
                            "LaunchTime": launch.get(i["InstanceId"])} for i in group["Instances"]],

@@ -63,6 +63,8 @@ case "$scenario" in
     run kubectl apply -f web.yaml
     k rollout status deploy/web --timeout=180s
     run kubectl -n "$NS" delete pods --field-selector=status.phase=Failed --ignore-not-found
+    # k3s leaves emptyDir-evicted pods as Succeeded ("Completed"), not Failed
+    run kubectl -n "$NS" delete pods --field-selector=status.phase=Succeeded --ignore-not-found
     k get pods -l app=web
     ;;
 esac

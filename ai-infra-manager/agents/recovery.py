@@ -8,8 +8,8 @@ Rules
   image_pull       image changed recently -> rollback; otherwise wait for a human
   oom_killed       repeated (>= 2 restarts or >= 2 pods): new image -> rollback, else restart_pod;
                    a single OOM -> wait (the kubelet already restarted the container)
-  evicted*         restart_pod on the evicted pod (removes the Failed pod; the
-                   ReplicaSet has already started a replacement)
+  evicted*         restart_pod on the evicted pod (removes the stopped pod, which k3s
+                   leaves as Succeeded; the ReplicaSet has already started a replacement)
   node_not_ready / node_missing (worker in the ASG)
                    replace_node(instance_id): the ASG launches a replacement and the stale
                    Node object is removed; not in the ASG (server) -> wait + human
@@ -92,8 +92,8 @@ def propose(failures: list[dict], ctx: dict) -> list[dict]:
                 reasons.append(f"/data is limited to {settings.data_disk_limit_bytes // 2**20} MiB; "
                                "the replacement pod starts with an empty /data")
             out.append(proposal("restart_pod", {"pod": f["target"]},
-                                reasons + ["deleting the Failed pod cleans it up; the ReplicaSet "
-                                           "has already replaced it"], [f], 0.7))
+                                reasons + ["deleting the stopped pod (Failed or Succeeded) cleans it up; "
+                                           "the ReplicaSet has already replaced it"], [f], 0.7))
 
     dead = by_type.get("node_not_ready", []) + by_type.get("node_missing", [])
     for f in dead:

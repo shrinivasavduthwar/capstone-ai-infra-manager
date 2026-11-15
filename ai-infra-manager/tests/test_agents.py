@@ -38,6 +38,8 @@ CASES = {
     "image_pull":                   ({"image_pull"}, "critical", "rollback"),
     "evicted_disk_full":            ({"evicted_disk_full"}, "critical", "restart_pod"),
     "evicted_other":                ({"evicted"}, "warning", "restart_pod"),
+    "evicted_disk_full_real_k3s":   ({"evicted_disk_full"}, "critical", "restart_pod"),
+    "evicted_event_old":            (set(), "normal", None),
     "node_not_ready":               ({"node_not_ready"}, "critical", "replace_node"),
     "node_missing":                 ({"node_missing"}, "critical", "replace_node"),
     "node_joining":                 (set(), "normal", None),
