@@ -12,7 +12,7 @@ Every request goes through execute(), which:
 Verification after 60 s and rollback-if-worse come with the agent loop (Day 4).
 
 CLI (for tests/demos):
-  python -m core.actions scale_pods replicas=4 [--dry-run] [--as agent]
+  python -m core.actions scale_pods replicas=4 [--dry-run] [--as agent] [--mode autonomous]
   python -m core.actions scale_nodes delta=-1 [instance_id=i-...] --dry-run
   python -m core.actions replace_node instance_id=i-... --dry-run
   python -m core.actions state
@@ -318,13 +318,15 @@ def execute(action: str, params: dict | None = None, requested_by: str = "human"
 
 def _parse_cli(argv):
     action, params, kwargs = argv[0], {}, {}
-    for arg in argv[1:]:
+    for i, arg in enumerate(argv[1:], start=1):
         if arg == "--dry-run":
             kwargs["dry_run"] = True
-        elif arg == "--as":
+        elif arg in ("--as", "--mode"):
             continue
-        elif argv[argv.index(arg) - 1] == "--as":
+        elif argv[i - 1] == "--as":
             kwargs["requested_by"] = arg
+        elif argv[i - 1] == "--mode":
+            kwargs["mode"] = arg
         elif "=" in arg:
             key, value = arg.split("=", 1)
             params[key] = int(value) if value.lstrip("-").isdigit() else value

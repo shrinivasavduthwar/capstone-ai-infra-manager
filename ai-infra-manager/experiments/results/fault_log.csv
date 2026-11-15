@@ -3,3 +3,5 @@ memory-leak,2026-11-15T08:44:17Z,2026-11-15T08:47:26Z,2026-11-15T08:47:27Z,watch
 broken-deploy,2026-11-15T08:53:49Z,2026-11-15T08:56:20Z,2026-11-15T08:56:22Z,watch_broken-deploy.jsonl,
 fill-disk,2026-11-15T09:01:14Z,2026-11-15T09:03:17Z,2026-11-15T09:03:18Z,watch_fill-disk-run1.jsonl,first run: eviction missed (pod left Succeeded); fixed + re-tested
 fill-disk,2026-11-15T09:09:23Z,2026-11-15T09:11:25Z,2026-11-15T09:11:28Z,watch_fill-disk.jsonl,
+kill-pod,2026-11-15T09:16:08Z,2026-11-15T09:17:10Z,2026-11-15T09:17:11Z,watch_kill-pod.jsonl,
+brute-force,2026-11-15T09:21:04Z,2026-11-15T09:22:57Z,2026-11-15T09:23:00Z,watch_brute-force.jsonl,
