@@ -6,11 +6,11 @@ Source: `ml/data/collection_overload1.csv` (Prometheus query_range, 15 s steps).
 
 - Time range: 2026-11-15T12:45:00+00:00 to 2026-11-15T15:15:00+00:00 (2.50 h)
 - Rows: 601 (expected 601 timestamps; 0 missing)
-- Excluded pause windows: 19:12:22Z-19:21:17Z (535 s)
+- Excluded pause windows: none
 - Gaps longer than 15 s: 0
 - Empty cells: cpu_cores=6, cpu_util=6, memory_bytes=7, request_rate=17, p95_latency=17
 
-## Load shapes (Locust mixed_night segments)
+## Load shapes (Locust segments)
 
 | # | start (UTC) | shape | planned min | actual min | strength |
 |---|---|---|---|---|---|
@@ -62,8 +62,9 @@ Source: `ml/data/collection_overload1.csv` (Prometheus query_range, 15 s steps).
 | 4 | 0.816 | 0.424 | 1170 |
 | 5 | 0.647 | 0.211 | 735 |
 | 6 | 0.544 | 0.317 | 735 |
-- Container restarts during the run: ['0.0', '1.0', '10.0', '11.0', '12.0', '13.0', '14.0', '15.0', '16.0', '17.0', '18.0', '19.0', '2.0', '20.0', '22.0', '23.0', '24.0', '25.0', '26.0', '27.0', '28.0', '29.0', '3.0', '30.0', '4.0', '5.0', '6.0', '7.0', '8.0', '9.0']
+- p95 is capped at 5 s: the app's largest finite histogram bucket is 5 s, so histogram_quantile returns 5.0 whenever more than 5% of requests took longer. Samples at the cap: 12 (true p95 there is >= 5 s, unknown).
+- Container restarts: 58 new restarts during the run (sum of counter increases; highest summed counter 30)
 
 ## Flags
 
-- no complete spike segment (the only spike was cut short by the halt)
+- 58 container restarts: check termination reasons before using this data

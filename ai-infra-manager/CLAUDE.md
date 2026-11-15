@@ -159,6 +159,15 @@ p95 > 300 ms twice in a row (every step ended on that SLA rule).
   Group A (pod scaling) ≈ 200 req/s (~320 users): above 3-pod capacity, below server
   saturation, so adding pods can meet it. Group B / bonus ≈ 300 req/s (~480 users):
   ≈ 1.3× server capacity, so only a worker node can meet it.
+- **overload1 data (`ml/data/collection_overload1.csv`) was collected with the OLD probe
+  settings** (liveness and readiness timeoutSeconds = default 1 s, liveness 3 × 10 s). Under
+  overload the liveness probe killed busy pods: 58 restarts, CrashLoopBackOff, 0 ready pods for
+  255 s. Restart windows are a probe artefact. Evidence and the change are in
+  `experiments/results/overload1_restarts.md`.
+- p95 values are capped at 5 s (largest finite latency bucket); a 5.000 means "≥ 5 s".
+- Web sends ≈ 29 KB per request (37 GB in overload1). A worker in another AZ than the server
+  (ap-south-1a) pays regional transfer ($0.010/GB each way, Pricing API); overload1's worker
+  was in ap-south-1c.
 
 ## Python environment
 

@@ -13,6 +13,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 
 STEP = 15
+P95_CAP = 5.0          # largest finite latency bucket in target-app/main.py
 NIGHT_SHAPES = ("steady", "ramp", "spike", "wave")
 OVERLOAD_SHAPES = ("spikes", "ramp", "wave", "steady")
 
@@ -37,7 +38,11 @@ def main(csv_path, locust_log, collection_log):
         elif e["event"] == "resume" and open_pause:
             pauses.append((open_pause, when(e["time_utc"])))
             open_pause = None
-    halt = next((when(e["time_utc"]) for e in reversed(log) if e["event"] in ("halt", "stop")), None)
+    # The log covers every run: this run ended at the first halt/stop after the file starts.
+    halt = next((when(e["time_utc"]) for e in log if e["event"] in ("halt", "stop")
+                 and when(e["time_utc"]).timestamp() >= stamps[0]), None)
+    # Only pause windows that overlap this file (the log covers every run).
+    pauses = [(a, b) for a, b in pauses if b.timestamp() >= stamps[0] and a.timestamp() <= stamps[-1]]
 
     out = ["# Collection run data-quality report", "",
            f"Source: `{csv_path}` (Prometheus query_range, {STEP} s steps). All numbers are measured.", ""]
@@ -63,7 +68,7 @@ def main(csv_path, locust_log, collection_log):
     # Locust segments: each lasts until the next one starts (the last until the halt).
     segs = [json.loads(line) for line in open(locust_log) if '"segment"' in line]
     SHAPES = OVERLOAD_SHAPES if any(s["shape"] == "spikes" for s in segs) else NIGHT_SHAPES
-    out += ["", "## Load shapes (Locust mixed_night segments)", "",
+    out += ["", "## Load shapes (Locust segments)", "",
             "| # | start (UTC) | shape | planned min | actual min | strength |", "|---|---|---|---|---|---|"]
     per_shape = defaultdict(float)
     for i, s in enumerate(segs):
@@ -110,15 +115,24 @@ def main(csv_path, locust_log, collection_log):
     out += ["", "| replicas | max p95 (s) | median p95 (s) | SLA violation seconds |", "|---|---|---|---|"]
     for k, v in sorted(by_rep.items()):
         out.append(f"| {k:.0f} | {max(v):.3f} | {statistics.median(v):.3f} | {sum(1 for x in v if x > 0.3) * STEP} |")
-    restarts = {r["restarts"] for r in rows if r["restarts"]}
-    out.append(f"- Container restarts during the run: {sorted(restarts)}")
+    out.append(f"- p95 is capped at {P95_CAP:g} s: the app's largest finite histogram bucket is 5 s, so "
+               f"histogram_quantile returns 5.0 whenever more than 5% of requests took longer. "
+               f"Samples at the cap: {sum(1 for v in p95 if v >= P95_CAP)} (true p95 there is >= 5 s, unknown).")
+    # restarts = sum of the restart counters of the pods that exist at that moment; it drops when
+    # pods are deleted (scale-down), so count only the increases.
+    rs = [float(r["restarts"]) for r in rows if r["restarts"] != ""]
+    new_restarts = sum(max(0.0, b - a) for a, b in zip(rs, rs[1:]))
+    out.append(f"- Container restarts: {new_restarts:.0f} new restarts during the run "
+               f"(sum of counter increases; highest summed counter {max(rs):.0f})")
 
     # Flags.
     flags = [f"no `{s}` segment" for s in SHAPES if not counts[s]]
     flags += [f"replica count {n} never used" for n in range(2, 7) if str(float(n)) not in reps]
-    complete_spikes = [i for i, s in enumerate(segs) if s["shape"] == "spike" and i + 1 < len(segs)]
+    complete_spikes = [i for i, s in enumerate(segs) if s["shape"] in ("spike", "spikes") and i + 1 < len(segs)]
     if not complete_spikes:
-        flags.append("no complete spike segment (the only spike was cut short by the halt)")
+        flags.append("no complete spike segment")
+    if new_restarts:
+        flags.append(f"{new_restarts:.0f} container restarts: check termination reasons before using this data")
     if sla == 0:
         flags.append("no SLA violations at all: the twin never sees latency above 300 ms")
     out += ["", "## Flags", ""] + ([f"- {f}" for f in flags] or ["- none"])
