@@ -48,12 +48,17 @@ def _int(params: dict, key: str) -> int:
     return value
 
 
-def check_asg_member(instance_id, state: dict) -> None:
-    """Only instances of the capstone-workers ASG may be removed or replaced (never the server)."""
+def check_asg_member(instance_id, state: dict, allow_former: bool = False) -> None:
+    """Only instances of the capstone-workers ASG may be removed or replaced (never the server).
+    allow_former: also accept an instance the ASG already terminated (EC2 tag
+    aws:autoscaling:groupName = capstone-workers), so its stale Node object can be cleaned up."""
     if not isinstance(instance_id, str) or not instance_id.startswith("i-"):
         raise Rejected(f"instance_id must look like 'i-...', got {instance_id!r}")
-    if instance_id not in state["asg_instances"]:
-        raise Rejected(f"{instance_id} is not an instance of ASG {settings.asg_name}")
+    if instance_id in state["asg_instances"]:
+        return
+    if allow_former and instance_id in state.get("asg_former_instances", []):
+        return
+    raise Rejected(f"{instance_id} is not an instance of ASG {settings.asg_name}")
 
 
 def check_guardrails(action: str, params: dict, state: dict) -> None:
@@ -86,7 +91,7 @@ def check_guardrails(action: str, params: dict, state: dict) -> None:
     elif action == "replace_node":
         if "instance_id" not in params:
             raise Rejected("replace_node needs instance_id")
-        check_asg_member(params["instance_id"], state)
+        check_asg_member(params["instance_id"], state, allow_former=True)
     elif action == "restart_pod":
         pod = params.get("pod")
         if pod is not None and not (isinstance(pod, str) and pod.startswith(f"{DEP}-")):
@@ -139,7 +144,17 @@ def get_state() -> dict:
         "revision": (dep.metadata.annotations or {}).get("deployment.kubernetes.io/revision"),
         "asg_desired": group["DesiredCapacity"],
         "asg_instances": [i["InstanceId"] for i in group["Instances"]],
+        "asg_former_instances": former_asg_instances([i["InstanceId"] for i in group["Instances"]]),
     }
+
+
+def former_asg_instances(current: list[str]) -> list[str]:
+    """Instances the ASG launched and has already stopped/terminated (EC2 keeps terminated
+    instances visible for about an hour, with the aws:autoscaling:groupName tag)."""
+    res = boto3.client("ec2", region_name=settings.aws_region).describe_instances(Filters=[
+        {"Name": "tag:aws:autoscaling:groupName", "Values": [settings.asg_name]},
+        {"Name": "instance-state-name", "Values": ["shutting-down", "terminated", "stopping", "stopped"]}])
+    return [i["InstanceId"] for r in res["Reservations"] for i in r["Instances"] if i["InstanceId"] not in current]
 
 
 def do_scale_pods(params, state):
@@ -243,7 +258,15 @@ def do_scale_nodes(params, state):
 
 
 def do_replace_node(params, state):
-    return _remove_worker(params["instance_id"], decrement=False)
+    node = params["instance_id"]
+    if node not in state["asg_instances"]:
+        # The ASG already terminated and replaced it; only the stale Node object is left.
+        # Deleting it lets Kubernetes remove the ghost pods so the Deployment recreates them.
+        if _node_ready(node) is None:
+            return f"{node}: already replaced by the ASG and no Node object left; nothing to do"
+        core_api().delete_node(node)
+        return f"{node}: already terminated and replaced by the ASG; stale Node object deleted"
+    return _remove_worker(node, decrement=False)
 
 
 def do_wait(params, state):

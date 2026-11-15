@@ -72,6 +72,13 @@ def test_replace_instance_without_node_object(fakes):
     assert core.calls == [] and asg.calls == [("terminate", "i-1", False)]
 
 
+def test_replace_already_terminated_worker_only_deletes_stale_node(fakes):
+    core, asg = fakes(ready=False)
+    msg = actions.do_replace_node({"instance_id": "i-old"}, {**STATE, "asg_former_instances": ["i-old"]})
+    assert asg.calls == []                                       # nothing left to terminate
+    assert core.calls == [("delete_node", "i-old")] and "stale Node object deleted" in msg
+
+
 def test_scale_down_with_target_removes_exactly_that_worker_and_decrements(fakes):
     core, asg = fakes(ready=True)
     msg = actions.do_scale_nodes({"delta": -1, "instance_id": "i-1"}, STATE)

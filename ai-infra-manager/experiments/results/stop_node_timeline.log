@@ -1,0 +1,12 @@
+worker i-0253041e894b34b96, watcher log experiments/results/watch_stop-node.jsonl
+FAULT stop-node START 2026-11-15T09:31:33Z
++ aws ec2 stop-instances --instance-ids i-0253041e894b34b96
+stopped worker i-0253041e894b34b96 (k8s node name is the instance id)
+09:31:54Z node=True ec2=stopping asg=[i-0253041e894b34b96 InService Healthy,] web_avail=5/5 pods_on_worker=[web-56d74b86c6-9qmz2:Running web-56d74b86c6-rd2nq:Running ] agents={"open":[],"prop":null}
+09:32:10Z node=True ec2=stopped asg=[i-0253041e894b34b96 InService Healthy,] web_avail=5/5 pods_on_worker=[web-56d74b86c6-9qmz2:Running web-56d74b86c6-rd2nq:Running ] agents={"open":[],"prop":null}
+09:32:25Z node=True ec2=stopped asg=[i-0253041e894b34b96 InService Healthy,] web_avail=3/5 pods_on_worker=[web-56d74b86c6-9qmz2:Running web-56d74b86c6-rd2nq:Running ] agents={"open":[],"prop":null}
+{"open":[],"prop":null}
+09:32:42Z node=Unknown ec2=stopped asg=[i-0253041e894b34b96 InService Healthy,] web_avail=3/5 pods_on_worker=[web-56d74b86c6-9qmz2:Running web-56d74b86c6-rd2nq:Running ] agents={"open":["node_not_ready:i-0253041e894b34b96"],"prop":{"action":"replace_node","params":{"instance_id":"i-0253041e894b34b96"}}}
+09:32:59Z node=Unknown ec2=stopped asg=[i-0253041e894b34b96 InService Unhealthy,] web_avail=3/5 pods_on_worker=[web-56d74b86c6-9qmz2:Running web-56d74b86c6-rd2nq:Running ] agents={"open":["node_not_ready:i-0253041e894b34b96"],"prop":{"action":"replace_node","params":{"instance_id":"i-0253041e894b34b96"}}}
+09:33:16Z node=Unknown ec2=terminated asg=[i-0253041e894b34b96 Terminating Unhealthy,i-04015a98b0c4f9595 InService Healthy,] web_avail=3/5 pods_on_worker=[web-56d74b86c6-9qmz2:Running web-56d74b86c6-rd2nq:Running ] agents={"open":["node_not_ready:i-0253041e894b34b96"],"prop":{"action":"replace_node","params":{"instance_id":"i-0253041e894b34b96"}}}
+ASG LAUNCHED REPLACEMENT i-04015a98b0c4f9595

@@ -125,12 +125,23 @@ def test_dead_worker_gets_replace_node_for_that_exact_instance(name):
     assert rec.proposed_action == {"action": "replace_node", "params": {"instance_id": "i-0123456789abcdef0"}}
 
 
-def test_not_ready_node_outside_the_asg_is_not_replaced():
+def test_not_ready_server_is_not_replaced():
     obs, now = load("node_not_ready")
-    obs["asg_instances"] = []                    # e.g. the k3s server, or a worker already removed
+    obs["asg_instances"] = []
+    obs["nodes"][1]["metadata"]["labels"]["capstone/role"] = "server"      # e.g. the k3s server
     rec = recovery.run(FailureAgent().run(obs, now))
     assert rec.proposed_action["action"] == "wait"
     assert "replace_node is not allowed" in " ".join(rec.findings["proposals"][0]["reasons"])
+
+
+def test_stale_worker_already_replaced_by_asg_gets_cleanup():
+    """Live stop-node 2026-11-15: ASG replaced the worker, the NotReady Node object stayed."""
+    obs, now = load("node_not_ready")
+    obs["asg_instances"] = [{"InstanceId": "i-0ffffffffffffffff", "LifecycleState": "InService",
+                             "LaunchTime": "2026-11-15T02:58:00Z"}]   # the replacement
+    rec = recovery.run(FailureAgent().run(obs, now))
+    assert rec.proposed_action == {"action": "replace_node", "params": {"instance_id": "i-0123456789abcdef0"}}
+    assert "already replaced" in " ".join(rec.findings["proposals"][0]["reasons"])
 
 
 # ---------- dedup across loop runs ----------

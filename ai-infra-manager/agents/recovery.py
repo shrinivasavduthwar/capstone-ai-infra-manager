@@ -99,7 +99,15 @@ def propose(failures: list[dict], ctx: dict) -> list[dict]:
     for f in dead:
         detail = f["evidence"].get("reason") or f["evidence"].get("note")
         in_asg = f["type"] == "node_missing" or f["evidence"].get("in_asg")
-        if in_asg:
+        is_worker = f["evidence"].get("role") == "worker"
+        if not in_asg and is_worker:
+            out.append(proposal("replace_node", {"instance_id": f["target"]}, [
+                f"{f['target']}: {f['type']} since {f['first_seen']} ({detail})",
+                f"the worker is no longer in {settings.asg_name} (the ASG already replaced it), but its "
+                "Node object is still there and its pods still count as replicas",
+                "replace_node only deletes the stale Node object here; actions.py checks the instance "
+                f"was launched by {settings.asg_name} (EC2 tag)"], [f], 0.8))
+        elif in_asg:
             out.append(proposal("replace_node", {"instance_id": f["target"]}, [
                 f"{f['target']}: {f['type']} since {f['first_seen']} ({detail})",
                 "terminate exactly this instance without lowering the ASG desired count, so the ASG "

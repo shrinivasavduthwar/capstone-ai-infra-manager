@@ -15,7 +15,7 @@ from core import actions
 from core.db import Action, init_db
 
 STATE = {"replicas_spec": 3, "replicas_available": 3, "image": "x/web:v1", "revision": "2",
-         "asg_desired": 1, "asg_instances": ["i-1"]}
+         "asg_desired": 1, "asg_instances": ["i-1"], "asg_former_instances": ["i-old"]}
 
 
 @pytest.fixture(autouse=True)
@@ -75,6 +75,7 @@ def test_scale_nodes_limits(monkeypatch, desired, delta, ok):
 
 @pytest.mark.parametrize("params,ok", [
     ({"instance_id": "i-1"}, True),               # a capstone-workers instance
+    ({"instance_id": "i-old"}, True),             # terminated by the ASG already: cleanup only
     ({"instance_id": "i-0server"}, False),        # not in the ASG (e.g. the k3s server)
     ({"instance_id": "web-1"}, False),            # not an instance id
     ({"instance_id": 5}, False),
@@ -89,6 +90,7 @@ def test_replace_node_guardrails(params, ok, fake_world):
 @pytest.mark.parametrize("params,ok", [
     ({"delta": -1, "instance_id": "i-1"}, True),        # remove exactly this worker
     ({"delta": -1, "instance_id": "i-other"}, False),   # not in the ASG
+    ({"delta": -1, "instance_id": "i-old"}, False),     # already gone: cannot scale it down
     ({"delta": 1, "instance_id": "i-1"}, False),        # target only makes sense for -1
 ])
 def test_scale_nodes_target_instance(params, ok):
