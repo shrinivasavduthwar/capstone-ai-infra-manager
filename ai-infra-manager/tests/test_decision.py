@@ -1,0 +1,195 @@
+"""Decision agent rules (policy "rules"). Inputs are small AgentReports; numbers follow the
+measured capacity (52 req/s per pod, 36.4 planned at 70%, server saturates at 4 pods)."""
+
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from agents import decision as dec
+from core.schemas import AgentReport
+from tests.test_cost import imported_modules
+
+T0 = datetime(2026, 11, 15, 20, 0, tzinfo=timezone.utc)
+PRICES = {"ec2_hourly": {"c7i-flex.large": 0.08479, "m7i-flex.large": 0.10075},
+          "public_ipv4_hourly": 0.005, "gp3_gb_month": 0.0912}
+
+
+def report(agent, proposals=(), vetoes=()):
+    return AgentReport(agent=agent, status="normal", confidence=1.0,
+                       findings={"proposals": list(proposals), "vetoes": list(vetoes)})
+
+
+def inputs(rps=35.0, rps5=35.0, p95=0.12, spec=3, workers=0, pinned=False, asg=0, cpu=1.0,
+           security=(), vetoes=(), recovery=(), cost=()):
+    return {"monitoring": report("monitoring"), "failure": report("failure"),
+            "recovery": report("recovery", recovery), "cost": report("cost", cost),
+            "security": report("security", security, vetoes),
+            "demand": {"rps_1m": rps, "rps_5m": rps5, "p95": p95, "error_rate_5xx": 0.0, "cpu_util": cpu},
+            "state": {"replicas_spec": spec, "replicas_available": spec, "asg_desired": asg,
+                      "workers_ready": workers, "web_node_selector": {"capstone/role": "server"} if pinned else None},
+            "prices": PRICES}
+
+
+def decide(inp, agent=None, now=T0):
+    agent = agent or dec.DecisionAgent(mode="recommend")
+    return agent.decide(inp, now)
+
+
+def text(d):
+    return " | ".join(d.reasons)
+
+
+def test_normal_load_waits_with_numbers():
+    d, details = decide(inputs(rps=35.0, spec=3))
+    assert d.action == "wait" and d.policy == "rules" and d.mode == "recommend"
+    t = text(d)
+    assert "demand 35.0 req/s" in t and "needs 1" in t and "p95 120 ms" in t
+    assert "forecast: not available until Day 5" in t and "digital twin: not available until Day 6" in t
+
+
+def test_cpu_label_alone_does_not_scale():
+    d, _ = decide(inputs(rps=30.0, p95=0.10, spec=2, cpu=2.6))
+    assert d.action == "wait" and "info only" in text(d)
+
+
+def test_high_latency_with_low_demand_is_not_capacity():
+    d, details = decide(inputs(rps=10.0, p95=0.45, spec=4))
+    assert d.action == "wait"
+    assert "not a capacity problem" in text(d)
+
+
+def test_scale_up_needs_two_passes_unless_sla_broken():
+    agent = dec.DecisionAgent()
+    inp = inputs(rps=140.0, rps5=120.0, p95=0.26, spec=3)           # needs ceil(140 / 36.4) = 4
+    first, _ = decide(inp, agent, T0)
+    assert first.action == "wait" and "hysteresis" in text(first)
+    second, _ = decide(inp, agent, T0 + timedelta(seconds=30))
+    assert second.action == "scale_pods" and second.params == {"replicas": 4}
+    assert "cost +0 $/h" in text(second)
+
+
+def test_sla_breach_scales_at_once():
+    d, _ = decide(inputs(rps=140.0, p95=0.45, spec=3))
+    assert d.action == "scale_pods" and d.params == {"replicas": 4}
+
+
+def test_beyond_server_saturation_adds_a_node_with_its_price():
+    d, _ = decide(inputs(rps=300.0, p95=0.9, spec=4, workers=0, asg=0))      # needs 9 > 4 on the server
+    assert d.action == "scale_nodes" and d.params == {"delta": 1}
+    t = text(d)
+    assert "saturates at 4 pods" in t
+    expected = round(0.08479 + 0.005 + 20 * 0.0912 / 730, 5)
+    assert f"cost +{expected} $/h" in t
+
+
+def test_with_a_worker_pods_fill_the_new_capacity():
+    d, _ = decide(inputs(rps=250.0, p95=0.5, spec=4, workers=1, asg=1))     # capacity 4 + 4 = 8 pods
+    assert d.action == "scale_pods" and d.params == {"replicas": 7}           # ceil(250 / 36.4)
+
+
+def test_pinned_web_fills_the_server_then_waits():
+    d, _ = decide(inputs(rps=300.0, p95=0.9, spec=3, pinned=True, workers=1, asg=1))
+    assert d.action == "scale_pods" and d.params == {"replicas": 4} and "pinned" in text(d)
+    d, _ = decide(inputs(rps=300.0, p95=0.9, spec=4, pinned=True, workers=1, asg=1))
+    assert d.action == "wait" and "lift the pin" in text(d)
+
+
+def test_at_guardrail_maximum_waits():
+    d, _ = decide(inputs(rps=500.0, p95=0.9, spec=10, workers=2, asg=2))
+    assert d.action == "wait" and "guardrail maximum" in text(d)
+
+
+# ---------- priorities ----------
+
+BLOCK = {"action": "block_ip", "params": {"ip": "198.51.100.77", "ttl_minutes": 30}, "confidence": 0.9,
+         "reasons": ["brute-force from 198.51.100.77: 300 failed logins"]}
+ROLLBACK = {"action": "rollback", "params": {}, "confidence": 0.9, "reasons": ["crash loop after image change"]}
+
+
+def test_block_ip_beats_scaling():
+    d, _ = decide(inputs(rps=140.0, p95=0.45, spec=3, security=[BLOCK]))
+    assert d.action == "block_ip" and d.params["ip"] == "198.51.100.77"
+
+
+def test_recovery_rollback_beats_scaling():
+    d, details = decide(inputs(rps=140.0, p95=0.45, spec=3, recovery=[ROLLBACK]))
+    assert d.action == "rollback" and details["chosen_source"] == "recovery"
+
+
+def test_recovery_wait_and_low_confidence_are_ignored():
+    weak = {"action": "restart_pod", "params": {}, "confidence": 0.3, "reasons": ["maybe"]}
+    d, _ = decide(inputs(recovery=[weak, {"action": "wait", "params": {}, "confidence": 0.8, "reasons": []}]))
+    assert d.action == "wait"
+
+
+# ---------- scale down (cost proposals) ----------
+
+DOWN = {"action": "scale_pods", "params": {"replicas": 2}, "confidence": 0.7, "reasons": ["over-provisioned"]}
+IDLE = {"action": "scale_nodes", "params": {"delta": -1, "instance_id": "i-1"}, "confidence": 0.8,
+        "reasons": ["idle worker"]}
+
+
+def test_cost_scale_down_accepted_when_calm():
+    d, _ = decide(inputs(rps=30.0, rps5=32.0, p95=0.1, spec=5, cost=[DOWN]))
+    assert d.action == "scale_pods" and d.params == {"replicas": 2}
+    assert "removed pods stop" in text(d)
+
+
+def test_idle_worker_removal_shows_saving():
+    d, _ = decide(inputs(rps=30.0, rps5=32.0, p95=0.1, spec=3, workers=1, asg=1, cost=[IDLE]))
+    assert d.action == "scale_nodes" and d.params["instance_id"] == "i-1"
+    assert "cost change -0.08479 $/h" in text(d)
+
+
+@pytest.mark.parametrize("kw, why", [({"rps": 40.0, "rps5": 30.0}, "rising"),
+                                     ({"p95": 0.26}, "warning level")])
+def test_scale_down_blocked(kw, why):
+    base = dict(rps=30.0, rps5=32.0, p95=0.1, spec=5, cost=[DOWN])
+    d, details = decide(inputs(**{**base, **kw}))
+    assert d.action == "wait"
+    assert any(why in (c["why_not"] or "") for c in details["considered"] if c["source"] == "cost")
+
+
+def test_no_scale_down_soon_after_scale_up():
+    agent = dec.DecisionAgent()
+    up, _ = decide(inputs(rps=140.0, p95=0.45, spec=3), agent, T0)
+    assert up.action == "scale_pods"
+    later, details = decide(inputs(rps=30.0, rps5=30.0, p95=0.1, spec=4, cost=[DOWN]), agent, T0 + timedelta(minutes=5))
+    assert later.action == "wait"
+    assert any("hysteresis" in (c["why_not"] or "") for c in details["considered"] if c["source"] == "cost")
+    much_later, _ = decide(inputs(rps=30.0, rps5=30.0, p95=0.1, spec=4, cost=[DOWN]), agent, T0 + timedelta(minutes=11))
+    assert much_later.action == "scale_pods" and much_later.params == {"replicas": 2}
+
+
+# ---------- security veto (applied last) ----------
+
+VETO = {"rule": "no_scale_up_of_blocked_image", "blocks": ["scale_pods_up", "scale_nodes_up"], "instead": "rollback",
+        "reason": "running image web:v1-vulnerable has verdict block (EOSL=True, fixable CRITICAL=3)"}
+
+
+def test_veto_turns_scale_up_into_rollback():
+    d, details = decide(inputs(rps=140.0, p95=0.45, spec=3, vetoes=[VETO]))
+    assert d.action == "rollback" and d.params == {}
+    assert "SECURITY VETO" in text(d) and details["veto"]["rule"] == VETO["rule"]
+
+
+def test_veto_does_not_block_scale_down():
+    d, _ = decide(inputs(rps=30.0, rps5=32.0, p95=0.1, spec=5, cost=[DOWN], vetoes=[VETO]))
+    assert d.action == "scale_pods" and d.params == {"replicas": 2}
+
+
+def test_no_rollback_to_blocked_image():
+    v = {"rule": "no_rollback_to_blocked_image", "blocks": ["rollback"], "instead": "wait", "reason": "previous is EOSL"}
+    d, _ = decide(inputs(recovery=[ROLLBACK], vetoes=[v]))
+    assert d.action == "wait" and "SECURITY VETO" in text(d)
+
+
+# ---------- policy hooks / isolation ----------
+
+def test_rl_policy_falls_back_to_rules():
+    d, _ = decide(inputs(), dec.DecisionAgent(policy="rl"))
+    assert d.policy == "rules" and "not available until Day 7" in text(d)
+
+
+def test_decision_never_imports_actions():
+    assert "core.actions" not in imported_modules(dec.__file__)

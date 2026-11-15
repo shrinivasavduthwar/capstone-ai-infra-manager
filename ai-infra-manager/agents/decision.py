@@ -1,0 +1,253 @@
+"""Decision agent: one action per loop pass, with reasons built from real numbers.
+
+Policy "rules" (Day 4). "rl" and "hybrid" are hooks for Day 7: until then they fall back to
+the rules and say so. Forecast (Day 5) and digital twin (Day 6) are None and reported as such.
+It never imports core.actions; the loop executes the Decision through core.actions.execute.
+
+    agent = DecisionAgent()
+    decision, details = agent.decide(inputs, now)
+
+inputs: monitoring / failure / recovery / cost / security AgentReports,
+        demand {rps_1m, rps_5m, p95, error_rate_5xx, cpu_util},
+        state  {replicas_spec, replicas_available, asg_desired, workers_ready, web_node_selector}
+
+Order of candidates (lowest number wins, then confidence)
+  1 security block_ip (confirmed brute-force)
+  2 recovery: rollback, replace_node, restart_pod (a real failure)
+  3 scale up for demand / SLA (capacity model below)
+  5 scale down (cost agent's over-provisioned / idle-worker proposals, re-checked here)
+  9 wait
+Capacity model (measured, CLAUDE.md): plan per_pod_rps x target_utilisation (52 x 0.7 = 36.4
+req/s per pod); needed_pods = ceil(demand / 36.4). The server runs at most server_max_pods (4,
+saturation ~226 req/s); each worker is assumed to add pods_per_worker. Needed pods beyond what
+the nodes can run -> scale_nodes +1 instead of more pods (a node takes ~1-2 min to join).
+Never scale on the CPU label alone: CPU/request is reported, but scale-up needs demand above the
+planned capacity or p95 at/above the warning level with real load behind it.
+Hysteresis: scale-up needs 2 passes in a row unless p95 is already above the SLA; no scale-down
+within 10 min of a scale-up, nor while demand is rising.
+The security veto is applied last.
+"""
+
+import math
+from datetime import datetime, timedelta, timezone
+
+from agents.cost import needed_pods
+from core.config import settings
+from core.schemas import Decision
+
+PRIORITY = {"block_ip": 1, "rollback": 2, "replace_node": 2, "restart_pod": 2, "scale_up": 3,
+            "scale_down": 5, "wait": 9}
+DISRUPTION = {
+    "scale_pods_up": "none: new pods start next to the running ones",
+    "scale_pods_down": "low: the removed pods stop (their in-flight requests are cut)",
+    "scale_nodes_up": "none: a new worker joins in ~1-2 min",
+    "scale_nodes_down": "medium: the worker is drained, its pods move",
+    "rollback": "medium: every pod is replaced by the previous revision",
+    "restart_pod": "low: one pod restarts",
+    "replace_node": "medium: pods on that node move; the ASG launches a new one",
+    "block_ip": "none for others; requests from that IP get 403",
+    "wait": "none",
+}
+SCALE_DOWN_QUIET_MINUTES = 10
+RISING = 1.10                  # rps_1m > 1.1 x rps_5m = demand rising
+
+
+def ms(v):
+    return "n/a" if v is None else f"{v * 1000:.0f} ms"
+
+
+def node_hourly(prices: dict) -> float | None:
+    """$/h of one more worker: instance + public IPv4 + its 20 GB gp3 root volume."""
+    inst = (prices.get("ec2_hourly") or {}).get("c7i-flex.large")
+    if inst is None:
+        return None
+    return round(inst + (prices.get("public_ipv4_hourly") or 0) + 20 * (prices.get("gp3_gb_month") or 0) / 730, 5)
+
+
+class DecisionAgent:
+    def __init__(self, policy: str = "rules", mode: str | None = None):
+        self.policy = policy
+        self.mode = mode or settings.mode
+        self.history: list[dict] = []          # {"ts", "kind"} of chosen scale decisions
+        self.pending_up: datetime | None = None
+
+    # ---------------- capacity model ----------------
+
+    def capacity(self, state: dict) -> dict:
+        pinned = (state.get("web_node_selector") or {}).get("capstone/role") == "server"
+        workers = 0 if pinned else (state.get("workers_ready") or 0)
+        pods = min(settings.max_pods, settings.server_max_pods + workers * settings.pods_per_worker)
+        return {"pods": pods, "workers_usable": workers, "pinned_to_server": pinned,
+                "rps_at_target": round(pods * settings.per_pod_rps * settings.target_utilisation, 1)}
+
+    def scaling_candidate(self, inp: dict, now: datetime) -> dict:
+        d, s = inp["demand"], inp["state"]
+        rps, rps5, p95 = d.get("rps_1m"), d.get("rps_5m"), d.get("p95")
+        spec = s.get("replicas_spec")
+        cap = self.capacity(s)
+        per_pod = settings.per_pod_rps * settings.target_utilisation
+        warn, sla = settings.th_p95_latency[0], settings.sla_p95_seconds
+        need = needed_pods(rps)
+        trend = None if not rps5 else (rps - rps5) / rps5 if rps is not None else None
+        facts = [f"demand {rps:.1f} req/s now, {rps5:.1f} req/s 5-min average"
+                 + (f" ({trend:+.0%})" if trend is not None else "") if rps is not None and rps5 is not None
+                 else "demand: no data",
+                 f"p95 {ms(p95)} (SLA {ms(sla)}, warning {ms(warn)})",
+                 f"{spec} pods; at {per_pod:.1f} req/s per pod ({settings.target_utilisation:.0%} of the measured "
+                 f"{settings.per_pod_rps:g}) demand needs {need}",
+                 f"the nodes can run {cap['pods']} pods (server {settings.server_max_pods}"
+                 + (", web pinned to the server" if cap["pinned_to_server"] else f" + {cap['workers_usable']} worker(s)")
+                 + f") = {cap['rps_at_target']} req/s planned",
+                 f"CPU {d.get('cpu_util'):.2f} x request (info only, not used alone)" if d.get("cpu_util") is not None
+                 else "CPU: no data"]
+        out = {"kind": "scale_up", "action": "wait", "params": {}, "facts": facts, "confidence": 0.0}
+        if spec is None or rps is None or need is None:
+            out["why_not"] = "no demand or replica data"
+            return out
+        latency_load = p95 is not None and p95 >= warn and rps >= 0.5 * spec * per_pod
+        target = max(need, spec + 1 if latency_load else 0)
+        if target <= spec:
+            out["why_not"] = "planned capacity covers demand and p95 is below the warning level"
+            if p95 is not None and p95 >= warn:
+                out["why_not"] = (f"p95 is high but demand ({rps:.1f} req/s) is under half the planned capacity "
+                                  f"of {spec} pods: not a capacity problem (see the failure agent)")
+            self.pending_up = None
+            return out
+        urgent = p95 is not None and p95 > sla
+        confirmed = urgent or (self.pending_up is not None and now - self.pending_up <= timedelta(seconds=90))
+        self.pending_up = self.pending_up or now
+        if target <= cap["pods"]:
+            out.update(action="scale_pods", params={"replicas": min(target, settings.max_pods)},
+                       confidence=0.85 if urgent else 0.75, usd_per_hour_delta=0.0, disruption=DISRUPTION["scale_pods_up"],
+                       reasons=facts + [f"scale pods {spec} -> {min(target, settings.max_pods)}",
+                                        "cost +0 $/h (pods use the existing nodes)"])
+        elif cap["pinned_to_server"]:
+            pinned = (f"demand needs {need} pods but the server saturates at {settings.server_max_pods} "
+                      "(~226 req/s) and web is pinned to the server by the experiment (nodeSelector), "
+                      "so a new worker would get no web pods")
+            if spec < cap["pods"]:
+                out.update(action="scale_pods", params={"replicas": cap["pods"]}, confidence=0.7,
+                           usd_per_hour_delta=0.0, disruption=DISRUPTION["scale_pods_up"],
+                           reasons=facts + [pinned, f"use what the server can still run: pods {spec} -> {cap['pods']}",
+                                            "cost +0 $/h (pods use the existing nodes)"])
+            else:
+                out.update(action="wait", confidence=0.6, disruption=DISRUPTION["wait"],
+                           reasons=facts + [pinned, "no useful action: a human must lift the pin or accept the overload"])
+        elif (inp["state"].get("asg_desired") or 0) < settings.max_nodes:
+            delta = node_hourly(inp.get("prices") or {})
+            out.update(action="scale_nodes", params={"delta": 1}, confidence=0.8 if urgent else 0.7,
+                       usd_per_hour_delta=delta, disruption=DISRUPTION["scale_nodes_up"],
+                       reasons=facts + [f"demand needs {need} pods, more than the {cap['pods']} the nodes can run "
+                                        f"(the server saturates at {settings.server_max_pods} pods / ~226 req/s)",
+                                        "add a worker first: it takes ~1-2 min to join; pods follow on the next pass",
+                                        f"cost +{delta} $/h (Pricing API: instance + IPv4 + EBS)" if delta
+                                        else "cost: price not available"])
+        else:
+            out.update(action="wait", confidence=0.5, disruption=DISRUPTION["wait"],
+                       reasons=facts + [f"at the guardrail maximum ({settings.max_nodes} workers, "
+                                        f"{settings.max_pods} pods): nothing left to add"])
+        if out["action"] != "wait" and not confirmed:
+            out["why_not"] = "seen for the first time; hysteresis waits one more pass (p95 not above the SLA yet)"
+            out["confidence"] = 0.0
+        return out
+
+    # ---------------- candidates ----------------
+
+    def candidates(self, inp: dict, now: datetime) -> list[dict]:
+        c = []
+        for p in inp["security"].findings.get("proposals", []):
+            c.append({**p, "source": "security", "kind": p["action"], "disruption": DISRUPTION[p["action"]],
+                      "usd_per_hour_delta": 0.0})
+        for p in inp["recovery"].findings.get("proposals", []):
+            if p["action"] in ("rollback", "replace_node", "restart_pod"):
+                c.append({**p, "source": "recovery", "kind": p["action"], "disruption": DISRUPTION[p["action"]],
+                          "usd_per_hour_delta": 0.0})
+        up = self.scaling_candidate(inp, now)
+        up["source"] = "capacity model"
+        c.append(up)
+        for p in inp["cost"].findings.get("proposals", []):
+            c.append(self.check_scale_down(p, inp, now))
+        return c
+
+    def check_scale_down(self, p: dict, inp: dict, now: datetime) -> dict:
+        d = inp["demand"]
+        cand = {**p, "source": "cost", "kind": "scale_down",
+                "disruption": DISRUPTION["scale_pods_down" if p["action"] == "scale_pods" else "scale_nodes_down"]}
+        if p["action"] == "scale_nodes":
+            prices = (inp.get("prices") or {}).get("ec2_hourly") or {}
+            cand["usd_per_hour_delta"] = -(prices.get("c7i-flex.large") or 0)
+        else:
+            cand["usd_per_hour_delta"] = 0.0
+        recent_up = [h for h in self.history if h["kind"] == "scale_up"
+                     and now - h["ts"] < timedelta(minutes=SCALE_DOWN_QUIET_MINUTES)]
+        rps, rps5, p95 = d.get("rps_1m"), d.get("rps_5m"), d.get("p95")
+        if recent_up:
+            cand["why_not"] = f"scaled up less than {SCALE_DOWN_QUIET_MINUTES} min ago (hysteresis)"
+        elif rps is not None and rps5 and rps > RISING * rps5:
+            cand["why_not"] = f"demand is rising ({rps:.1f} vs {rps5:.1f} req/s 5-min average)"
+        elif p95 is not None and p95 >= settings.th_p95_latency[0]:
+            cand["why_not"] = f"p95 {ms(p95)} is at the warning level"
+        elif p["action"] == "scale_pods" and inp["state"].get("replicas_spec") is not None \
+                and p["params"]["replicas"] >= inp["state"]["replicas_spec"]:
+            cand["why_not"] = "already at or below that replica count"
+        return cand
+
+    # ---------------- choose ----------------
+
+    def decide(self, inp: dict, now: datetime | None = None) -> tuple[Decision, dict]:
+        now = now or datetime.now(timezone.utc)
+        policy_note = None
+        if self.policy in ("rl", "hybrid"):
+            policy_note = f"policy '{self.policy}' is not available until Day 7; used the rules"
+        cands = self.candidates(inp, now)
+        usable = [c for c in cands if c["action"] != "wait" and not c.get("why_not") and c.get("confidence", 0) >= 0.5]
+        usable.sort(key=lambda c: (PRIORITY[c["kind"]], -c["confidence"]))
+        chosen = usable[0] if usable else None
+        if chosen is None:
+            up = next(c for c in cands if c["source"] == "capacity model")
+            reasons = (up.get("reasons") or up["facts"]) + ([f"no change: {up['why_not']}"] if up.get("why_not") else [])
+            chosen = {"action": "wait", "params": {}, "kind": "wait", "source": "rules", "reasons": reasons,
+                      "confidence": 1.0, "disruption": DISRUPTION["wait"], "usd_per_hour_delta": 0.0}
+        reasons = list(chosen["reasons"])
+        veto = self.apply_veto(chosen, inp)
+        if veto:
+            reasons += [f"SECURITY VETO ({veto['rule']}): {veto['reason']}",
+                        f"instead: {veto['instead']}"]
+            chosen = {**chosen, "action": veto["instead"], "params": {}, "kind": veto["instead"]}
+        spec = inp["state"].get("replicas_spec") or 0
+        if chosen["action"] in ("scale_pods", "scale_nodes"):
+            up = (chosen["params"].get("delta") == 1 if chosen["action"] == "scale_nodes"
+                  else chosen["params"].get("replicas", 0) > spec)
+            chosen["disruption"] = DISRUPTION[f"{chosen['action']}_{'up' if up else 'down'}"]
+        reasons.append(f"disruption: {chosen.get('disruption') or DISRUPTION[chosen['action']]}"
+                       if not veto else f"disruption: {DISRUPTION[chosen['action']]}")
+        if chosen.get("usd_per_hour_delta") not in (None, 0.0) and not veto:
+            reasons.append(f"cost change {chosen['usd_per_hour_delta']:+.5f} $/h")
+        reasons += ["forecast: not available until Day 5", "digital twin: not available until Day 6"]
+        if policy_note:
+            reasons.append(policy_note)
+        if chosen["action"] in ("scale_pods", "scale_nodes"):
+            self.history.append({"ts": now, "kind": "scale_up" if up else "scale_down"})
+            self.history = [h for h in self.history if now - h["ts"] < timedelta(hours=1)]
+            if up:
+                self.pending_up = None
+        decision = Decision(action=chosen["action"], params=chosen["params"], reasons=reasons, simulated=None,
+                            policy="rules", mode=self.mode, ts=now)
+        details = {"chosen_source": chosen["source"], "veto": veto,
+                   "considered": [{"source": c["source"], "action": c["action"], "params": c.get("params", {}),
+                                   "confidence": c.get("confidence"), "why_not": c.get("why_not")} for c in cands]}
+        return decision, details
+
+    def apply_veto(self, chosen: dict, inp: dict) -> dict | None:
+        spec = inp["state"].get("replicas_spec") or 0
+        kind = None
+        if chosen["action"] == "scale_pods" and chosen["params"].get("replicas", 0) > spec:
+            kind = "scale_pods_up"
+        elif chosen["action"] == "scale_nodes" and chosen["params"].get("delta") == 1:
+            kind = "scale_nodes_up"
+        elif chosen["action"] == "rollback":
+            kind = "rollback"
+        for v in inp["security"].findings.get("vetoes", []):
+            if kind in v["blocks"]:
+                return v
+        return None
