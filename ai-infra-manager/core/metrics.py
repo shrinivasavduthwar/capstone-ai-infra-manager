@@ -173,10 +173,14 @@ def _query_range(query: str, start: datetime, end: datetime, step: int) -> dict[
     return out
 
 
-def export_range(start: datetime, end: datetime, step: int = 15, path: Path | None = None) -> Path:
-    """Write one row per `step` seconds with every QUERIES column. Empty cell = no data."""
+def export_range(start: datetime, end: datetime, step: int = 15, path: Path | None = None,
+                 exclude: list[tuple[datetime, datetime]] | None = None) -> Path:
+    """Write one row per `step` seconds with every QUERIES column. Empty cell = no data.
+    Rows inside any `exclude` window (start, end inclusive) are left out (e.g. paused periods)."""
     columns = {name: _query_range(q, start, end, step) for name, q in QUERIES.items()}
-    stamps = sorted(set().union(*columns.values()))
+    windows = [(a.timestamp(), b.timestamp()) for a, b in exclude or []]
+    stamps = sorted(ts for ts in set().union(*columns.values())
+                    if not any(a <= ts <= b for a, b in windows))
     path = path or ROOT / "data" / f"metrics_{start:%Y%m%dT%H%M}_{end:%Y%m%dT%H%M}_{step}s.csv"
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", newline="") as f:
@@ -191,9 +195,14 @@ def export_range(start: datetime, end: datetime, step: int = 15, path: Path | No
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["export"]:
-        hours = float(sys.argv[sys.argv.index("--hours") + 1]) if "--hours" in sys.argv else 1.0
-        end = datetime.now(timezone.utc).replace(second=0, microsecond=0)
-        out = export_range(end - timedelta(hours=hours), end)
-        print(f"wrote {out}")
+        # export [--hours H | --start ISO --end ISO] [--exclude ISO/ISO ...] [--out PATH]
+        args = sys.argv[2:]
+        opt = lambda name: args[args.index(name) + 1] if name in args else None
+        when = lambda text: datetime.fromisoformat(text.replace("Z", "+00:00"))
+        end = when(opt("--end")) if opt("--end") else datetime.now(timezone.utc).replace(second=0, microsecond=0)
+        start = when(opt("--start")) if opt("--start") else end - timedelta(hours=float(opt("--hours") or 1))
+        exclude = [tuple(map(when, args[i + 1].split("/"))) for i, a in enumerate(args) if a == "--exclude"]
+        out = export_range(start, end, path=Path(opt("--out")) if opt("--out") else None, exclude=exclude)
+        print(f"wrote {out}  ({start.isoformat()} -> {end.isoformat()}, excluded {len(exclude)} window(s))")
     else:
         print(json.dumps(get_current_metrics(), indent=2, default=str))

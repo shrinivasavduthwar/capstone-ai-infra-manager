@@ -3,6 +3,7 @@
 #   ./collection.sh start    create ConfigMaps from locustfile.py/cycler.py, apply loadgen.yaml
 #   ./collection.sh pause    stop the cycler changing replicas (Locust keeps running)
 #   ./collection.sh resume   let the cycler change replicas again
+#   ./collection.sh halt     scale Locust and the cycler to 0 (keeps the objects; `start` resumes)
 #   ./collection.sh stop     delete the loadgen namespace (Locust + cycler)
 #   ./collection.sh status   pods, current replicas, recent cycler/Locust events
 # Every start/pause/resume/stop is appended to results/collection_log.csv (UTC), so
@@ -31,6 +32,11 @@ case "${1:-}" in
   resume)
     kubectl -n loadgen patch configmap cycler-control --type merge -p '{"data":{"paused":"false"}}' >/dev/null
     record resume "${2:-}"
+    ;;
+  halt)            # end a run but keep everything: scale Locust and the cycler to 0
+    kubectl -n loadgen scale deploy/locust deploy/replica-cycler --replicas=0
+    kubectl -n loadgen wait --for=delete pod --all --timeout=120s >/dev/null 2>&1 || true
+    record halt "${2:-}"
     ;;
   stop)
     kubectl delete namespace loadgen --ignore-not-found

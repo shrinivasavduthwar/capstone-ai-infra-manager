@@ -3,3 +3,4 @@ time_utc,event,note
 2026-11-14T18:59:00Z,start,mixed_night seed=42 base=5 peak=60 replicas=2-6
 2026-11-14T19:12:22Z,pause,live test of core/actions.py
 2026-11-14T19:21:17Z,resume,live test finished
+2026-11-15T08:35:36Z,halt,night 1 finished
