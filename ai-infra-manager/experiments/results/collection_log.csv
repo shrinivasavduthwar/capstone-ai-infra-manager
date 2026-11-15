@@ -7,3 +7,6 @@ time_utc,event,note
 2026-11-15T10:48:29Z,isolate,web pinned to server; Locust + cycler pinned to worker
 2026-11-15T11:54:44Z,halt,stray capacity load stopped (laptop lost access 11:2x-11:53)
 2026-11-15T11:57:55Z,start,orchestrator TEST run (1 replica, 2 min cap, 2 min overload)
+2026-11-15T12:04:08Z,start,orchestrator run overload1: capacity 1-4 replicas, then mixed_overload 150 min (in-cluster)
+2026-11-15T12:06:19Z,halt,orchestrator restarted to save Locust/cycler logs (first 2 min discarded)
+2026-11-15T12:06:34Z,start,orchestrator run overload1: capacity 1-4 replicas, then mixed_overload 150 min (in-cluster)

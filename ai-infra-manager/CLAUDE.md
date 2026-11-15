@@ -122,6 +122,19 @@ Utilisation = forecast cores / (replicas × 0.2 cores request) is derived afterw
   Exclude paused windows from training data. Run 1 started 2026-11-14T18:59:00Z.
 - Single node (2 vCPU): 6 web replicas + Locust + monitoring request 1850m of 2000m CPU.
 
+## Load runs that do not need the laptop (Day 3)
+
+- `experiments/run_incluster.sh start|status|collect` runs `experiments/orchestrator.py` as a
+  Job on the worker (capacity test, then `mixed_overload` + cycler). Results: pod log,
+  ConfigMap `loadgen/capacity-results`, and `s3://<audit bucket>/experiments/<run>/` via
+  write-only pre-signed URLs (6 h). The Job always ends with Locust/cycler at 0 and web at 3,
+  also when deleted (SIGTERM). `experiments/finish_overload.sh` collects, exports, reports
+  and restores the cluster.
+- During these runs web is pinned to the server and Locust to a worker
+  (`experiments/overload.sh isolate|unisolate`), so the load generator never steals app CPU.
+- The laptop IP changes often (Wi-Fi / hotspot): `./setup.sh network --range24 --add` keeps
+  home and hotspot ranges.
+
 ## Python environment
 
 Use `uv` (`~/.local/bin/uv` in WSL) for a Python **3.12** venv (WSL's system Python is

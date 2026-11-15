@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Finish the in-cluster overload run (run from WSL when the laptop is back online).
+#   ./experiments/finish_overload.sh            refuses if the Job is still running
+#   ./experiments/finish_overload.sh --force    finish even if the Job is not done (stops it)
+# Steps: collect results -> export the overload window -> data-quality report ->
+#        remove temporary pins -> ASG to 0 via core/actions.py -> web v1 x3 -> verify.
+set -euo pipefail
+cd "$(dirname "$0")/.."                        # ai-infra-manager/
+RUN=${RUN:-overload1}
+R=experiments/results
+log() { echo -e "\n==> $*"; }
+
+./scripts/prom-forward.sh --check >/dev/null 2>&1 || { nohup ./scripts/prom-forward.sh >/tmp/prom-forward.log 2>&1 & sleep 6; }
+
+log "1. Job status"
+active=$(kubectl -n loadgen get job load-orchestrator -o jsonpath='{.status.active}' 2>/dev/null || echo "")
+if [[ -n "$active" && "${1:-}" != "--force" ]]; then
+  RUN=$RUN ./experiments/run_incluster.sh status
+  echo "Job still running. Wait, or use --force to stop it (it then saves results and stops the load)."; exit 1
+fi
+if [[ -n "$active" ]]; then
+  kubectl -n loadgen delete job load-orchestrator --wait=true      # SIGTERM -> safe_state + save
+fi
+
+log "2. Collect results (ConfigMap capacity-results + Job log)"
+RUN=$RUN ./experiments/run_incluster.sh collect
+cp "$R/capacity_${RUN}.csv" "$R/capacity.csv"
+column -s, -t < "$R/capacity.csv" | cut -c1-200
+
+log "3. Export the overload window from Prometheus"
+start=$(jq -r 'select(.event=="overload_start") | .time' "$R/orchestrator_${RUN}.log" | head -1)
+end=$(jq -r 'select(.event=="overload_end" or .event=="safe_state") | .time' "$R/orchestrator_${RUN}.log" | head -1)
+[[ -n "$start" && -n "$end" ]] || { echo "no overload window in the log"; exit 1; }
+echo "${end%%.*}Z,halt,overload run $RUN ended (from orchestrator log)" | sed 's/+00:00//' >> "$R/collection_log.csv"
+.venv/bin/python -m core.metrics export --start "$start" --end "$end" --out "ml/data/collection_${RUN}.csv"
+
+log "4. Data-quality report"
+.venv/bin/python -m experiments.data_report "ml/data/collection_${RUN}.csv" "$R/locust_${RUN}.log" \
+  "$R/collection_log.csv" > "$R/collection_${RUN}_report.md"
+sed -n '/## Value ranges/,$p' "$R/collection_${RUN}_report.md"
+
+log "5. Remove temporary scheduling pins, restore loadgen and web v1 x3"
+kubectl -n loadgen delete job load-orchestrator --ignore-not-found
+./experiments/overload.sh unisolate
+
+log "6. Scale the worker ASG to 0 (drain + terminate + audit via core/actions.py)"
+for w in $(kubectl get nodes -l capstone/role=worker -o jsonpath='{.items[*].metadata.name}'); do
+  .venv/bin/python -m core.actions scale_nodes delta=-1 instance_id="$w" | jq -c '{status, action_id, message}'
+done
+aws autoscaling update-auto-scaling-group --auto-scaling-group-name capstone-workers --desired-capacity 0 2>/dev/null || true
+
+log "7. Verify"
+sleep 30
+aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names capstone-workers \
+  --query 'AutoScalingGroups[0].{desired:DesiredCapacity,instances:length(Instances)}' --output json
+echo "worker volumes left: $(aws ec2 describe-volumes --filters Name=tag:Name,Values=capstone-worker --query 'length(Volumes)' --output text)"
+kubectl get nodes
+kubectl -n demo get deploy web -o jsonpath='web image={.spec.template.spec.containers[0].image} replicas={.status.availableReplicas}/{.spec.replicas} nodeSelector={.spec.template.spec.nodeSelector}{"\n"}'
+kubectl -n loadgen get deploy
+echo "Done. Next: record per-pod capacity in CLAUDE.md and commit."

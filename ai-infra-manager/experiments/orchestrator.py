@@ -261,6 +261,18 @@ def overload(results, samples):
     log(event="overload_end")
 
 
+def pod_logs(label):
+    """Full log of the running pod with app=<label> in loadgen ('' if none)."""
+    try:
+        pods = k8s("GET", f"/api/v1/namespaces/loadgen/pods?labelSelector=app%3D{label}")["items"]
+        running = [p for p in pods if p["status"].get("phase") == "Running"]
+        if running:
+            return k8s("GET", f"/api/v1/namespaces/loadgen/pods/{running[0]['metadata']['name']}/log", raw=True)
+    except Exception as e:
+        log(event="log_fetch_failed", pod=label, error=str(e))
+    return ""
+
+
 def safe_state(reason):
     for ns, dep, n in (("loadgen", "locust", 0), ("loadgen", "replica-cycler", 0), ("demo", "web", 3)):
         try:
@@ -287,9 +299,12 @@ def main():
         status = f"stopped: {type(e).__name__}: {e}"
         log(event="error", error=status)
     finally:
+        # Keep Locust's segment lines and the cycler's scale events: scaling them to 0 deletes the pods.
+        locust_log, cycler_log = pod_logs("locust"), pod_logs("replica-cycler")
         safe_state(status)
         save_results({"capacity.csv": to_csv(results), "capacity_samples.csv": to_csv(samples),
-                      "orchestrator_log.jsonl": "\n".join(LOG_LINES) + "\n"})
+                      "orchestrator_log.jsonl": "\n".join(LOG_LINES) + "\n",
+                      "locust.log": locust_log, "cycler.log": cycler_log})
         log(event="orchestrator_end", status=status)
     sys.exit(0 if status == "finished" else 1)
 

@@ -23,7 +23,7 @@ import json, sys, boto3
 from core.config import settings
 s3 = boto3.client("s3", region_name=settings.aws_region,
                   endpoint_url=f"https://s3.{settings.aws_region}.amazonaws.com")
-names = ["capacity.csv", "capacity_samples.csv", "orchestrator_log.jsonl"]
+names = ["capacity.csv", "capacity_samples.csv", "orchestrator_log.jsonl", "locust.log", "cycler.log"]
 print(json.dumps({n: s3.generate_presigned_url("put_object", ExpiresIn=6 * 3600, Params={
     "Bucket": settings.audit_bucket, "Key": f"experiments/{sys.argv[1]}/{n}", "ContentType": "text/plain"})
     for n in names}))
@@ -53,8 +53,10 @@ PY
     for k in capacity.csv capacity_samples.csv; do
       kubectl -n loadgen get configmap capacity-results -o json | jq -r --arg k "$k" '.data[$k] // empty' > "results/${k%.csv}_${RUN}.csv"
     done
-    kubectl -n loadgen logs deploy/locust > "results/locust_${RUN}.log" 2>/dev/null || true
-    kubectl -n loadgen logs deploy/replica-cycler > "results/cycler_${RUN}.log" 2>/dev/null || true
+    # Locust/cycler pods are gone after the run; the orchestrator saved their logs.
+    for k in locust cycler; do
+      kubectl -n loadgen get configmap capacity-results -o json | jq -r --arg k "$k.log" '.data[$k] // empty' > "results/${k}_${RUN}.log"
+    done
     grep -E '"(capacity_result|overload_plan|overload_start|overload_end|safe_state|orchestrator_end|error)"' \
       "results/orchestrator_${RUN}.log" | jq -c 'del(.time) + {t: .time}' 2>/dev/null || true
     ls -l results/*_"${RUN}"* ;;
