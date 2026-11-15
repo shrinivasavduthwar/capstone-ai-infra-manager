@@ -10,3 +10,4 @@ __pycache__/
 .venv/
 ai-infra-manager/ml/models/*
 !ai-infra-manager/ml/models/.gitkeep
+.cache/

@@ -1,0 +1,91 @@
+{
+ "instances": [
+  {
+   "id": "i-05f754879fc9e35b3",
+   "type": "m7i-flex.large",
+   "state": "running",
+   "az": "ap-south-1a",
+   "public_ip": "43.204.183.171",
+   "role": "server"
+  },
+  {
+   "id": "i-035bda9bdbcd225e6",
+   "type": "c7i-flex.large",
+   "state": "running",
+   "az": "ap-south-1a",
+   "public_ip": "3.111.23.148",
+   "role": "worker"
+  }
+ ],
+ "volumes": [
+  {
+   "id": "vol-0edcf1dc318fa135c",
+   "size_gb": 30,
+   "type": "gp3",
+   "state": "in-use",
+   "attached_to": [
+    "i-05f754879fc9e35b3"
+   ]
+  },
+  {
+   "id": "vol-06679bb426ecb0523",
+   "size_gb": 20,
+   "type": "gp3",
+   "state": "in-use",
+   "attached_to": [
+    "i-035bda9bdbcd225e6"
+   ]
+  }
+ ],
+ "addresses": [
+  {
+   "ip": "43.204.183.171",
+   "associated": true
+  }
+ ],
+ "prices": {
+  "ec2_hourly": {
+   "c7i-flex.large": 0.08479,
+   "m7i-flex.large": 0.10075
+  },
+  "gp3_gb_month": 0.0912,
+  "public_ipv4_hourly": 0.005,
+  "regional_transfer_gb": 0.01,
+  "fetched_at": "2026-11-15T17:35:06.733407+00:00",
+  "source": "AWS Pricing API (on-demand, Linux, shared tenancy)"
+ },
+ "s3": {
+  "bucket": "capstone-audit-59c9ba",
+  "objects": 29,
+  "bytes": 133441,
+  "mb": 0.133
+ },
+ "asg": {
+  "desired": 1,
+  "instances": [
+   "i-035bda9bdbcd225e6"
+  ]
+ },
+ "demand": {
+  "request_rate_now": 37.4,
+  "request_rate_max_window": 37.4,
+  "p95_max_window": 0.11781609195402293,
+  "replicas_spec": 4,
+  "window_minutes": 10,
+  "window_complete": true
+ },
+ "workers": [
+  {
+   "name": "i-035bda9bdbcd225e6",
+   "age_seconds": 3711.5308771133423,
+   "pod_namespaces": [
+    "loadgen",
+    "monitoring"
+   ],
+   "web_pods_max_window": 0.0,
+   "cpu_max_window": 0.039555555555555066,
+   "usd_per_hour": 0.08479
+  }
+ ],
+ "errors": {}
+}

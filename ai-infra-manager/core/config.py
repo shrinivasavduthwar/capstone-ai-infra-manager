@@ -62,6 +62,18 @@ class Settings(BaseSettings):
     recent_image_change_minutes: int = 30  # current ReplicaSet younger than this = "new image"
     node_join_grace_seconds: int = 300     # ASG instance without a k8s node for longer = missing
 
+    # Measured capacity (run overload1, CLAUDE.md "Measured capacity"): ~52 req/s per pod within
+    # the 300 ms SLA; the m7i-flex.large server saturates at 4 pods (~226 req/s).
+    per_pod_rps: float = 52.0
+    server_max_pods: int = 4
+    target_utilisation: float = 0.7        # plan for 70% of measured capacity (headroom)
+    pods_per_worker: int = 4               # ASSUMED (same as the server) until measured on Day 8
+    cost_min_pods: int = 2                 # cost agent never proposes fewer (availability), >= min_pods
+    idle_window_minutes: int = 10          # over-provisioned / idle must hold this long
+    idle_node_cpu: float = 0.20            # worker CPU busy below this = idle
+    experiment_namespaces: tuple[str, ...] = ("loadgen",)   # nodes running these are never "idle"
+    price_cache_hours: float = 24.0
+
     @model_validator(mode="after")
     def check_limits(self):
         if not (1 <= self.min_pods <= self.max_pods):
