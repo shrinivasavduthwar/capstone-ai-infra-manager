@@ -62,14 +62,16 @@ spec:
               path: /health
               port: http
             periodSeconds: 5
+            timeoutSeconds: 1     # strict: a busy pod leaves the Service after ~15 s
             failureThreshold: 3
-          livenessProbe:
+          livenessProbe:          # tolerant: restart only a really stuck pod (overload1 lesson)
             httpGet:
               path: /health
               port: http
             initialDelaySeconds: 10
             periodSeconds: 10
-            failureThreshold: 3
+            timeoutSeconds: 5     # was the 1 s default: busy pods were killed under overload
+            failureThreshold: 6   # ~60 s without a 5 s answer -> restart
       volumes:
         - name: data
           emptyDir:

@@ -123,6 +123,20 @@ so later stages and `teardown.sh` can find them. Script must be safe to re-run.
   (`./setup.sh prices`). On-demand ap-south-1, fetched 2026-11-14: m7i-flex.large
   $0.10075/hr, c7i-flex.large $0.08479/hr, gp3 $0.0912/GB-month, public IPv4 $0.005/hr.
   Usage is paid from the $120 Free-plan credit; the plan cannot spend beyond it.
+- **Workers run only in the server's AZ (ap-south-1a, subnet of the server)** for the rest of
+  the project; `setup.sh workers` creates/pins the ASG to that one subnet. Reason: web sends
+  ≈ 29 KB per request and traffic between AZs costs $0.010/GB each way (Pricing API,
+  `APS3-DataTransfer-Regional-Bytes`); overload1 moved 37 GB with its worker in 1c ≈ $0.76.
+  Trade-off: no AZ redundancy for workers (acceptable for a capstone). The 3-subnet setting
+  is only restored if the ASG is recreated multi-AZ at teardown/handover.
+- **Probes (changed 2026-11-15 after overload1):** readiness strict (1 s timeout, 5 s × 3),
+  liveness tolerant (5 s timeout, 10 s × 6). With the old default 1 s liveness timeout, busy
+  pods were killed under overload (58 restarts, CrashLoopBackOff). Details:
+  `../ai-infra-manager/experiments/results/overload1_restarts.md`.
+- **Planned v1.1 (Day 4, NOT deployed until Night 2 is finished):** together with
+  `block_ip`, make `/health` an `async def` handler. All handlers are sync `def` today and
+  share one thread pool, so `/health` waits behind `/work` when a pod is busy; an async
+  handler runs on the event loop and answers immediately.
 - Flex instances are not burstable (no CPU-credit charges): they give a 40% CPU baseline
   and can burst to full CPU most of the time.
 - Pinned versions: k3s `v1.37.2+k3s1` (server and workers must match),

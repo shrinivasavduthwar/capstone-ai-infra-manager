@@ -67,23 +67,43 @@ def main(csv_path, locust_log, collection_log):
 
     # Locust segments: each lasts until the next one starts (the last until the halt).
     segs = [json.loads(line) for line in open(locust_log) if '"segment"' in line]
-    SHAPES = OVERLOAD_SHAPES if any(s["shape"] == "spikes" for s in segs) else NIGHT_SHAPES
+    if any("kind" in s for s in segs):                     # mixed_night2: fixed schedule
+        SHAPES = tuple(dict.fromkeys(s["shape"] for s in segs))
+    else:
+        SHAPES = OVERLOAD_SHAPES if any(s["shape"] == "spikes" for s in segs) else NIGHT_SHAPES
     out += ["", "## Load shapes (Locust segments)", "",
             "| # | start (UTC) | shape | planned min | actual min | strength |", "|---|---|---|---|---|---|"]
-    per_shape = defaultdict(float)
+    per_shape, per_kind = defaultdict(float), defaultdict(float)
     for i, s in enumerate(segs):
         start = when(s["time"])
         end = when(segs[i + 1]["time"]) if i + 1 < len(segs) else halt
         actual = (end - start).total_seconds() / 60 if end else float("nan")
         per_shape[s["shape"]] += actual
+        per_kind[s.get("kind", "-")] += actual
         cut = " (cut by halt)" if i + 1 == len(segs) and actual < s["length"] / 60 - 0.5 else ""
-        out.append(f"| {i + 1} | {start:%m-%d %H:%M:%S} | {s['shape']} | {s['length'] / 60:.0f} | "
+        name = f"{s['shape']} ({s['kind']})" if "kind" in s else s["shape"]
+        out.append(f"| {i + 1} | {start:%m-%d %H:%M:%S} | {name} | {s['length'] / 60:.0f} | "
                    f"{actual:.1f}{cut} | {s['strength']} |")
     total = sum(per_shape.values())
     out += ["", "| shape | segments | minutes | share |", "|---|---|---|---|"]
     counts = Counter(s["shape"] for s in segs)
     for shape in SHAPES:
         out.append(f"| {shape} | {counts[shape]} | {per_shape[shape]:.1f} | {per_shape[shape] / total:.0%} |")
+    if "-" not in per_kind:
+        out += ["", "| kind | minutes | share |", "|---|---|---|"]
+        out += [f"| {k} | {m:.1f} | {m / total:.0%} |" for k, m in per_kind.items()]
+
+    # Locust's own view (refused connections never reach the app's metrics).
+    traffic = [json.loads(line) for line in open(locust_log) if '"traffic"' in line]
+    if traffic:
+        req, fail = sum(t["requests"] for t in traffic), sum(t["failures"] for t in traffic)
+        errs = Counter()
+        for t in traffic:
+            errs.update(t["errors"])
+        out += ["", "## Locust requests and failures", "",
+                f"- Requests: {req}, failures: {fail} ({fail / max(req, 1):.2%}); "
+                f"minutes with failures: {sum(1 for t in traffic if t['failures'])} of {len(traffic)}",
+                "- Failure types: " + (", ".join(f"{k}={v}" for k, v in errs.most_common()) or "none")]
 
     # Replica counts (spec) over time.
     reps = Counter(r["replicas_spec"] for r in rows if r["replicas_spec"])

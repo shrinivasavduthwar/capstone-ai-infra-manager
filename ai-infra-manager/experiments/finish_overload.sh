@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Finish the in-cluster overload run (run from WSL when the laptop is back online).
+# Finish an in-cluster run (overload or night; run from WSL when the laptop is back online).
+#   RUN=night2 ./experiments/finish_overload.sh   (default RUN=overload1)
 #   ./experiments/finish_overload.sh            refuses if the Job is still running
 #   ./experiments/finish_overload.sh --force    finish even if the Job is not done (stops it)
 # Steps: collect results -> export the overload window -> data-quality report ->
@@ -24,12 +25,16 @@ fi
 
 log "2. Collect results (ConfigMap capacity-results + Job log)"
 RUN=$RUN ./experiments/run_incluster.sh collect
-cp "$R/capacity_${RUN}.csv" "$R/capacity.csv"
-column -s, -t < "$R/capacity.csv" | cut -c1-200
+if [[ -s "$R/capacity_${RUN}.csv" ]]; then        # night runs have no capacity phase
+  cp "$R/capacity_${RUN}.csv" "$R/capacity.csv"
+  column -s, -t < "$R/capacity.csv" | cut -c1-200
+else
+  rm -f "$R/capacity_${RUN}.csv" "$R/capacity_samples_${RUN}.csv"
+fi
 
 log "3. Export the overload window from Prometheus"
-start=$(jq -r 'select(.event=="overload_start") | .time' "$R/orchestrator_${RUN}.log" | head -1)
-end=$(jq -r 'select(.event=="overload_end" or .event=="safe_state") | .time' "$R/orchestrator_${RUN}.log" | head -1)
+start=$(jq -r 'select(.event=="overload_start" or .event=="night_start") | .time' "$R/orchestrator_${RUN}.log" | head -1)
+end=$(jq -r 'select(.event=="overload_end" or .event=="night_end" or .event=="safe_state") | .time' "$R/orchestrator_${RUN}.log" | head -1)
 [[ -n "$start" && -n "$end" ]] || { echo "no overload window in the log"; exit 1; }
 echo "${end%%.*}Z,halt,overload run $RUN ended (from orchestrator log)" | sed 's/+00:00//' >> "$R/collection_log.csv"
 .venv/bin/python -m core.metrics export --start "$start" --end "$end" --out "ml/data/collection_${RUN}.csv"
@@ -41,6 +46,9 @@ sed -n '/## Value ranges/,$p' "$R/collection_${RUN}_report.md"
 
 log "5. Remove temporary scheduling pins, restore loadgen and web v1 x3"
 kubectl -n loadgen delete job load-orchestrator --ignore-not-found
+# Clear the fail-safe stop time (the orchestrator does this too) so the next run starts normally.
+kubectl -n loadgen set env deploy/locust STOP_AT- >/dev/null
+kubectl -n loadgen set env deploy/replica-cycler STOP_AT- >/dev/null
 ./experiments/overload.sh unisolate
 
 log "6. Scale the worker ASG to 0 (drain + terminate + audit via core/actions.py)"

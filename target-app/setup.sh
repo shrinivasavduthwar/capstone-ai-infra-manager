@@ -286,13 +286,22 @@ EOF
   fi
   rm -f "$data"
 
+  # Workers live in the server's subnet/AZ only: web sends ~29 KB per request and traffic
+  # between AZs costs $0.010/GB each way (overload1: 37 GB). teardown deletes the ASG.
+  subnets=$(aws ec2 describe-instances --instance-ids "$(state_get SERVER_ID)" \
+            --query 'Reservations[0].Instances[0].SubnetId' --output text)
   if [[ $(aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names "$ASG_NAME" \
           --query 'length(AutoScalingGroups)' --output text) == 1 ]]; then
     log "ASG $ASG_NAME already exists (uses the default launch template version)"
+    current=$(aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names "$ASG_NAME" \
+              --query 'AutoScalingGroups[0].VPCZoneIdentifier' --output text)
+    if [[ "$current" != "$subnets" ]]; then
+      log "Pinning ASG to the server's subnet $subnets (was $current)"
+      run aws autoscaling update-auto-scaling-group --auto-scaling-group-name "$ASG_NAME" \
+        --vpc-zone-identifier "$subnets"
+    fi
   else
-    subnets=$(aws ec2 describe-subnets --filters Name=default-for-az,Values=true Name=vpc-id,Values="$(state_get VPC_ID)" \
-              --query 'Subnets[].SubnetId' --output text | tr '\t' ',')
-    log "Creating ASG $ASG_NAME (min 0 / max 2 / desired 0)"
+    log "Creating ASG $ASG_NAME (min 0 / max 2 / desired 0) in the server's subnet $subnets"
     run aws autoscaling create-auto-scaling-group --auto-scaling-group-name "$ASG_NAME" \
       --launch-template "LaunchTemplateName=$LT_NAME,Version=\$Default" \
       --min-size 0 --max-size 2 --desired-capacity 0 --vpc-zone-identifier "$subnets" \

@@ -1,0 +1,4 @@
+{"event": "start", "min": 2, "max": 6, "wait_minutes": [20, 40], "time": "2026-11-15T16:35:32.392302+00:00"}
+{"event": "scaled", "replicas_from": 3, "replicas_to": 5, "time": "2026-11-15T16:36:32.500597+00:00"}
+{"event": "stop_at_reached", "stop_at": 1794760949.0, "replicas_to": 3, "time": "2026-11-15T16:42:32.513248+00:00"}
+

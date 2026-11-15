@@ -4,6 +4,9 @@ Phase "capacity": for each replica count (REPLICAS, default 1,2,3,4) step Locust
 until p95 > 300 ms twice in a row, 5xx errors, max users, or CAP_MAX_MINUTES.
 Phase "overload": derive PEAK from the measured capacity, run Locust `mixed_overload`
 plus the replica cycler (2-6, every 10-20 min) for OVERLOAD_MINUTES, then stop.
+Phase "night": Locust `mixed_night2` (peaks from NODE_CAPACITY_RPS / USERS_PER_RPS, i.e. the
+measured capacity) + cycler every 20-40 min for NIGHT_MINUTES; demo Events logged every
+minute; partial results saved every SAVE_EVERY_MINUTES; Locust and cycler get STOP_AT.
 Always ends (also on errors or SIGTERM) with Locust and the cycler at 0 and web at 3.
 
 Results: JSON lines on stdout (pod log), ConfigMap loadgen/capacity-results, and S3 via
@@ -36,6 +39,11 @@ STEP_SECONDS = int(os.getenv("STEP_SECONDS", "75"))
 OVERLOAD_MINUTES = float(os.getenv("OVERLOAD_MINUTES", "150"))
 PEAK_FACTOR = float(os.getenv("PEAK_FACTOR", "1.5"))     # overload peak = 1.5 x node capacity
 MAX_PEAK_USERS = int(os.getenv("MAX_PEAK_USERS", "600"))
+NIGHT_MINUTES = float(os.getenv("NIGHT_MINUTES", "660"))
+NIGHT_SEED = int(os.getenv("NIGHT_SEED", "11"))
+STOP_GRACE_MINUTES = float(os.getenv("STOP_GRACE_MINUTES", "10"))   # Locust/cycler STOP_AT after the end
+SAVE_EVERY_MINUTES = float(os.getenv("SAVE_EVERY_MINUTES", "30"))
+CM_MAX_CHARS = 180_000          # per file in the ConfigMap (1 MiB total limit); S3 gets full files
 SLA = 0.30
 SAMPLE_SECONDS = 15
 
@@ -128,13 +136,15 @@ def locust_users():
 def save_results(files: dict):
     """ConfigMap (always) + S3 pre-signed PUT (if URLs were given)."""
     path = "/api/v1/namespaces/loadgen/configmaps/capacity-results"
+    cm = {k: v if len(v) <= CM_MAX_CHARS else "[truncated: full file in S3]\n" + v[-CM_MAX_CHARS:]
+          for k, v in files.items()}
     try:
-        k8s("PATCH", path, {"data": files})
+        k8s("PATCH", path, {"data": cm})
     except urllib.error.HTTPError as e:
         if e.code != 404:
             raise
         k8s("POST", "/api/v1/namespaces/loadgen/configmaps", {
-            "metadata": {"name": "capacity-results", "namespace": "loadgen"}, "data": files},
+            "metadata": {"name": "capacity-results", "namespace": "loadgen"}, "data": cm},
             ctype="application/json")
     try:
         urls = json.load(open("/etc/upload/urls.json"))
@@ -248,17 +258,82 @@ def overload(results, samples):
     scale("loadgen", "replica-cycler", 1)
     wait_ready("loadgen", "locust", 1)
     log(event="overload_start", peak_users=peak, base_users=base)
-    end = time.time() + OVERLOAD_MINUTES * 60
+    tick_loop("overload", OVERLOAD_MINUTES)
+    log(event="overload_end")
+
+
+EVENT_REASONS = {"Unhealthy", "Killing", "BackOff", "OOMKilling", "Evicted", "Failed"}
+SEEN_EVENTS: dict[str, int] = {}
+
+
+def log_new_events():
+    """demo Events (probe failures, kills, back-offs, OOM, evictions) as they happen:
+    k3s keeps Events only 1 h, so overload1's evidence was gone by the morning."""
+    items = k8s("GET", "/api/v1/namespaces/demo/events?limit=500")["items"]
+    for e in items:
+        if e.get("reason") not in EVENT_REASONS:
+            continue
+        uid, count = e["metadata"]["uid"], e.get("count") or 1
+        if SEEN_EVENTS.get(uid, 0) >= count:
+            continue
+        SEEN_EVENTS[uid] = count
+        log(event="k8s_event", reason=e["reason"], object=e["involvedObject"].get("name"), count=count,
+            last=e.get("lastTimestamp") or e.get("eventTime"), message=(e.get("message") or "")[:200])
+
+
+def tick_loop(phase, minutes, save_every_minutes=None, extra=None):
+    """Every 60 s: one Prometheus snapshot + new demo Events. Optionally save partial results."""
+    end, next_save = time.time() + minutes * 60, time.time() + (save_every_minutes or 0) * 60
     while time.time() < end:
         try:
-            row = {"time": now(), "phase": "overload"}
+            row = {"time": now(), "phase": phase}
             row.update({k: prom(q) for k, q in Q.items() if k not in ("errors_5xx",)})
-            log(event="overload_tick", **{k: (round(v, 4) if isinstance(v, float) else v)
+            log(event=f"{phase}_tick", **{k: (round(v, 4) if isinstance(v, float) else v)
                                           for k, v in row.items() if k != "time"})
         except Exception as e:
             log(event="sample_failed", error=f"{type(e).__name__}: {e}")
-        time.sleep(60)
-    log(event="overload_end")
+        try:
+            log_new_events()
+        except Exception as e:
+            log(event="events_failed", error=f"{type(e).__name__}: {e}")
+        if save_every_minutes and time.time() >= next_save:
+            next_save += save_every_minutes * 60
+            try:                                          # partial results survive a crash / lost node
+                save_results({**(extra or {}), "orchestrator_log.jsonl": "\n".join(LOG_LINES) + "\n",
+                              "locust.log": pod_logs("locust"), "cycler.log": pod_logs("replica-cycler")})
+                log(event="partial_save")
+            except Exception as e:
+                log(event="partial_save_failed", error=f"{type(e).__name__}: {e}")
+        time.sleep(max(0, min(60, end - time.time())))
+
+
+def night():
+    """Night run: Locust mixed_night2 (60% normal / 40% overload, peaks from the measured
+    capacity) + cycler 2-6 replicas every 20-40 min, for NIGHT_MINUTES. Locust and the cycler
+    get STOP_AT so they go idle by themselves even if this Job is lost."""
+    cap, upr = float(os.environ["NODE_CAPACITY_RPS"]), float(os.environ["USERS_PER_RPS"])
+    peak = min(MAX_PEAK_USERS, round(PEAK_FACTOR * cap * upr))
+    base = max(5, round(0.15 * peak))
+    normal_base, normal_peak = int(os.getenv("NORMAL_BASE_USERS", "15")), int(os.getenv("NORMAL_PEAK_USERS", "150"))
+    stop_at = int(time.time() + NIGHT_MINUTES * 60 + STOP_GRACE_MINUTES * 60 + 300)   # +5 min for start-up
+    log(event="night_plan", node_capacity_rps=cap, users_per_rps=upr, peak_users=peak, base_users=base,
+        normal_base_users=normal_base, normal_peak_users=normal_peak, minutes=NIGHT_MINUTES,
+        stop_at=stop_at, stop_at_utc=datetime.fromtimestamp(stop_at, timezone.utc).isoformat(), seed=NIGHT_SEED)
+    scale("demo", "web", 3)
+    wait_ready("demo", "web", 3)
+    set_env("loadgen", "locust", "locust", {"LOAD_SHAPE": "mixed_night2", "PEAK_USERS": peak, "BASE_USERS": base,
+                                             "NORMAL_BASE_USERS": normal_base, "NORMAL_PEAK_USERS": normal_peak,
+                                             "NIGHT_MINUTES": NIGHT_MINUTES, "SPAWN_RATE": 10, "SEED": NIGHT_SEED,
+                                             "STOP_AT": stop_at})
+    set_env("loadgen", "replica-cycler", "cycler", {"MIN_WAIT_MINUTES": 20, "MAX_WAIT_MINUTES": 40,
+                                                    "INITIAL_DELAY_SECONDS": 60, "STOP_AT": stop_at})
+    k8s("PATCH", "/api/v1/namespaces/loadgen/configmaps/cycler-control", {"data": {"paused": "false"}})
+    scale("loadgen", "locust", 1)
+    scale("loadgen", "replica-cycler", 1)
+    wait_ready("loadgen", "locust", 1)
+    log(event="night_start", peak_users=peak, base_users=base)
+    tick_loop("night", NIGHT_MINUTES, save_every_minutes=SAVE_EVERY_MINUTES)
+    log(event="night_end")
 
 
 def pod_logs(label):
@@ -279,6 +354,12 @@ def safe_state(reason):
             scale(ns, dep, n)
         except Exception as e:
             log(event="safe_state_error", target=f"{ns}/{dep}", error=str(e))
+    # Clear the fail-safe stop time, or the next collection would start with 0 users.
+    for dep, container in (("locust", "locust"), ("replica-cycler", "cycler")):
+        try:
+            set_env("loadgen", dep, container, {"STOP_AT": 0})
+        except Exception as e:
+            log(event="safe_state_error", target=f"loadgen/{dep} STOP_AT", error=str(e))
     log(event="safe_state", reason=reason, locust=0, cycler=0, web=3)
 
 
@@ -295,6 +376,8 @@ def main():
                               "orchestrator_log.jsonl": "\n".join(LOG_LINES) + "\n"})
         if "overload" in PHASES:
             overload(results, samples)
+        if "night" in PHASES:
+            night()
     except BaseException as e:                           # includes SIGTERM / deadline
         status = f"stopped: {type(e).__name__}: {e}"
         log(event="error", error=status)

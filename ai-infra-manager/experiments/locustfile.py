@@ -28,7 +28,9 @@ import random
 import time
 from datetime import datetime, timezone
 
-from locust import HttpUser, LoadTestShape, between, task
+from collections import Counter
+
+from locust import HttpUser, LoadTestShape, between, events, task
 
 SHAPE = os.getenv("LOAD_SHAPE", "steady")
 BASE = int(os.getenv("BASE_USERS", "5"))
@@ -40,8 +42,21 @@ STEP_START = int(os.getenv("STEP_START", "5"))
 STEP_USERS = int(os.getenv("STEP_USERS", "5"))
 STEP_SECONDS = int(os.getenv("STEP_SECONDS", "90"))
 MAX_USERS = int(os.getenv("MAX_USERS", "200"))
+NORMAL_BASE = int(os.getenv("NORMAL_BASE_USERS", "15"))     # mixed_night2 normal segments
+NORMAL_PEAK = int(os.getenv("NORMAL_PEAK_USERS", "150"))
+NIGHT_MINUTES = float(os.getenv("NIGHT_MINUTES", "660"))
+STOP_AT = float(os.getenv("STOP_AT", "0"))     # UTC epoch: from then on 0 users (fail-safe), 0 = off
 
 DEMO_USERS = [("alice", "alice123"), ("bob", "bob123"), ("carol", "carol123")]
+TRAFFIC = {"requests": 0, "failures": 0, "errors": Counter()}
+
+
+@events.request.add_listener
+def count_request(exception=None, **_):
+    TRAFFIC["requests"] += 1
+    if exception is not None:
+        TRAFFIC["failures"] += 1
+        TRAFFIC["errors"][type(exception).__name__] += 1
 
 
 class WebUser(HttpUser):
@@ -72,36 +87,74 @@ class WebUser(HttpUser):
 
 # ---------- shapes: each maps (seconds into segment, segment length, strength) -> users ----------
 
-def level(fraction: float, strength: float = 1.0) -> int:
-    """fraction 0..1 between BASE and a peak scaled by strength."""
-    peak = BASE + (PEAK - BASE) * strength
-    return max(1, round(BASE + (peak - BASE) * fraction))
+def level(fraction: float, strength: float = 1.0, lo=None, hi=None) -> int:
+    """fraction 0..1 between lo and a peak scaled by strength (default range BASE..PEAK)."""
+    lo, hi = (BASE if lo is None else lo), (PEAK if hi is None else hi)
+    peak = lo + (hi - lo) * strength
+    return max(1, round(lo + (peak - lo) * fraction))
 
 
-def steady(t, length, strength):
-    return level(0.5, strength)
+def steady(t, length, strength, lo=None, hi=None):
+    return level(0.5, strength, lo, hi)
 
 
-def ramp(t, length, strength):
-    return level(t / length, strength)
+def ramp(t, length, strength, lo=None, hi=None):
+    return level(t / length, strength, lo, hi)
 
 
-def spike(t, length, strength):
+def spike(t, length, strength, lo=None, hi=None):
     middle = length / 2
-    return level(1.0 if abs(t - middle) < 90 else 0.0, strength)   # 3-minute burst
+    return level(1.0 if abs(t - middle) < 90 else 0.0, strength, lo, hi)   # 3-minute burst
 
 
-def wave(t, length, strength):
-    return level(0.5 - 0.5 * math.cos(2 * math.pi * t / 1200), strength)
+def wave(t, length, strength, lo=None, hi=None):
+    return level(0.5 - 0.5 * math.cos(2 * math.pi * t / 1200), strength, lo, hi)
 
 
-def spikes(t, length, strength):
-    return level(1.0 if (t % 360) < 120 else 0.3, strength)    # 2-min burst every 6 min
+def spikes(t, length, strength, lo=None, hi=None):
+    return level(1.0 if (t % 360) < 120 else 0.3, strength, lo, hi)    # 2-min burst every 6 min
 
 
-SHAPES = {"steady": steady, "ramp": ramp, "spike": spike, "wave": wave, "spikes": spikes}
+def plateau(t, length, strength, lo=None, hi=None):
+    return level(1.0, strength, lo, hi)                     # held at the (strength-scaled) peak
+
+
+SHAPES = {"steady": steady, "ramp": ramp, "spike": spike, "wave": wave, "spikes": spikes,
+          "plateau": plateau}
 NIGHT_SHAPES = ["steady", "ramp", "spike", "wave"]
 OVERLOAD_SHAPES = ["spikes"] * 3 + ["ramp"] * 2 + ["wave"] * 2 + ["steady"]   # weighted choice
+
+# mixed_night2: fixed quotas, strictly alternating normal / overload, normal first and last,
+# so every overload segment (and every spike) is complete. Minutes are for NIGHT_MINUTES=660
+# and are scaled proportionally for other lengths (e.g. a 10-minute test run).
+NIGHT2_OVERLOAD = ([("spike", 15)] * 5 + [("spikes", 24)] * 2 + [("ramp", 25)] * 3 +
+                   [("wave", 20)] * 2 + [("plateau", 25)])          # 13 segments, 263 min
+NIGHT2_NORMAL_SHAPES = ["steady", "ramp", "wave"]
+NIGHT2_STRENGTH = (0.61, 1.0)   # overload peak = 1.0-1.5x server capacity when PEAK = 1.5x
+
+
+def night2_schedule(seed, minutes, normal_lo, normal_hi, over_lo, over_hi):
+    """List of segments {kind, shape, length (s), strength, lo, hi}; deterministic for a seed."""
+    rng = random.Random(seed)
+    over = NIGHT2_OVERLOAD[:]
+    rng.shuffle(over)
+    n_normal = len(over) + 1
+    normal_total = 660 - sum(m for _, m in over)                # 397 min at full length
+    lengths = [20] * n_normal                                   # 20-40 min each, summing to the total
+    for _ in range(normal_total - 20 * n_normal):
+        i = rng.choice([j for j in range(n_normal) if lengths[j] < 40])
+        lengths[i] += 1
+    scale = minutes / 660
+    plan = []
+    for i in range(n_normal):
+        plan.append({"kind": "normal", "shape": rng.choice(NIGHT2_NORMAL_SHAPES),
+                     "length": round(lengths[i] * 60 * scale), "strength": round(rng.uniform(0.5, 1.0), 2),
+                     "lo": normal_lo, "hi": normal_hi})
+        if i < len(over):
+            shape, m = over[i]
+            plan.append({"kind": "overload", "shape": shape, "length": round(m * 60 * scale),
+                         "strength": round(rng.uniform(*NIGHT2_STRENGTH), 2), "lo": over_lo, "hi": over_hi})
+    return plan
 
 
 def log_event(**fields):
@@ -119,6 +172,41 @@ class Shape(LoadTestShape):
         self.noise_until = 0.0
 
         self.step = -1
+        self.plan = None
+        self.plan_index = -1
+        self.stopped = False
+        self.traffic_at = time.time()
+
+    def log_traffic(self):
+        """Once a minute: requests and failures seen by Locust (refused connections never reach
+        the app's metrics, so this is the only record of them)."""
+        if time.time() - self.traffic_at < 60:
+            return
+        log_event(event="traffic", seconds=round(time.time() - self.traffic_at), requests=TRAFFIC["requests"],
+                  failures=TRAFFIC["failures"], errors=dict(TRAFFIC["errors"].most_common(3)))
+        TRAFFIC["requests"], TRAFFIC["failures"] = 0, 0
+        TRAFFIC["errors"].clear()
+        self.traffic_at = time.time()
+
+    def night2(self, now):
+        if self.plan is None:
+            self.plan = night2_schedule(SEED, NIGHT_MINUTES, NORMAL_BASE, NORMAL_PEAK, BASE, PEAK)
+            log_event(event="night2_plan", segments=[[s["kind"][0], s["shape"], s["length"], s["strength"]]
+                                                     for s in self.plan],
+                      overload_share=round(sum(s["length"] for s in self.plan if s["kind"] == "overload") /
+                                           sum(s["length"] for s in self.plan), 3))
+        start = 0
+        for i, seg in enumerate(self.plan):
+            if now < start + seg["length"]:
+                if i != self.plan_index:
+                    self.plan_index = i
+                    log_event(event="segment", index=i, **{k: v for k, v in seg.items()})
+                return SHAPES[seg["shape"]](now - start, seg["length"], seg["strength"], seg["lo"], seg["hi"])
+            start += seg["length"]
+        if self.plan_index != len(self.plan):                 # schedule done: quiet normal load
+            self.plan_index = len(self.plan)
+            log_event(event="schedule_done")
+        return level(0.5, 0.5, NORMAL_BASE, NORMAL_PEAK)
 
     def new_segment(self, now):
         overload = SHAPE == "mixed_overload"
@@ -132,6 +220,18 @@ class Shape(LoadTestShape):
 
     def tick(self):
         now = self.get_run_time()
+        self.log_traffic()
+        if STOP_AT and time.time() >= STOP_AT:                 # fail-safe: idle, but keep running
+            if not self.stopped:                               # (exiting would restart the pod)
+                self.stopped = True
+                log_event(event="stop_at_reached", stop_at=STOP_AT)
+            return 0, SPAWN_RATE
+        if SHAPE == "mixed_night2":
+            users = self.night2(now)
+            if now >= self.noise_until:
+                self.noise = self.rng.randint(-2, 2)
+                self.noise_until = now + 60
+            return max(1, users + self.noise), SPAWN_RATE
         if SHAPE == "step":
             step = int(now // STEP_SECONDS)
             users = min(MAX_USERS, STEP_START + STEP_USERS * step)

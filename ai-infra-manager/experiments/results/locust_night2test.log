@@ -1,0 +1,32 @@
+{"event": "night2_plan", "segments": [["n", "ramp", 30, 0.71], ["o", "spike", 14, 0.69], ["n", "ramp", 30, 0.93], ["o", "spikes", 22, 0.99], ["n", "wave", 23, 0.65], ["o", "spike", 14, 0.96], ["n", "steady", 28, 0.59], ["o", "spikes", 22, 1.0], ["n", "wave", 25, 0.82], ["o", "ramp", 23, 0.65], ["n", "steady", 22, 0.61], ["o", "spike", 14, 0.71], ["n", "wave", 27, 0.66], ["o", "spike", 14, 0.73], ["n", "steady", 26, 0.54], ["o", "spike", 14, 0.69], ["n", "wave", 25, 0.62], ["o", "wave", 18, 0.84], ["n", "ramp", 25, 0.81], ["o", "wave", 18, 0.66], ["n", "wave", 28, 0.74], ["o", "plateau", 23, 0.83], ["n", "ramp", 24, 0.59], ["o", "ramp", 23, 0.67], ["n", "steady", 25, 0.91], ["o", "ramp", 23, 0.71], ["n", "steady", 23, 0.58]], "overload_share": 0.401, "time": "2026-11-15T16:35:37.919296+00:00"}
+{"event": "segment", "index": 0, "kind": "normal", "shape": "ramp", "length": 30, "strength": 0.71, "lo": 15, "hi": 150, "time": "2026-11-15T16:35:37.919369+00:00"}
+{"event": "segment", "index": 1, "kind": "overload", "shape": "spike", "length": 14, "strength": 0.69, "lo": 81, "hi": 540, "time": "2026-11-15T16:36:07.938163+00:00"}
+{"event": "segment", "index": 2, "kind": "normal", "shape": "ramp", "length": 30, "strength": 0.93, "lo": 15, "hi": 150, "time": "2026-11-15T16:36:21.946556+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 5040, "failures": 0, "errors": {}, "time": "2026-11-15T16:36:37.954904+00:00"}
+{"event": "segment", "index": 3, "kind": "overload", "shape": "spikes", "length": 22, "strength": 0.99, "lo": 81, "hi": 540, "time": "2026-11-15T16:36:51.965719+00:00"}
+{"event": "segment", "index": 4, "kind": "normal", "shape": "wave", "length": 23, "strength": 0.65, "lo": 15, "hi": 150, "time": "2026-11-15T16:37:13.977088+00:00"}
+{"event": "segment", "index": 5, "kind": "overload", "shape": "spike", "length": 14, "strength": 0.96, "lo": 81, "hi": 540, "time": "2026-11-15T16:37:36.989833+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 9676, "failures": 0, "errors": {}, "time": "2026-11-15T16:37:37.990575+00:00"}
+{"event": "segment", "index": 6, "kind": "normal", "shape": "steady", "length": 28, "strength": 0.59, "lo": 15, "hi": 150, "time": "2026-11-15T16:37:50.999204+00:00"}
+{"event": "segment", "index": 7, "kind": "overload", "shape": "spikes", "length": 22, "strength": 1.0, "lo": 81, "hi": 540, "time": "2026-11-15T16:38:19.017993+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 7326, "failures": 0, "errors": {}, "time": "2026-11-15T16:38:38.028981+00:00"}
+{"event": "segment", "index": 8, "kind": "normal", "shape": "wave", "length": 25, "strength": 0.82, "lo": 15, "hi": 150, "time": "2026-11-15T16:38:41.030956+00:00"}
+{"event": "segment", "index": 9, "kind": "overload", "shape": "ramp", "length": 23, "strength": 0.65, "lo": 81, "hi": 540, "time": "2026-11-15T16:39:06.042827+00:00"}
+{"event": "segment", "index": 10, "kind": "normal", "shape": "steady", "length": 22, "strength": 0.61, "lo": 15, "hi": 150, "time": "2026-11-15T16:39:29.057678+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 9285, "failures": 0, "errors": {}, "time": "2026-11-15T16:39:38.062593+00:00"}
+{"event": "segment", "index": 11, "kind": "overload", "shape": "spike", "length": 14, "strength": 0.71, "lo": 81, "hi": 540, "time": "2026-11-15T16:39:51.069452+00:00"}
+{"event": "segment", "index": 12, "kind": "normal", "shape": "wave", "length": 27, "strength": 0.66, "lo": 15, "hi": 150, "time": "2026-11-15T16:40:05.075465+00:00"}
+{"event": "segment", "index": 13, "kind": "overload", "shape": "spike", "length": 14, "strength": 0.73, "lo": 81, "hi": 540, "time": "2026-11-15T16:40:32.092134+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 7914, "failures": 0, "errors": {}, "time": "2026-11-15T16:40:38.095345+00:00"}
+{"event": "segment", "index": 14, "kind": "normal", "shape": "steady", "length": 26, "strength": 0.54, "lo": 15, "hi": 150, "time": "2026-11-15T16:40:46.101014+00:00"}
+{"event": "segment", "index": 15, "kind": "overload", "shape": "spike", "length": 14, "strength": 0.69, "lo": 81, "hi": 540, "time": "2026-11-15T16:41:12.119231+00:00"}
+{"event": "segment", "index": 16, "kind": "normal", "shape": "wave", "length": 25, "strength": 0.62, "lo": 15, "hi": 150, "time": "2026-11-15T16:41:26.126250+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 5156, "failures": 0, "errors": {}, "time": "2026-11-15T16:41:38.133253+00:00"}
+{"event": "segment", "index": 17, "kind": "overload", "shape": "wave", "length": 18, "strength": 0.84, "lo": 81, "hi": 540, "time": "2026-11-15T16:41:51.141716+00:00"}
+{"event": "segment", "index": 18, "kind": "normal", "shape": "ramp", "length": 25, "strength": 0.81, "lo": 15, "hi": 150, "time": "2026-11-15T16:42:09.153454+00:00"}
+{"event": "stop_at_reached", "stop_at": 1794760949.0, "time": "2026-11-15T16:42:29.165903+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 2599, "failures": 0, "errors": {}, "time": "2026-11-15T16:42:38.171958+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 0, "failures": 0, "errors": {}, "time": "2026-11-15T16:43:38.233225+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 0, "failures": 0, "errors": {}, "time": "2026-11-15T16:44:38.293895+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 0, "failures": 0, "errors": {}, "time": "2026-11-15T16:45:38.360393+00:00"}
+

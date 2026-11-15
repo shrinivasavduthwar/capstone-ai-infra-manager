@@ -12,3 +12,7 @@ time_utc,event,note
 2026-11-15T12:06:34Z,start,orchestrator run overload1: capacity 1-4 replicas, then mixed_overload 150 min (in-cluster)
 2026-11-15T15:15:08Z,halt,overload run overload1 ended (from orchestrator log)
 2026-11-15T16:06:45Z,unisolate,temporary nodeSelectors removed
+2026-11-15T16:24:38Z,probe_change,web liveness timeout 5s x6 / readiness 1s x3 (after overload1 restarts)
+2026-11-15T16:34:21Z,isolate,web pinned to server; Locust + cycler pinned to worker
+2026-11-15T16:35:23Z,start,orchestrator night TEST run night2test (10 min, STOP_AT after 7 min)
+2026-11-15T17:24:36Z,start,orchestrator night run night2: mixed_night2 660 min + cycler 20-40 min (in-cluster, hard stop 12 h)

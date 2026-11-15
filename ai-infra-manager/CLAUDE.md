@@ -130,6 +130,15 @@ Utilisation = forecast cores / (replicas × 0.2 cores request) is derived afterw
   write-only pre-signed URLs (6 h). The Job always ends with Locust/cycler at 0 and web at 3,
   also when deleted (SIGTERM). `experiments/finish_overload.sh` collects, exports, reports
   and restores the cluster.
+- Night mode: `RUN=night2 ./experiments/run_incluster.sh start night [--test]` runs Locust
+  `mixed_night2`: a fixed seeded schedule, strictly alternating normal (15–150 users, below
+  2-pod capacity) and overload segments (peaks 1.0–1.5× server capacity), ~60/40 by time,
+  every spike complete (`python experiments/check_night2.py` in the Locust image checks it).
+  The orchestrator logs demo Events (`k8s_event`) every minute and saves partial results
+  every 30 min; Locust logs `traffic` (requests/failures per minute). **Fail-safe without
+  the Job:** Locust and the cycler get `STOP_AT` (end + 10 min): Locust then runs 0 users,
+  the cycler sets web to 3 and idles. Hard stop: Job `activeDeadlineSeconds` 12 h.
+  safe_state and `finish_overload.sh` clear `STOP_AT` afterwards.
 - During these runs web is pinned to the server and Locust to a worker
   (`experiments/overload.sh isolate|unisolate`), so the load generator never steals app CPU.
 - The laptop IP changes often (Wi-Fi / hotspot): `./setup.sh network --range24 --add` keeps
@@ -167,7 +176,17 @@ p95 > 300 ms twice in a row (every step ended on that SLA rule).
 - p95 values are capped at 5 s (largest finite latency bucket); a 5.000 means "≥ 5 s".
 - Web sends ≈ 29 KB per request (37 GB in overload1). A worker in another AZ than the server
   (ap-south-1a) pays regional transfer ($0.010/GB each way, Pricing API); overload1's worker
-  was in ap-south-1c.
+  was in ap-south-1c. **Since 2026-11-15 the ASG is pinned to the server's subnet (1a) for
+  the rest of the project** (`setup.sh workers`); the 3 subnets come back only at teardown.
+- Probes changed after overload1 (liveness 5 s × 6, readiness 1 s × 3); night2 onwards uses
+  the new settings.
+
+## Day 4 notes
+
+- target-app **v1.1** (with `block_ip` for the security agent): make `/health` an
+  `async def` so it never waits behind `/work` in the thread pool. Do NOT build/deploy v1.1
+  until Night 2 is finished (Night 2 data must come from v1 with the new probes).
+- Security agent handles brute-force (finding + veto). Crash-loop detection time varies 12–40 s.
 
 ## Python environment
 

@@ -22,6 +22,9 @@ rules:
     resources: ["deployments/scale"]
     resourceNames: ["web"]
     verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["events"]           # log probe failures / kills / OOM as they happen
+    verbs: ["list"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -93,6 +96,14 @@ spec:
             - {name: REPLICAS, value: "1,2,3,4"}
             - {name: CAP_MAX_MINUTES, value: "11"}
             - {name: OVERLOAD_MINUTES, value: "150"}
+            # night phase (PHASES=night): capacity measured in overload1 (capacity.csv, 4 pods)
+            - {name: NODE_CAPACITY_RPS, value: "225.79"}
+            - {name: USERS_PER_RPS, value: "1.594"}
+            - {name: NORMAL_BASE_USERS, value: "15"}
+            - {name: NORMAL_PEAK_USERS, value: "150"}   # ~94 req/s < 2-pod capacity 106 req/s
+            - {name: NIGHT_MINUTES, value: "660"}
+            - {name: STOP_GRACE_MINUTES, value: "10"}
+            - {name: SAVE_EVERY_MINUTES, value: "30"}
           resources:
             requests: {cpu: 50m, memory: 64Mi}
             limits: {cpu: 200m, memory: 128Mi}
