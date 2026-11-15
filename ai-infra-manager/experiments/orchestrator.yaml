@@ -1,0 +1,107 @@
+# In-cluster load orchestrator: capacity test + overload collection, independent of the laptop.
+# Created by experiments/run_incluster.sh (which also creates the ConfigMap with the code and
+# the Secret with pre-signed S3 upload URLs). Runs on the worker, next to Locust.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: load-orchestrator
+  namespace: loadgen
+---
+# demo: only read web and change its replica count
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: load-orchestrator
+  namespace: demo
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["web"]
+    verbs: ["get"]
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale"]
+    resourceNames: ["web"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: load-orchestrator
+  namespace: demo
+subjects:
+  - {kind: ServiceAccount, name: load-orchestrator, namespace: loadgen}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: load-orchestrator}
+---
+# loadgen: drive Locust and the cycler, read Locust's log, keep results in a ConfigMap
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: load-orchestrator
+  namespace: loadgen
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "deployments/scale"]
+    resourceNames: ["locust", "replica-cycler"]
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list", "get"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["cycler-control", "capacity-results"]
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: load-orchestrator
+  namespace: loadgen
+subjects:
+  - {kind: ServiceAccount, name: load-orchestrator, namespace: loadgen}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: load-orchestrator}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: load-orchestrator
+  namespace: loadgen
+  labels: {app: load-orchestrator}
+spec:
+  backoffLimit: 0                 # never re-run automatically (it would repeat the whole test)
+  activeDeadlineSeconds: 18000    # hard stop after 5 h
+  template:
+    metadata:
+      labels: {app: load-orchestrator}
+    spec:
+      serviceAccountName: load-orchestrator
+      restartPolicy: Never
+      nodeSelector: {capstone/role: worker}
+      terminationGracePeriodSeconds: 60     # time for safe_state() on SIGTERM
+      securityContext: {runAsNonRoot: true, runAsUser: 65534}
+      containers:
+        - name: orchestrator
+          image: python:3.12.16-slim
+          command: ["python", "-u", "/mnt/orchestrator/orchestrator.py"]
+          env:
+            - {name: PHASES, value: "capacity,overload"}
+            - {name: REPLICAS, value: "1,2,3,4"}
+            - {name: CAP_MAX_MINUTES, value: "11"}
+            - {name: OVERLOAD_MINUTES, value: "150"}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 200m, memory: 128Mi}
+          securityContext: {allowPrivilegeEscalation: false}
+          volumeMounts:
+            - {name: code, mountPath: /mnt/orchestrator}
+            - {name: upload, mountPath: /etc/upload, readOnly: true}
+      volumes:
+        - name: code
+          configMap: {name: orchestrator}
+        - name: upload
+          secret: {secretName: orchestrator-upload, optional: true}

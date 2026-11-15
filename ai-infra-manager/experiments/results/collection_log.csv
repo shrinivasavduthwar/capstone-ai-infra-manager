@@ -5,3 +5,5 @@ time_utc,event,note
 2026-11-14T19:21:17Z,resume,live test finished
 2026-11-15T08:35:36Z,halt,night 1 finished
 2026-11-15T10:48:29Z,isolate,web pinned to server; Locust + cycler pinned to worker
+2026-11-15T11:54:44Z,halt,stray capacity load stopped (laptop lost access 11:2x-11:53)
+2026-11-15T11:57:55Z,start,orchestrator TEST run (1 replica, 2 min cap, 2 min overload)

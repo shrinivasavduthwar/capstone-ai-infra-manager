@@ -43,10 +43,12 @@ QUERIES = {
     "restarts": f'sum(kube_pod_container_status_restarts_total{{namespace="{NS}"}})',
     "node_disk_used_frac": 'max(1 - node_filesystem_avail_bytes{mountpoint="/",fstype!="rootfs"}'
                            ' / node_filesystem_size_bytes{mountpoint="/",fstype!="rootfs"})',
-    # CPU busy of the k3s SERVER node (runs the app). Workers are named i-..., so a worker
-    # running Locust or extra pods does not mix into this number.
-    "node_cpu_busy": 'avg((1 - rate(node_cpu_seconds_total{mode="idle"}[1m])) '
-                     '* on(instance) group_left node_uname_info{nodename!~"i-.*"})',
+    # CPU busy of the k3s SERVER node (runs the app). node-exporter only knows the IP
+    # (instance "IP:9100") and the OS hostname (ip-... on every machine), so join on IP with
+    # kube_node_info, whose Kubernetes node name is i-... for workers.
+    "node_cpu_busy": 'avg(label_replace(1 - rate(node_cpu_seconds_total{mode="idle"}[1m]), '
+                     '"ip", "$1", "instance", "([^:]+):.*") * on(ip) group_left '
+                     'label_replace(kube_node_info{node!~"i-.*"}, "ip", "$1", "internal_ip", "(.*)"))',
 }
 LOGIN_FAILURES = f'sum by (source_ip) (rate(login_failures_total{{namespace="{NS}"}}[1m]))'
 

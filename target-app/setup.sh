@@ -4,7 +4,8 @@
 #   DRY_RUN=1 ./setup.sh <stage>  only print the changing commands
 # Stages, in order: prices budget network iam server kubeconfig monitoring workers s3 app
 # Day-to-day:       status stop start
-#                   network [--range24]   re-allow my IP (/32, default) or my /24 after an IP change
+#                   network [--range24] [--add]   re-allow my IP (/32) or my /24 after an IP
+#                                         change; --add keeps the ranges already allowed
 # Every stage is safe to re-run.
 source "$(dirname "$0")/lib.sh"
 
@@ -85,18 +86,22 @@ stage_network() {
   # Re-runnable: drop rules for any old IP, then make sure my current IP has 22, 6443, 30000-32767.
   # Default: exactly my IP (/32). With --range24: my whole /24 (e.g. 49.36.32.0/24), for an
   # ISP that changes the last number often. Wider = less safe: anyone in that /24 can connect.
-  local ip; ip=$(curl -s https://checkip.amazonaws.com)
+  # --add: keep every range already allowed (e.g. home + mobile hotspot) and only add mine.
+  local ip range24=false add=false
+  for opt in "$@"; do
+    case "$opt" in
+      --range24) range24=true ;;
+      --add) add=true ;;
+      *) die "unknown network option '$opt' (use --range24 and/or --add)" ;;
+    esac
+  done
+  ip=$(curl -s https://checkip.amazonaws.com)
   [[ "$ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "could not read my public IP (got '$ip')"
-  if [[ "${1:-}" == "--range24" ]]; then
-    myip="${ip%.*}.0/24"
-  elif [[ -z "${1:-}" ]]; then
-    myip="$ip/32"
-  else
-    die "unknown network option '$1' (use --range24 or nothing)"
-  fi
-  log "Allowing only $myip (my IP is $ip)"
+  if $range24; then myip="${ip%.*}.0/24"; else myip="$ip/32"; fi
+  if $add; then log "Adding $myip (my IP is $ip); keeping the ranges already allowed"
+  else log "Allowing only $myip (my IP is $ip)"; fi
   local exists=false rules=""; [[ "$sg" == sg-* ]] && exists=true   # false only in a dry run
-  $exists && rules=$(aws ec2 describe-security-group-rules --filters Name=group-id,Values="$sg" \
+  $exists && ! $add && rules=$(aws ec2 describe-security-group-rules --filters Name=group-id,Values="$sg" \
     --query "SecurityGroupRules[?!IsEgress && CidrIpv4!=null && CidrIpv4!='$myip'].SecurityGroupRuleId" --output text)
   for rid in $rules; do
     [[ "$rid" == sgr-* ]] && run aws ec2 revoke-security-group-ingress --group-id "$sg" --security-group-rule-ids "$rid" >/dev/null
