@@ -157,6 +157,10 @@ def build():
     old["_description"] = "same Evicted Event, but 20 minutes later (history, not current)"
     old["observed_at"] = "2026-11-15T09:22:31+00:00"
     s["evicted_event_old"] = old
+    cleaned = copy.deepcopy(real)
+    cleaned["_description"] = "Evicted Event still recent, but the stopped pod was already deleted (cleaned up)"
+    cleaned["pods"] = [ok(1), ok(2), ok(3)]
+    s["evicted_pod_cleaned_up"] = cleaned
     rss_roll, rs_r = with_new_rs("shrinivas02/web:v1-leaky", 20 / 60)
     s["rollout_prometheus_lag"] = observation(
         "rollout started 20 s ago; kube-state-metrics has not scraped the new generation yet "

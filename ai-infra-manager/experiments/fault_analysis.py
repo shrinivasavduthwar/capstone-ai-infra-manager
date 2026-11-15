@@ -22,7 +22,7 @@ def when(text):
 def analyse(row):
     start, end = when(row["start_utc"]), when(row["end_utc"])
     reset = when(row["reset_utc"]) if row["reset_utc"] else None
-    path = RESULTS / f"watch_{row['fault']}.jsonl"
+    path = RESULTS / (row.get("watch_file") or f"watch_{row['fault']}.jsonl")
     passes = [json.loads(l) for l in open(path)] if path.exists() else []
     passes = [p for p in passes if "error" not in p]
     first, proposal_at_first, first_monitoring = {}, None, None
@@ -46,7 +46,7 @@ def analyse(row):
     after = [p for p in passes if reset and when(p["time"]) > reset]
     clear_after_reset = next((round((when(p["time"]) - reset).total_seconds()) for p in after if not p["open"]), None)
     max_restarts = max((sum(x["restarts"] for x in p["state"]["pods"]) for p in window), default=0)
-    return {"fault": row["fault"], "start": start, "first": first, "proposals": proposal_at_first or [],
+    return {"fault": row["fault"] + (" (run 1)" if "-run1" in path.name else ""), "start": start, "first": first, "proposals": proposal_at_first or [],
             "monitoring": first_monitoring, "dipped": dipped, "healed_before_reset": healed_before_reset,
             "clear_after_reset_s": clear_after_reset, "max_restarts": max_restarts, "passes": len(passes)}
 

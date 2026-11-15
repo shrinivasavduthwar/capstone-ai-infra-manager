@@ -8,12 +8,13 @@ cd "$(dirname "$0")/.."
 FAULT=${1:?fault}; OBSERVE=${2:?seconds}; RESET=true; [[ "${3:-}" == "--no-reset" ]] && RESET=false
 FAULTS=../target-app/faults.sh
 LOG=experiments/results/fault_log.csv
-[[ -f $LOG ]] || echo "fault,start_utc,end_utc,reset_utc,notes" > $LOG
+[[ -f $LOG ]] || echo "fault,start_utc,end_utc,reset_utc,watch_file,notes" > $LOG
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 ./scripts/watch.sh stop >/dev/null 2>&1
-rm -f "experiments/results/watch_${FAULT}.jsonl"
-./scripts/watch.sh start "$FAULT"
+LABEL=$FAULT                                   # keep earlier runs: never overwrite a watch log
+[[ -f "experiments/results/watch_${LABEL}.jsonl" ]] && LABEL="${FAULT}-$(date -u +%H%M%S)"
+./scripts/watch.sh start "$LABEL"
 echo "$(now) baseline 30 s"; sleep 30
 
 out=$($FAULTS "$FAULT" 2>&1); echo "$out" | tail -n 15
@@ -29,5 +30,5 @@ if $RESET; then
 fi
 echo "$(now) watching recovery 180 s"; sleep 180
 ./scripts/watch.sh stop
-echo "$FAULT,$start,$end,$reset_at," >> $LOG
+echo "$FAULT,$start,$end,$reset_at,watch_${LABEL}.jsonl," >> $LOG
 echo "--- watcher events"; grep -E 'NEW|RESOLVED' /tmp/capstone-watch.log

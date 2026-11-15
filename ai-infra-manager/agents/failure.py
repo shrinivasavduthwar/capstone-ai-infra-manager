@@ -107,11 +107,14 @@ def eviction_event_findings(obs: dict, now: datetime) -> list[dict]:
     emptyDir eviction leaves the pod 'Succeeded' (graceful stop, exit 0), NOT 'Failed/Evicted',
     so the Event is the only place that says it was evicted and why."""
     out = []
+    existing = {p["metadata"]["name"] for p in obs.get("pods", [])}
     for e in obs.get("events", []):
         obj = e.get("involvedObject", {})
         when_ = ts(e.get("lastTimestamp") or e.get("eventTime") or e.get("firstTimestamp"))
         if (e.get("reason") != "Evicted" or obj.get("kind") != "Pod" or not obj.get("name", "").startswith(f"{DEP}-")
                 or not when_ or now - when_ > timedelta(minutes=EVICTION_RECENT_MINUTES)):
+            continue
+        if obj["name"] not in existing:      # the stopped pod was cleaned up: no longer a problem
             continue
         msg = e.get("message", "")
         disk = any(word in msg.lower() for word in ("emptydir", "ephemeral"))

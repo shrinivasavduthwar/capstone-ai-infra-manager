@@ -1,4 +1,5 @@
-fault,start_utc,end_utc,reset_utc,notes
-memory-leak,2026-11-15T08:44:17Z,2026-11-15T08:47:26Z,2026-11-15T08:47:27Z,
-broken-deploy,2026-11-15T08:53:49Z,2026-11-15T08:56:20Z,2026-11-15T08:56:22Z,
-fill-disk,2026-11-15T09:01:14Z,2026-11-15T09:03:17Z,2026-11-15T09:03:18Z,
+fault,start_utc,end_utc,reset_utc,watch_file,notes
+memory-leak,2026-11-15T08:44:17Z,2026-11-15T08:47:26Z,2026-11-15T08:47:27Z,watch_memory-leak.jsonl,
+broken-deploy,2026-11-15T08:53:49Z,2026-11-15T08:56:20Z,2026-11-15T08:56:22Z,watch_broken-deploy.jsonl,
+fill-disk,2026-11-15T09:01:14Z,2026-11-15T09:03:17Z,2026-11-15T09:03:18Z,watch_fill-disk-run1.jsonl,first run: eviction missed (pod left Succeeded); fixed + re-tested
+fill-disk,2026-11-15T09:09:23Z,2026-11-15T09:11:25Z,2026-11-15T09:11:28Z,watch_fill-disk.jsonl,
