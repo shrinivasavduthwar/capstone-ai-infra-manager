@@ -221,8 +221,9 @@ p95 > 300 ms twice in a row (every step ended on that SLA rule).
   `get_state` (tested). Verify after 60 s: a scale_pods that clearly worsened things is
   reverted by the verifier (status `rolled_back`); other actions are flagged for a human.
 - `pods_per_worker = 4` is an ASSUMPTION until measured on Day 8.
-- target-app **v1.1** built and tested locally (blocklist + async `/health`), **not pushed**
-  (Docker Hub login expired) and **not deployed**. Rollout: `target-app/web-v1.1-patch.yaml`.
+- target-app **v1.1** built and tested locally (blocklist + async `/health`), pushed
+  2026-11-15 (`shrinivas02/web:v1.1` = `sha256:eee53af7…dee7f1a5`), **not deployed**; v1 on the
+  Hub is unchanged (`sha256:3c7cb83f…82df9`, what the cluster runs). Rollout: `target-app/web-v1.1-patch.yaml`.
   Async alone does not keep `/health` fast under CPU overload (GIL), measured.
 - Crash-loop detection time varies 12–40 s.
 - **Shadow run (2026-11-15 18:01–19:01Z, recommend, against night2):** 121 passes, 0 collector
