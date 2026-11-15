@@ -12,7 +12,9 @@ import time
 import uuid
 from datetime import datetime, timezone
 
+import anyio
 from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse
 from prometheus_client import Counter, Info
 from prometheus_fastapi_instrumentator import Instrumentator, metrics
 from pydantic import BaseModel
@@ -51,6 +53,52 @@ LOGIN_FAILURES = Counter("login_failures", "Failed login attempts", ["source_ip"
 LOGIN_SUCCESS = Counter("login_success", "Successful login attempts")
 APP_INFO = Info("app", "Application version")  # exported as app_info{version=...}
 APP_INFO.info({"version": APP_VERSION})
+BLOCKED = Counter("blocked_requests", "Requests refused because the source IP is blocked", ["source_ip"])
+
+# ---------- IP blocklist (v1.1) ----------
+# A JSON file {"entries": {"<ip>": "<expiry ISO time>"}} from the ConfigMap web-blocklist,
+# written only by ai-infra-manager core/actions.py (block_ip). Re-read every few seconds
+# (the kubelet updates mounted ConfigMaps with a delay of up to ~1-2 min). Expired entries
+# are ignored here, so a block ends on time even before the ConfigMap is cleaned up.
+BLOCKLIST_FILE = os.getenv("BLOCKLIST_FILE", "/etc/blocklist/blocked.json")
+BLOCKLIST_RELOAD_SECONDS = 5
+_blocklist = {"loaded_at": 0.0, "entries": {}}  # ip -> expiry (epoch seconds)
+
+
+def blocked_until(ip):
+    """Expiry time if `ip` is blocked right now, else None."""
+    now = time.time()
+    if now - _blocklist["loaded_at"] > BLOCKLIST_RELOAD_SECONDS:
+        _blocklist["loaded_at"] = now
+        try:
+            with open(BLOCKLIST_FILE) as f:
+                data = json.load(f)
+            _blocklist["entries"] = {k: datetime.fromisoformat(v).timestamp()
+                                     for k, v in data.get("entries", {}).items()}
+        except FileNotFoundError:
+            _blocklist["entries"] = {}       # no ConfigMap mounted: nothing blocked
+        except (OSError, ValueError, AttributeError, TypeError):
+            pass                             # unreadable for a moment: keep the last good list
+    expiry = _blocklist["entries"].get(ip)
+    return expiry if expiry and expiry > now else None
+
+
+@app.on_event("startup")
+async def set_thread_pool():
+    # Sync endpoints run in AnyIO's thread pool (default 40 threads). Under CPU overload 40
+    # busy-looping /work threads starve the event loop of the GIL, so even an async /health
+    # answers slowly. WORKER_THREADS (default 40 = v1 behaviour) can make the pool smaller.
+    anyio.to_thread.current_default_thread_limiter().total_tokens = int(os.getenv("WORKER_THREADS", "40"))
+
+
+@app.middleware("http")
+async def refuse_blocked(request: Request, call_next):
+    if request.url.path not in ("/health", "/metrics"):   # probes and Prometheus are never blocked
+        ip = client_ip(request)
+        if blocked_until(ip):
+            BLOCKED.labels(source_ip=ip).inc()
+            return JSONResponse({"error": "blocked", "source_ip": ip}, status_code=403)
+    return await call_next(request)
 
 # ---------- Limits (keep one request from taking down a pod by accident) ----------
 MAX_WORK_MS = 2000
@@ -74,7 +122,9 @@ def root():
 
 
 @app.get("/health")
-def health():
+async def health():
+    # async (v1.1): runs on the event loop, so it never waits behind /work requests in the
+    # thread pool (overload1: busy pods failed their 1 s liveness probe and were killed).
     return {"status": "ok"}
 
 

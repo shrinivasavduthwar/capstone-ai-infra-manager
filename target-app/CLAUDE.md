@@ -12,7 +12,9 @@ main.py           All endpoints + /metrics + CRASH_ON_START flag
 requirements.txt  Pinned deps (Python 3.12 image)
 requirements-old.txt  Old deps for v1-vulnerable only (Python 3.8 base)
 Dockerfile        One file; ARGs BASE_IMAGE, REQS, APP_VERSION, CRASH_ON_START
-build.sh          Builds + pushes v1, v2-broken, v1-leaky, v1-vulnerable (linux/amd64)
+build.sh          Builds (+ pushes) only the tags named: ./build.sh [--no-push] v1.1 (old tags came from v1 code)
+web-v1.1-patch.yaml  v1.1 rollout patch (image + blocklist ConfigMap mount); NOT applied yet
+tests/           Local Docker tests: blocklist_test.sh, health_load.sh
 web.yaml          Namespace demo + Deployment + NodePort Service + ServiceMonitor
 monitoring-values.yaml  Helm values for kube-prometheus-stack on k3s
 lib.sh            Shared names + helpers (.state, run-with-echo, ssh) for the scripts
@@ -32,7 +34,8 @@ faults.sh         Failure scenarios for demos and recovery-time tests
 | `GET /payload?kb=200` | Return `kb` KB of bytes (cap 5000) to generate network traffic |
 | `POST /login` | JSON `{username, password}`; 3 hardcoded demo users; logs one JSON line per attempt (time, username, source_ip, success); increments `login_failures_total{source_ip}` or `login_success_total`; source_ip from `X-Forwarded-For` if present, else client host |
 | `GET /leak?mb=10` | Allocates `mb` MB and keeps it in a global list (never freed) → OOMKilled |
-| `GET /health` | 200 OK |
+| `GET /health` | 200 OK (`async` since v1.1) |
+| any path (v1.1) | 403 if the source IP (X-Forwarded-For, else client) is in `/etc/blocklist/blocked.json` (ConfigMap `web-blocklist`, re-read every 5 s, expired entries ignored); never for `/health`, `/metrics` |
 | `GET /metrics` | Prometheus metrics via prometheus-fastapi-instrumentator + custom counters |
 | env `CRASH_ON_START=true` | Process exits with error at startup → CrashLoopBackOff |
 
@@ -133,10 +136,13 @@ so later stages and `teardown.sh` can find them. Script must be safe to re-run.
   liveness tolerant (5 s timeout, 10 s × 6). With the old default 1 s liveness timeout, busy
   pods were killed under overload (58 restarts, CrashLoopBackOff). Details:
   `../ai-infra-manager/experiments/results/overload1_restarts.md`.
-- **Planned v1.1 (Day 4, NOT deployed until Night 2 is finished):** together with
-  `block_ip`, make `/health` an `async def` handler. All handlers are sync `def` today and
-  share one thread pool, so `/health` waits behind `/work` when a pod is busy; an async
-  handler runs on the event loop and answers immediately.
+- **v1.1 (built Day 4, NOT deployed until the user confirms; rollout = `web-v1.1-patch.yaml`):**
+  IP blocklist (ConfigMap `web-blocklist`, 403, `blocked_requests_total`) + `async def /health`.
+  Measured locally (`../ai-infra-manager/experiments/results/v1.1_local_tests.md`): async alone
+  does NOT keep `/health` fast under CPU overload. 40 busy `/work` threads starve the event loop of
+  the GIL (1.2–1.7 s → 0.9–1.2 s at 0.5 CPU). A smaller pool (`WORKER_THREADS`, default 40 = v1)
+  makes it fast (4 threads: 0.2–0.5 s) but cuts `/work` throughput, so the default stays 40.
+  Push to Docker Hub pending: `docker login` had expired (2026-11-15).
 - Flex instances are not burstable (no CPU-credit charges): they give a 40% CPU baseline
   and can burst to full CPU most of the time.
 - Pinned versions: k3s `v1.37.2+k3s1` (server and workers must match),

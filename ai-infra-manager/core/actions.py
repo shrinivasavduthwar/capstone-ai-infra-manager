@@ -15,9 +15,11 @@ CLI (for tests/demos):
   python -m core.actions scale_pods replicas=4 [--dry-run] [--as agent] [--mode autonomous]
   python -m core.actions scale_nodes delta=-1 [instance_id=i-...] --dry-run
   python -m core.actions replace_node instance_id=i-... --dry-run
+  python -m core.actions block_ip ip=198.51.100.77 ttl_minutes=30 --dry-run
   python -m core.actions state
 """
 
+import ipaddress
 import json
 import sys
 import time
@@ -67,7 +69,7 @@ def check_guardrails(action: str, params: dict, state: dict) -> None:
         raise Rejected(f"unknown action '{action}' (allowed: {', '.join(ALLOWED_ACTIONS)})")
     allowed_params = {"scale_pods": {"replicas"}, "scale_nodes": {"delta", "instance_id"},
                       "replace_node": {"instance_id"}, "restart_pod": {"pod"}, "rollback": set(),
-                      "wait": {"seconds"}}[action]
+                      "block_ip": {"ip", "ttl_minutes"}, "wait": {"seconds"}}[action]
     extra = set(params) - allowed_params
     if extra:
         raise Rejected(f"unexpected parameters for {action}: {sorted(extra)}")
@@ -96,9 +98,40 @@ def check_guardrails(action: str, params: dict, state: dict) -> None:
         pod = params.get("pod")
         if pod is not None and not (isinstance(pod, str) and pod.startswith(f"{DEP}-")):
             raise Rejected(f"restart_pod only restarts '{DEP}-*' pods, got {pod!r}")
+    elif action == "block_ip":
+        check_block_ip(params, state)
     elif action == "wait" and "seconds" in params:
         if not 0 <= _int(params, "seconds") <= 300:
             raise Rejected("wait seconds must be 0-300")
+
+
+def active_blocks(blocklist: dict | None, now: datetime) -> dict[str, str]:
+    """Entries of the web-blocklist ConfigMap that have not expired yet (ip -> expiry ISO)."""
+    return {ip: exp for ip, exp in (blocklist or {}).items() if datetime.fromisoformat(exp) > now}
+
+
+def check_block_ip(params: dict, state: dict, now: datetime | None = None) -> None:
+    """block_ip guardrails: a valid public IP that is not ours, a TTL of 1-60 min, at most
+    20 active entries, not already blocked."""
+    now = now or datetime.now(timezone.utc)
+    raw = params.get("ip")
+    try:
+        ip = ipaddress.ip_address(raw if isinstance(raw, str) else "")
+    except ValueError:
+        raise Rejected(f"ip must be a valid IPv4/IPv6 address, got {raw!r}")
+    protected = (list(settings.never_block_cidrs) + list(settings.operator_cidrs)
+                 + list(state.get("protected_cidrs", [])))
+    hit = next((n for n in protected if ip in ipaddress.ip_network(n, strict=False)), None)
+    if hit:
+        raise Rejected(f"{ip} is in a protected range ({hit}): private/cluster/VPC or the operator's own IPs")
+    ttl = _int(params, "ttl_minutes")
+    if not 1 <= ttl <= settings.block_ip_max_ttl_minutes:
+        raise Rejected(f"ttl_minutes={ttl} outside 1-{settings.block_ip_max_ttl_minutes}")
+    active = active_blocks(state.get("blocklist"), now)
+    if str(ip) in active:
+        raise Rejected(f"{ip} is already blocked until {active[str(ip)]}")
+    if len(active) >= settings.block_ip_max_entries:
+        raise Rejected(f"blocklist full: {len(active)} active entries (max {settings.block_ip_max_entries})")
 
 
 def mode_allows(requested_by: str, mode: str) -> bool:
@@ -114,12 +147,27 @@ def cooldown_remaining(last_change: datetime | None, now: datetime) -> float:
     return max(0.0, settings.cooldown_seconds - (now - last_change).total_seconds())
 
 
-def last_real_change(session) -> datetime | None:
-    """Time of the last successful, non-dry-run change (wait does not count)."""
-    row = (session.query(Action)
-           .filter(Action.status == "success", Action.dry_run.is_(False), Action.action != "wait")
-           .order_by(Action.ts.desc()).first())
+def last_real_change(session, action: str | None = None) -> datetime | None:
+    """Time of the last successful, non-dry-run change. Capacity/recovery actions share one
+    cooldown (wait and block_ip do not count); block_ip has its own (action="block_ip")."""
+    q = session.query(Action).filter(Action.status == "success", Action.dry_run.is_(False))
+    q = q.filter(Action.action == "block_ip") if action == "block_ip" else \
+        q.filter(Action.action.notin_(("wait", "block_ip")))
+    row = q.order_by(Action.ts.desc()).first()
     return row.ts if row else None
+
+
+def cooldown_for(action: str, session, now: datetime) -> float:
+    if action == "wait":
+        return 0.0
+    if action == "block_ip":
+        last = last_real_change(session, "block_ip")
+        if last is None:
+            return 0.0
+        if last.tzinfo is None:
+            last = last.replace(tzinfo=timezone.utc)
+        return max(0.0, settings.block_ip_cooldown_seconds - (now - last).total_seconds())
+    return cooldown_remaining(last_real_change(session), now)
 
 
 # ===================== cluster state and the real operations =====================
@@ -133,11 +181,37 @@ def asg_client():
     return boto3.client("autoscaling", region_name=settings.aws_region)
 
 
-def get_state() -> dict:
+def read_blocklist() -> dict | None:
+    """Entries of the web-blocklist ConfigMap (ip -> expiry ISO), None if it does not exist."""
+    try:
+        cm = core_api().read_namespaced_config_map(settings.blocklist_configmap, NS)
+    except client.ApiException as e:
+        if e.status == 404:
+            return None
+        raise
+    return json.loads((cm.data or {}).get("blocked.json", "{}")).get("entries", {})
+
+
+def protected_cidrs() -> list[str]:
+    """The operator's ranges as currently allowed in capstone-sg, plus our instances' public IPs."""
+    ec2 = boto3.client("ec2", region_name=settings.aws_region)
+    out = []
+    for g in ec2.describe_security_groups(Filters=[{"Name": "group-name",
+                                                    "Values": [settings.security_group_name]}])["SecurityGroups"]:
+        for p in g["IpPermissions"]:
+            out += [r["CidrIp"] for r in p.get("IpRanges", [])] + [r["CidrIpv6"] for r in p.get("Ipv6Ranges", [])]
+    res = ec2.describe_instances(Filters=[{"Name": "tag:project", "Values": ["capstone"]}])
+    out += [f"{i['PublicIpAddress']}/32" for r in res["Reservations"] for i in r["Instances"] if i.get("PublicIpAddress")]
+    return sorted(set(out))
+
+
+def get_state(action: str | None = None) -> dict:
     dep = apps_api().read_namespaced_deployment(DEP, NS)
     group = asg_client().describe_auto_scaling_groups(
         AutoScalingGroupNames=[settings.asg_name])["AutoScalingGroups"][0]
+    extra = {"blocklist": read_blocklist(), "protected_cidrs": protected_cidrs()} if action == "block_ip" else {}
     return {
+        **extra,
         "replicas_spec": dep.spec.replicas,
         "replicas_available": dep.status.available_replicas or 0,
         "image": dep.spec.template.spec.containers[0].image,
@@ -269,12 +343,33 @@ def do_replace_node(params, state):
     return _remove_worker(node, decrement=False)
 
 
+def do_block_ip(params, state):
+    """Write the web-blocklist ConfigMap (target-app v1.1 reads it). Expired entries are
+    pruned on every write; the app itself ignores expired entries (auto-expiry)."""
+    now = datetime.now(timezone.utc)
+    entries = active_blocks(state.get("blocklist"), now)
+    pruned = len(state.get("blocklist") or {}) - len(entries)
+    until = (now + timedelta(minutes=params["ttl_minutes"])).replace(microsecond=0)
+    entries[str(ipaddress.ip_address(params["ip"]))] = until.isoformat()
+    body = client.V1ConfigMap(
+        metadata=client.V1ObjectMeta(name=settings.blocklist_configmap, namespace=NS,
+                                     labels={"app": DEP, "managed-by": "ai-infra-manager"}),
+        data={"blocked.json": json.dumps({"entries": entries}, indent=1)})
+    if state.get("blocklist") is None:
+        core_api().create_namespaced_config_map(NS, body)
+    else:
+        core_api().replace_namespaced_config_map(settings.blocklist_configmap, NS, body)
+    return (f"blocked {params['ip']} until {until.isoformat()} ({len(entries)} active, {pruned} expired pruned); "
+            "pods see the change within ~1-2 min (kubelet ConfigMap sync)")
+
+
 def do_wait(params, state):
     return "no change (wait)"
 
 
 OPERATIONS = {"scale_pods": do_scale_pods, "restart_pod": do_restart_pod, "rollback": do_rollback,
-              "scale_nodes": do_scale_nodes, "replace_node": do_replace_node, "wait": do_wait}
+              "scale_nodes": do_scale_nodes, "replace_node": do_replace_node, "block_ip": do_block_ip,
+              "wait": do_wait}
 
 
 # ===================== audit =====================
@@ -303,17 +398,17 @@ def execute(action: str, params: dict | None = None, requested_by: str = "human"
 
     with get_session(SESSION_FACTORY) as session:
         try:
-            state = get_state()
+            state = get_state(action)
             row.before = state
             check_guardrails(action, params, state)
             if not mode_allows(requested_by, mode):
                 row.status = "recommended"
                 row.message = f"mode '{mode}': stored as a recommendation, not executed"
             else:
-                wait_s = 0.0 if (skip_cooldown or action == "wait") else \
-                    cooldown_remaining(last_real_change(session), now)
+                wait_s = 0.0 if skip_cooldown else cooldown_for(action, session, now)
                 if wait_s > 0:
-                    raise Rejected(f"cooldown: {wait_s:.0f} s left of {settings.cooldown_seconds} s")
+                    total = settings.block_ip_cooldown_seconds if action == "block_ip" else settings.cooldown_seconds
+                    raise Rejected(f"cooldown: {wait_s:.0f} s left of {total} s")
                 if dry_run:
                     row.status = "dry_run"
                     row.message = f"DRY RUN: would run {action} {params}"

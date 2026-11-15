@@ -32,6 +32,7 @@ cluster (Kubernetes API, Prometheus) and AWS APIs.
 - `http_request_duration_seconds` histogram (labels: handler, method)
 - `login_failures_total` (label: source_ip)
 - `login_success_total`
+- `blocked_requests_total` (label: source_ip) — v1.1+, requests refused by the IP blocklist
 - `app_info` (label: version)
 
 ## Global rules

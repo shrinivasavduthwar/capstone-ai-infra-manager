@@ -13,7 +13,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 ROOT = Path(__file__).resolve().parent.parent      # ai-infra-manager/
 
 Mode = Literal["manual", "recommend", "autonomous"]
-ALLOWED_ACTIONS = ("scale_pods", "restart_pod", "rollback", "scale_nodes", "replace_node", "wait")
+ALLOWED_ACTIONS = ("scale_pods", "restart_pod", "rollback", "scale_nodes", "replace_node", "block_ip", "wait")
 
 
 class Settings(BaseSettings):

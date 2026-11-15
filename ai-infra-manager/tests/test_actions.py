@@ -4,6 +4,7 @@ the cluster state is faked, the database is in-memory SQLite, S3 is stubbed.
 Run:  .venv/bin/python -m pytest -q
 """
 
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -24,7 +25,7 @@ def fake_world(monkeypatch):
     init_db(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     monkeypatch.setattr(actions, "SESSION_FACTORY", factory)
-    monkeypatch.setattr(actions, "get_state", lambda: dict(STATE))
+    monkeypatch.setattr(actions, "get_state", lambda action=None: dict(STATE))
     monkeypatch.setattr(actions, "audit_to_s3", lambda row: f"actions/test/{row.id}.json")
     calls = []
     monkeypatch.setattr(actions, "OPERATIONS",
@@ -69,7 +70,7 @@ def test_unknown_action_rejected(fake_world):
 @pytest.mark.parametrize("desired,delta,ok", [(1, 1, True), (2, 1, False), (0, -1, False),
                                               (1, -1, True), (1, 2, False), (1, 0, False)])
 def test_scale_nodes_limits(monkeypatch, desired, delta, ok):
-    monkeypatch.setattr(actions, "get_state", lambda: {**STATE, "asg_desired": desired})
+    monkeypatch.setattr(actions, "get_state", lambda action=None: {**STATE, "asg_desired": desired})
     assert (run("scale_nodes", {"delta": delta}).status == "success") is ok
 
 
@@ -184,3 +185,93 @@ def test_every_request_is_stored(fake_world):
         rows = s.query(Action).order_by(Action.id).all()
     assert [r.status for r in rows] == ["success", "rejected", "recommended"]
     assert all(r.s3_key for r in rows)
+
+
+# ---------- block_ip (7th action) ----------
+
+ATTACKER = "198.51.100.77"
+
+
+def block_state(monkeypatch, blocklist=None, protected=()):
+    monkeypatch.setattr(actions, "get_state", lambda action=None: {
+        **STATE, "blocklist": blocklist, "protected_cidrs": list(protected)})
+
+
+def iso_in(minutes):
+    return (datetime.now(timezone.utc) + timedelta(minutes=minutes)).isoformat()
+
+
+def test_block_ip_runs_for_a_public_attacker(monkeypatch, fake_world):
+    block_state(monkeypatch)
+    r = run("block_ip", {"ip": ATTACKER, "ttl_minutes": 30})
+    assert r.status == "success" and fake_world["calls"] == ["block_ip"]
+
+
+@pytest.mark.parametrize("ip", ["10.42.0.7", "172.31.37.28", "192.168.1.5", "127.0.0.1", "169.254.1.1",
+                                "100.64.0.1", "49.36.32.76", "106.192.221.168", "::1", "not-an-ip", 12345])
+def test_block_ip_never_blocks_protected_or_invalid(monkeypatch, ip, fake_world):
+    block_state(monkeypatch)
+    r = run("block_ip", {"ip": ip, "ttl_minutes": 30})
+    assert r.status == "rejected" and fake_world["calls"] == []
+
+
+def test_block_ip_respects_live_security_group_ranges(monkeypatch):
+    block_state(monkeypatch, protected=["203.0.113.0/24", "43.204.183.171/32"])
+    assert run("block_ip", {"ip": "203.0.113.9", "ttl_minutes": 5}).status == "rejected"
+    assert run("block_ip", {"ip": "43.204.183.171", "ttl_minutes": 5}).status == "rejected"   # server EIP
+
+
+@pytest.mark.parametrize("ttl", [0, 61, -5, "30", 30.5])
+def test_block_ip_ttl_limits(monkeypatch, ttl):
+    block_state(monkeypatch)
+    r = run("block_ip", {"ip": ATTACKER, "ttl_minutes": ttl})
+    assert r.status == "rejected"
+
+
+def test_block_ip_already_blocked_and_full(monkeypatch):
+    block_state(monkeypatch, blocklist={ATTACKER: iso_in(10)})
+    assert "already blocked" in run("block_ip", {"ip": ATTACKER, "ttl_minutes": 5}).message
+    full = {f"198.51.100.{i}": iso_in(10) for i in range(1, 21)}
+    block_state(monkeypatch, blocklist=full)
+    assert "blocklist full" in run("block_ip", {"ip": "203.0.113.200", "ttl_minutes": 5}).message
+
+
+def test_expired_entries_do_not_count(monkeypatch):
+    old = {f"198.51.100.{i}": iso_in(-1) for i in range(1, 21)} | {ATTACKER: iso_in(-5)}
+    block_state(monkeypatch, blocklist=old)
+    assert run("block_ip", {"ip": ATTACKER, "ttl_minutes": 5}).status == "success"
+
+
+def test_block_ip_has_its_own_cooldown_and_does_not_delay_scaling(monkeypatch):
+    block_state(monkeypatch)
+    assert run("block_ip", {"ip": ATTACKER, "ttl_minutes": 5}).status == "success"
+    second = run("block_ip", {"ip": "198.51.100.78", "ttl_minutes": 5})
+    assert second.status == "rejected" and "cooldown" in second.message
+    assert run("scale_pods", {"replicas": 4}).status == "success"          # not blocked by block_ip
+    assert run("block_ip", {"ip": "198.51.100.78", "ttl_minutes": 5}).status == "rejected"
+
+
+def test_block_ip_recommend_mode_is_not_executed(monkeypatch, fake_world):
+    block_state(monkeypatch)
+    r = run("block_ip", {"ip": ATTACKER, "ttl_minutes": 30}, requested_by="agent", mode="recommend")
+    assert r.status == "recommended" and fake_world["calls"] == []
+
+
+def test_do_block_ip_writes_configmap_and_prunes(monkeypatch):
+    written = {}
+
+    class FakeCore:
+        def create_namespaced_config_map(self, ns, body):
+            written.update(op="create", body=body)
+
+        def replace_namespaced_config_map(self, name, ns, body):
+            written.update(op="replace", body=body)
+
+    monkeypatch.setattr(actions, "core_api", lambda: FakeCore())
+    msg = actions.do_block_ip({"ip": ATTACKER, "ttl_minutes": 30},
+                              {"blocklist": {"198.51.100.1": iso_in(-1), "198.51.100.2": iso_in(10)}})
+    entries = json.loads(written["body"].data["blocked.json"])["entries"]
+    assert written["op"] == "replace" and set(entries) == {"198.51.100.2", ATTACKER}
+    assert "1 expired pruned" in msg
+    actions.do_block_ip({"ip": ATTACKER, "ttl_minutes": 5}, {"blocklist": None})
+    assert written["op"] == "create"

@@ -25,9 +25,10 @@ React + Vite + Recharts, Locust.
 
 1. **Only `core/actions.py` changes infrastructure.** Agents, ML, backend and LLM never
    call the Kubernetes or AWS write APIs directly.
-2. Allowed actions only (6): `scale_pods`, `restart_pod`, `rollback`, `scale_nodes`,
-   `replace_node`, `wait`. `replace_node` was added on Day 3 because "replace unhealthy
-   nodes" is in the original project scope.
+2. Allowed actions only (7): `scale_pods`, `restart_pod`, `rollback`, `scale_nodes`,
+   `replace_node`, `block_ip`, `wait`. `replace_node` was added on Day 3 because "replace
+   unhealthy nodes" is in the original project scope; `block_ip` on Day 4 as the response
+   to a confirmed brute-force (security agent).
 3. Guardrails (from config): pods 1–10, worker nodes 0–2, 120 s cooldown, mode
    `manual | recommend | autonomous`, security veto. Scale-down of a node = drain first,
    then terminate that instance in the ASG with desired capacity decremented
@@ -35,6 +36,15 @@ React + Vite + Recharts, Locust.
    `replace_node(instance_id)` = drain if still Ready, terminate that exact instance in
    the ASG **without** decrementing desired (the ASG launches a replacement), delete the
    stale Node object. Only instances of `capstone-workers` are accepted (never the server).
+   `block_ip(ip, ttl_minutes)` = write the ConfigMap `demo/web-blocklist`
+   (`{"entries": {ip: expiry}}`), read by target-app **v1.1** (403 for that source IP;
+   `/health` and `/metrics` never blocked). Guardrails: valid IP; never private, loopback,
+   link-local, CGNAT, cluster/VPC ranges, the operator's ranges (config + live `capstone-sg`
+   ingress) or our instances' public IPs; TTL 1–60 min; max 20 active entries; not already
+   blocked; own 30 s cooldown (does not count toward, or wait for, the 120 s capacity
+   cooldown). Auto-expiry: the app ignores expired entries; every write prunes them.
+   Documentation ranges (198.51.100.0/24, used by `faults.sh brute-force`) are blockable,
+   so `ipaddress.is_private` is NOT used.
 4. Every action is logged to PostgreSQL and to the S3 audit bucket.
 5. Every action is verified: wait 60 s, re-read metrics, roll back if worse.
 6. The LLM only returns JSON matching a Pydantic schema. It never executes anything.
@@ -183,7 +193,8 @@ p95 > 300 ms twice in a row (every step ended on that SLA rule).
 
 ## Day 4 notes
 
-- target-app **v1.1** (with `block_ip` for the security agent): make `/health` an
+- target-app **v1.1** built (blocklist + async `/health`, see target-app/CLAUDE.md); async alone
+  does not fix `/health` under CPU overload (GIL), measured. Old note:
   `async def` so it never waits behind `/work` in the thread pool. Do NOT build/deploy v1.1
   until Night 2 is finished (Night 2 data must come from v1 with the new probes).
 - Security agent handles brute-force (finding + veto). Crash-loop detection time varies 12–40 s.
