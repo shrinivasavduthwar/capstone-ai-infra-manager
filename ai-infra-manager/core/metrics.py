@@ -184,7 +184,7 @@ def export_range(start: datetime, end: datetime, step: int = 15, path: Path | No
     path = path or ROOT / "data" / f"metrics_{start:%Y%m%dT%H%M}_{end:%Y%m%dT%H%M}_{step}s.csv"
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", newline="") as f:
-        writer = csv.writer(f)
+        writer = csv.writer(f, lineterminator="\n")
         writer.writerow(["timestamp", "time_utc", *columns])
         for ts in stamps:
             row = [columns[name].get(ts) for name in columns]
