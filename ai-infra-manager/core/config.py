@@ -74,6 +74,19 @@ class Settings(BaseSettings):
     experiment_namespaces: tuple[str, ...] = ("loadgen",)   # nodes running these are never "idle"
     price_cache_hours: float = 24.0
 
+    # block_ip guardrails. Never block private, loopback, link-local, CGNAT, cluster or VPC
+    # ranges, nor the operator's own ranges (also read live from capstone-sg ingress rules).
+    # Documentation ranges (198.51.100.0/24 etc., used by faults.sh brute-force) ARE blockable.
+    never_block_cidrs: tuple[str, ...] = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8",
+                                          "169.254.0.0/16", "100.64.0.0/10", "0.0.0.0/8", "224.0.0.0/4",
+                                          "::1/128", "fc00::/7", "fe80::/10")
+    operator_cidrs: tuple[str, ...] = ("49.36.32.0/24", "106.192.221.0/24")   # home + hotspot (setup.sh network)
+    security_group_name: str = "capstone-sg"
+    block_ip_max_ttl_minutes: int = 60
+    block_ip_max_entries: int = 20
+    block_ip_cooldown_seconds: int = 30
+    blocklist_configmap: str = "web-blocklist"
+
     @model_validator(mode="after")
     def check_limits(self):
         if not (1 <= self.min_pods <= self.max_pods):

@@ -1,0 +1,572 @@
+{
+ "security_groups": [
+  {
+   "name": "default",
+   "id": "sg-0cc4ddf2d2477d42a",
+   "rules": [
+    {
+     "protocol": "-1",
+     "from": null,
+     "to": null,
+     "cidrs": []
+    }
+   ]
+  },
+  {
+   "name": "capstone-sg",
+   "id": "sg-0c17a1c5e58928653",
+   "rules": [
+    {
+     "protocol": "tcp",
+     "from": 30000,
+     "to": 32767,
+     "cidrs": [
+      "49.36.32.0/24",
+      "106.192.221.0/24"
+     ]
+    },
+    {
+     "protocol": "tcp",
+     "from": 6443,
+     "to": 6443,
+     "cidrs": [
+      "49.36.32.0/24",
+      "106.192.221.0/24"
+     ]
+    },
+    {
+     "protocol": "-1",
+     "from": null,
+     "to": null,
+     "cidrs": []
+    },
+    {
+     "protocol": "tcp",
+     "from": 22,
+     "to": 22,
+     "cidrs": [
+      "49.36.32.0/24",
+      "106.192.221.0/24"
+     ]
+    }
+   ]
+  }
+ ],
+ "iam": {
+  "principals": [
+   {
+    "type": "role",
+    "name": "capstone-ec2-role",
+    "policies": [
+     {
+      "name": "capstone-ec2-policy",
+      "document": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Sid": "AsgRead",
+         "Effect": "Allow",
+         "Action": "autoscaling:Describe*",
+         "Resource": "*"
+        },
+        {
+         "Sid": "AsgScaleCapstoneOnly",
+         "Effect": "Allow",
+         "Action": [
+          "autoscaling:SetDesiredCapacity",
+          "autoscaling:TerminateInstanceInAutoScalingGroup"
+         ],
+         "Resource": "*",
+         "Condition": {
+          "StringEquals": {
+           "autoscaling:ResourceTag/project": "capstone"
+          }
+         }
+        },
+        {
+         "Sid": "Ec2Read",
+         "Effect": "Allow",
+         "Action": "ec2:Describe*",
+         "Resource": "*"
+        },
+        {
+         "Sid": "CloudWatchRead",
+         "Effect": "Allow",
+         "Action": [
+          "cloudwatch:GetMetricData",
+          "cloudwatch:GetMetricStatistics",
+          "cloudwatch:ListMetrics"
+         ],
+         "Resource": "*"
+        },
+        {
+         "Sid": "Pricing",
+         "Effect": "Allow",
+         "Action": [
+          "pricing:GetProducts",
+          "pricing:DescribeServices",
+          "pricing:GetAttributeValues"
+         ],
+         "Resource": "*"
+        },
+        {
+         "Sid": "S3SecurityChecks",
+         "Effect": "Allow",
+         "Action": [
+          "s3:ListAllMyBuckets",
+          "s3:GetAccountPublicAccessBlock",
+          "s3:GetBucketPublicAccessBlock",
+          "s3:GetBucketPolicyStatus",
+          "s3:GetBucketPolicy",
+          "s3:GetBucketAcl",
+          "s3:GetBucketLocation"
+         ],
+         "Resource": "*"
+        },
+        {
+         "Sid": "AuditBucketList",
+         "Effect": "Allow",
+         "Action": "s3:ListBucket",
+         "Resource": "arn:aws:s3:::capstone-audit-59c9ba"
+        },
+        {
+         "Sid": "AuditBucketObjects",
+         "Effect": "Allow",
+         "Action": [
+          "s3:PutObject",
+          "s3:GetObject"
+         ],
+         "Resource": "arn:aws:s3:::capstone-audit-59c9ba/*"
+        },
+        {
+         "Sid": "IamRead",
+         "Effect": "Allow",
+         "Action": [
+          "iam:Get*",
+          "iam:List*"
+         ],
+         "Resource": "*"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "type": "user",
+    "name": "shrinivas-admin",
+    "policies": [
+     {
+      "name": "AdministratorAccess",
+      "document": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Action": "*",
+         "Resource": "*"
+        }
+       ]
+      }
+     },
+     {
+      "name": "IAMUserChangePassword",
+      "document": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Effect": "Allow",
+         "Action": [
+          "iam:ChangePassword"
+         ],
+         "Resource": [
+          "arn:aws:iam::*:user/${aws:username}",
+          "arn:aws:iam::*:user/*/${aws:username}"
+         ]
+        },
+        {
+         "Effect": "Allow",
+         "Action": [
+          "iam:GetAccountPasswordPolicy"
+         ],
+         "Resource": "*"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "s3": {
+  "account_block": null,
+  "buckets": [
+   {
+    "name": "capstone-audit-59c9ba",
+    "block": {
+     "BlockPublicAcls": true,
+     "IgnorePublicAcls": true,
+     "BlockPublicPolicy": true,
+     "RestrictPublicBuckets": true
+    },
+    "policy_public": false,
+    "public_acl_grants": []
+   }
+  ]
+ },
+ "pods": [
+  {
+   "namespace": "demo",
+   "name": "web-84768bb4c-8tcz5",
+   "owner": "web",
+   "containers": [
+    {
+     "name": "web",
+     "limits": {
+      "cpu": "500m",
+      "memory": "256Mi"
+     },
+     "security": {
+      "privileged": false,
+      "run_as_non_root": true,
+      "run_as_user": 10001
+     }
+    }
+   ],
+   "host_network": false,
+   "host_pid": false
+  },
+  {
+   "namespace": "demo",
+   "name": "web-84768bb4c-q5x87",
+   "owner": "web",
+   "containers": [
+    {
+     "name": "web",
+     "limits": {
+      "cpu": "500m",
+      "memory": "256Mi"
+     },
+     "security": {
+      "privileged": false,
+      "run_as_non_root": true,
+      "run_as_user": 10001
+     }
+    }
+   ],
+   "host_network": false,
+   "host_pid": false
+  },
+  {
+   "namespace": "demo",
+   "name": "web-84768bb4c-ts6sq",
+   "owner": "web",
+   "containers": [
+    {
+     "name": "web",
+     "limits": {
+      "cpu": "500m",
+      "memory": "256Mi"
+     },
+     "security": {
+      "privileged": false,
+      "run_as_non_root": true,
+      "run_as_user": 10001
+     }
+    }
+   ],
+   "host_network": false,
+   "host_pid": false
+  },
+  {
+   "namespace": "demo",
+   "name": "web-84768bb4c-v7lfk",
+   "owner": "web",
+   "containers": [
+    {
+     "name": "web",
+     "limits": {
+      "cpu": "500m",
+      "memory": "256Mi"
+     },
+     "security": {
+      "privileged": false,
+      "run_as_non_root": true,
+      "run_as_user": 10001
+     }
+    }
+   ],
+   "host_network": false,
+   "host_pid": false
+  },
+  {
+   "namespace": "loadgen",
+   "name": "load-orchestrator-p9zc9",
+   "owner": "load-orchestrator",
+   "containers": [
+    {
+     "name": "orchestrator",
+     "limits": {
+      "cpu": "200m",
+      "memory": "128Mi"
+     },
+     "security": {
+      "privileged": false,
+      "run_as_non_root": true,
+      "run_as_user": 65534
+     }
+    }
+   ],
+   "host_network": false,
+   "host_pid": false
+  },
+  {
+   "namespace": "loadgen",
+   "name": "locust-5c747dbf95-8zr8x",
+   "owner": "locust",
+   "containers": [
+    {
+     "name": "locust",
+     "limits": {
+      "cpu": "1800m",
+      "memory": "1Gi"
+     },
+     "security": {
+      "privileged": false,
+      "run_as_non_root": false,
+      "run_as_user": null
+     }
+    }
+   ],
+   "host_network": false,
+   "host_pid": false
+  },
+  {
+   "namespace": "loadgen",
+   "name": "replica-cycler-5cc7df769-c765z",
+   "owner": "replica-cycler",
+   "containers": [
+    {
+     "name": "cycler",
+     "limits": {
+      "cpu": "100m",
+      "memory": "64Mi"
+     },
+     "security": {
+      "privileged": false,
+      "run_as_non_root": true,
+      "run_as_user": 65534
+     }
+    }
+   ],
+   "host_network": false,
+   "host_pid": false
+  },
+  {
+   "namespace": "monitoring",
+   "name": "mon-grafana-cd6fb6f5c-gx7hx",
+   "owner": "mon-grafana",
+   "containers": [
+    {
+     "name": "grafana-sc-dashboard",
+     "limits": {},
+     "security": {
+      "privileged": false,
+      "run_as_non_root": true,
+      "run_as_user": 472
+     }
+    },
+    {
+     "name": "grafana-sc-datasources",
+     "limits": {},
+     "security": {
+      "privileged": false,
+      "run_as_non_root": true,
+      "run_as_user": 472
+     }
+    },
+    {
+     "name": "grafana",
+     "limits": {
+      "memory": "768Mi"
+     },
+     "security": {
+      "privileged": false,
+      "run_as_non_root": true,
+      "run_as_user": 472
+     }
+    }
+   ],
+   "host_network": false,
+   "host_pid": false
+  },
+  {
+   "namespace": "monitoring",
+   "name": "mon-kube-prometheus-stack-operator-6ff5bbd869-lsw8h",
+   "owner": "mon-kube-prometheus-stack-operator",
+   "containers": [
+    {
+     "name": "kube-prometheus-stack",
+     "limits": {
+      "memory": "256Mi"
+     },
+     "security": {
+      "privileged": false,
+      "run_as_non_root": true,
+      "run_as_user": 65534
+     }
+    }
+   ],
+   "host_network": false,
+   "host_pid": false
+  },
+  {
+   "namespace": "monitoring",
+   "name": "mon-kube-state-metrics-697cfdf7df-tpnhz",
+   "owner": "mon-kube-state-metrics",
+   "containers": [
+    {
+     "name": "kube-state-metrics",
+     "limits": {
+      "memory": "256Mi"
+     },
+     "security": {
+      "privileged": false,
+      "run_as_non_root": true,
+      "run_as_user": 65534
+     }
+    }
+   ],
+   "host_network": false,
+   "host_pid": false
+  },
+  {
+   "namespace": "monitoring",
+   "name": "mon-prometheus-node-exporter-qmtxt",
+   "owner": "mon-prometheus-node-exporter",
+   "containers": [
+    {
+     "name": "node-exporter",
+     "limits": {
+      "memory": "128Mi"
+     },
+     "security": {
+      "privileged": false,
+      "run_as_non_root": true,
+      "run_as_user": 65534
+     }
+    }
+   ],
+   "host_network": true,
+   "host_pid": true
+  },
+  {
+   "namespace": "monitoring",
+   "name": "mon-prometheus-node-exporter-wthnl",
+   "owner": "mon-prometheus-node-exporter",
+   "containers": [
+    {
+     "name": "node-exporter",
+     "limits": {
+      "memory": "128Mi"
+     },
+     "security": {
+      "privileged": false,
+      "run_as_non_root": true,
+      "run_as_user": 65534
+     }
+    }
+   ],
+   "host_network": true,
+   "host_pid": true
+  },
+  {
+   "namespace": "monitoring",
+   "name": "prometheus-mon-kube-prometheus-stack-prometheus-0",
+   "owner": "prometheus-mon-kube-prometheus-stack-prometheus",
+   "containers": [
+    {
+     "name": "prometheus",
+     "limits": {
+      "memory": "1536Mi"
+     },
+     "security": {
+      "privileged": false,
+      "run_as_non_root": true,
+      "run_as_user": 1000
+     }
+    },
+    {
+     "name": "config-reloader",
+     "limits": {},
+     "security": {
+      "privileged": false,
+      "run_as_non_root": true,
+      "run_as_user": 1000
+     }
+    }
+   ],
+   "host_network": false,
+   "host_pid": false
+  }
+ ],
+ "brute_force": {
+  "prom_rate": {
+   "10.42.8.4": 0.0,
+   "10.42.8.6": 0.31111111111111106
+  },
+  "prom_increase": {
+   "10.42.8.4": 0.0,
+   "10.42.8.6": 111.79487179487178
+  },
+  "log_counts": {
+   "10.42.8.6": {
+    "failures": 111,
+    "successes": 2168
+   }
+  },
+  "log_pods": [
+   "web-84768bb4c-8tcz5",
+   "web-84768bb4c-q5x87",
+   "web-84768bb4c-ts6sq",
+   "web-84768bb4c-v7lfk"
+  ]
+ },
+ "images": [
+  {
+   "role": "current",
+   "ref": "docker.io/shrinivas02/web:v1",
+   "pull": "shrinivas02/web@sha256:3c7cb83f5609f00a6ba8ab8048e1f26535cee32942de39d5ce0ef05971982df9",
+   "digest": "sha256:3c7cb83f5609f00a6ba8ab8048e1f26535cee32942de39d5ce0ef05971982df9",
+   "summary": {
+    "verdict": "warn",
+    "os": "debian 13.7",
+    "eosl": false,
+    "critical": 0,
+    "critical_fixable": 0,
+    "high": 49,
+    "high_fixable": 2,
+    "total": 215,
+    "critical_fixable_examples": []
+   }
+  },
+  {
+   "role": "previous",
+   "ref": "docker.io/shrinivas02/web:v1",
+   "pull": "shrinivas02/web@sha256:3c7cb83f5609f00a6ba8ab8048e1f26535cee32942de39d5ce0ef05971982df9",
+   "digest": "sha256:3c7cb83f5609f00a6ba8ab8048e1f26535cee32942de39d5ce0ef05971982df9",
+   "summary": {
+    "verdict": "warn",
+    "os": "debian 13.7",
+    "eosl": false,
+    "critical": 0,
+    "critical_fixable": 0,
+    "high": 49,
+    "high_fixable": 2,
+    "total": 215,
+    "critical_fixable_examples": []
+   }
+  }
+ ],
+ "errors": {}
+}
