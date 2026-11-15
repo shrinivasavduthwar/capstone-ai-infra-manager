@@ -104,6 +104,9 @@ so later stages and `teardown.sh` can find them. Script must be safe to re-run.
 - `setup.sh` also has `stop` / `start` stages: stop the server (and set the worker ASG
   to 0) when idle; keep it on for data-collection nights and experiment days.
 - `network` stage is re-runnable: it replaces the SG rules for my old IP with my current IP.
+  Default is my exact IP (/32). `./setup.sh network --range24` allows my whole /24
+  instead (e.g. 49.36.32.0/24), for when the ISP changes the last number often; this is
+  less strict (anyone in that /24 can reach ports 22, 6443, 30000-32767).
 - `iam` policy also includes `pricing:GetProducts` and read-only permissions for the cost
   and security agents (EC2 volumes/SGs, S3 bucket policy / public-access block, IAM get/list).
 - k3s join token is stored in the launch-template user-data. **Known limitation**, noted in

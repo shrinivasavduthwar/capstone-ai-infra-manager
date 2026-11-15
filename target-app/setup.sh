@@ -4,6 +4,7 @@
 #   DRY_RUN=1 ./setup.sh <stage>  only print the changing commands
 # Stages, in order: prices budget network iam server kubeconfig monitoring workers s3 app
 # Day-to-day:       status stop start
+#                   network [--range24]   re-allow my IP (/32, default) or my /24 after an IP change
 # Every stage is safe to re-run.
 source "$(dirname "$0")/lib.sh"
 
@@ -82,8 +83,18 @@ stage_network() {
   state_set SG_ID "$sg"
 
   # Re-runnable: drop rules for any old IP, then make sure my current IP has 22, 6443, 30000-32767.
-  myip="$(curl -s https://checkip.amazonaws.com)/32"
-  log "Allowing only my current IP $myip"
+  # Default: exactly my IP (/32). With --range24: my whole /24 (e.g. 49.36.32.0/24), for an
+  # ISP that changes the last number often. Wider = less safe: anyone in that /24 can connect.
+  local ip; ip=$(curl -s https://checkip.amazonaws.com)
+  [[ "$ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "could not read my public IP (got '$ip')"
+  if [[ "${1:-}" == "--range24" ]]; then
+    myip="${ip%.*}.0/24"
+  elif [[ -z "${1:-}" ]]; then
+    myip="$ip/32"
+  else
+    die "unknown network option '$1' (use --range24 or nothing)"
+  fi
+  log "Allowing only $myip (my IP is $ip)"
   local exists=false rules=""; [[ "$sg" == sg-* ]] && exists=true   # false only in a dry run
   $exists && rules=$(aws ec2 describe-security-group-rules --filters Name=group-id,Values="$sg" \
     --query "SecurityGroupRules[?!IsEgress && CidrIpv4!=null && CidrIpv4!='$myip'].SecurityGroupRuleId" --output text)
@@ -342,6 +353,6 @@ stage_start() {
 }
 
 case "${1:-}" in
-  prices|budget|network|iam|server|kubeconfig|monitoring|workers|s3|app|status|stop|start) "stage_$1" ;;
+  prices|budget|network|iam|server|kubeconfig|monitoring|workers|s3|app|status|stop|start) "stage_$1" "${@:2}" ;;
   *) sed -n '2,7p' "$0"; exit 1 ;;
 esac
