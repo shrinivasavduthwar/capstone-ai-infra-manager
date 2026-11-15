@@ -120,7 +120,20 @@ def node_findings(obs: dict, now: datetime) -> list[dict]:
     return out
 
 
-def replica_findings(obs: dict, now: datetime, ctx: dict) -> list[dict]:
+def planned_change(obs: dict, now: datetime, ctx: dict, seen_change_at: datetime | None = None) -> bool:
+    """Was the deployment changed on purpose recently (scale, rollout, reset)?
+    Three signals, because kube-state-metrics lags 15-30 s behind the API:
+      - Prometheus: kube_deployment_metadata_generation changed in the window
+      - the current ReplicaSet was created in the window (a rollout)
+      - this agent saw metadata.generation change in the window (scaling)"""
+    window = timedelta(seconds=settings.planned_change_window_seconds)
+    created = ts(ctx.get("current_rs_created"))
+    return ((obs.get("prom", {}).get("generation_changes") or 0) > 0
+            or bool(created and now - created < window)
+            or bool(seen_change_at and now - seen_change_at < window))
+
+
+def replica_findings(obs: dict, now: datetime, ctx: dict, seen_change_at: datetime | None = None) -> list[dict]:
     out = []
     prom = obs.get("prom", {})
     dip = prom.get("dip_min_60s")                      # min(desired - available) over the last 60 s
@@ -129,8 +142,7 @@ def replica_findings(obs: dict, now: datetime, ctx: dict) -> list[dict]:
             "kind": "stuck", "desired": ctx["replicas_spec"], "available": ctx["replicas_available"],
             "note": f"available < desired for the whole last {settings.replica_dip_seconds} s"},
             now - timedelta(seconds=settings.replica_dip_seconds)))
-    planned = (prom.get("generation_changes") or 0) > 0
-    if not planned:
+    if not planned_change(obs, now, ctx, seen_change_at):
         young = [p for p in obs.get("pods", [])
                  if p.get("status", {}).get("phase") != "Failed"
                  and any(o.get("name") == ctx["current_rs"] for o in p["metadata"].get("ownerReferences", []))
@@ -155,10 +167,10 @@ def latency_findings(obs: dict, now: datetime) -> list[dict]:
     return []
 
 
-def detect(obs: dict, now: datetime) -> tuple[list[dict], dict]:
+def detect(obs: dict, now: datetime, seen_change_at: datetime | None = None) -> tuple[list[dict], dict]:
     ctx = rollout_context(obs, now)
-    found = pod_findings(obs, now) + node_findings(obs, now) + replica_findings(obs, now, ctx) \
-        + latency_findings(obs, now)
+    found = pod_findings(obs, now) + node_findings(obs, now) + \
+        replica_findings(obs, now, ctx, seen_change_at) + latency_findings(obs, now)
     return found, ctx
 
 
@@ -167,6 +179,8 @@ def detect(obs: dict, now: datetime) -> tuple[list[dict], dict]:
 class FailureAgent:
     def __init__(self, active: dict[tuple[str, str], dict] | None = None):
         self.active: dict[tuple[str, str], dict] = dict(active or {})
+        self.last_generation: int | None = None      # deployment metadata.generation last run
+        self.generation_changed_at: datetime | None = None
 
     # ---- persistence: open failures live in the open_failures table ----
 
@@ -193,7 +207,11 @@ class FailureAgent:
 
     def run(self, obs: dict, now: datetime | None = None) -> AgentReport:
         now = now or datetime.now(timezone.utc)
-        found, ctx = detect(obs, now)
+        generation = obs["deployment"]["metadata"].get("generation")
+        if self.last_generation is not None and generation != self.last_generation:
+            self.generation_changed_at = now
+        self.last_generation = generation
+        found, ctx = detect(obs, now, self.generation_changed_at)
         current = {}
         for f in found:
             key = (f["type"], f["target"])

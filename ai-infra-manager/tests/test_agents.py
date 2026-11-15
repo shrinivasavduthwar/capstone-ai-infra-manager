@@ -44,6 +44,7 @@ CASES = {
     "replica_dip_stuck":            ({"replica_dip"}, "warning", "wait"),
     "pod_replaced_kill_pod":        ({"replica_dip"}, "warning", "wait"),
     "planned_scale_up":             (set(), "normal", None),
+    "rollout_prometheus_lag":       (set(), "normal", None),
     "high_latency":                 ({"high_latency"}, "critical", "scale_pods"),
     "latency_short_spike":          (set(), "normal", None),
 }
@@ -91,6 +92,21 @@ def test_kill_pod_is_a_replica_dip_not_a_restart():
     [f] = FailureAgent().run(obs, now).findings["failures"]
     assert f["type"] == "replica_dip" and f["evidence"]["kind"] == "pod_replaced"
     assert f["target"] == "web-56d74b86c6-new01"
+
+
+def test_agent_memory_catches_scaling_before_prometheus_does():
+    """Scale-up seen by the agent (generation changed) while Prometheus still says 0 changes."""
+    agent = FailureAgent()
+    before, now = load("healthy")
+    agent.run(before, now)
+    after, _ = load("pod_replaced_kill_pod")                 # a 20 s old pod, prom generation_changes 0
+    after["deployment"]["metadata"]["generation"] = before["deployment"]["metadata"]["generation"] + 1
+    assert agent.run(after, now + timedelta(seconds=15)).findings["failures"] == []
+    # without the generation change the same observation IS a replica dip (kill-pod)
+    fresh = FailureAgent()
+    fresh.run(before, now)
+    same, _ = load("pod_replaced_kill_pod")
+    assert [f["type"] for f in fresh.run(same, now + timedelta(seconds=15)).findings["failures"]] == ["replica_dip"]
 
 
 def test_high_latency_proposes_one_more_pod():

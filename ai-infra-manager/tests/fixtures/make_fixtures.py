@@ -145,6 +145,12 @@ def build():
         "cycler scaled 3 -> 5: two new pods, spec changed (planned, not a failure)",
         [ok(1), ok(2), ok(3), pod("web-56d74b86c6-new01", 0.3), pod("web-56d74b86c6-new02", 0.3)],
         prom={"generation_changes": 1.0}, available=5)
+    rss_roll, rs_r = with_new_rs("shrinivas02/web:v1-leaky", 20 / 60)
+    s["rollout_prometheus_lag"] = observation(
+        "rollout started 20 s ago; kube-state-metrics has not scraped the new generation yet "
+        "(seen live on 2026-11-15 during memory-leak and reset)",
+        [ok(1), ok(2), pod("web-7f9c6d5b44-roll1", 20 / 60, rs_r)], rss_roll, "shrinivas02/web:v1-leaky",
+        prom={"generation_changes": 0.0})
     s["high_latency"] = observation("p95 above 300 ms for 2 minutes", [ok(1), ok(2), ok(3)],
                                     prom={"p95_min_2m": 0.42})
     s["latency_short_spike"] = observation("p95 spiked but its 2-minute minimum is 120 ms (not sustained)",

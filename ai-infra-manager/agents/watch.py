@@ -24,15 +24,17 @@ def one_pass(agent: FailureAgent) -> dict:
     started = datetime.now(timezone.utc)
     snapshot = get_current_metrics()
     obs = collect_observation()
+    observed = datetime.now(timezone.utc)          # data is at least this fresh: use it as the pass time
     mon = monitoring.run(snapshot)
-    fail = agent.run(obs, datetime.now(timezone.utc))
+    fail = agent.run(obs, observed)
     rec = recovery.run(fail)
     ctx = fail.findings["context"]
     pods = [{"pod": p["metadata"]["name"], "phase": p["status"].get("phase"),
              "restarts": sum(c.get("restartCount", 0) for c in p["status"].get("containerStatuses", []))}
             for p in obs["pods"]]
     return {
-        "time": started.isoformat(),
+        "time": observed.isoformat(),
+        "pass_started": started.isoformat(),
         "monitoring": mon.status,
         "monitoring_problems": mon.findings["problems"],
         "failure_status": fail.status,
