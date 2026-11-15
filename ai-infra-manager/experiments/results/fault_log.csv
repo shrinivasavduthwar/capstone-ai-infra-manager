@@ -1,7 +1,10 @@
 fault,start_utc,end_utc,reset_utc,watch_file,notes
-memory-leak,2026-11-15T08:44:17Z,2026-11-15T08:47:26Z,2026-11-15T08:47:27Z,watch_memory-leak.jsonl,
-broken-deploy,2026-11-15T08:53:49Z,2026-11-15T08:56:20Z,2026-11-15T08:56:22Z,watch_broken-deploy.jsonl,
-fill-disk,2026-11-15T09:01:14Z,2026-11-15T09:03:17Z,2026-11-15T09:03:18Z,watch_fill-disk-run1.jsonl,first run: eviction missed (pod left Succeeded); fixed + re-tested
+memory-leak,2026-11-15T08:44:17Z,2026-11-15T08:47:26Z,2026-11-15T08:47:27Z,watch_memory-leak.jsonl,"run 1: false replica_dip during rollout + reset (kube-state-metrics lag); fixed, see run 2"
+broken-deploy,2026-11-15T08:53:49Z,2026-11-15T08:56:20Z,2026-11-15T08:56:22Z,watch_broken-deploy.jsonl,"run 1: crash_loop flapped NEW/RESOLVED x3; fixed (60 s hold), see run 2"
+fill-disk,2026-11-15T09:01:14Z,2026-11-15T09:03:17Z,2026-11-15T09:03:18Z,watch_fill-disk-run1.jsonl,"run 1: eviction missed (k3s leaves pod Succeeded); fixed via Events, see run 2"
 fill-disk,2026-11-15T09:09:23Z,2026-11-15T09:11:25Z,2026-11-15T09:11:28Z,watch_fill-disk.jsonl,
-kill-pod,2026-11-15T09:16:08Z,2026-11-15T09:17:10Z,2026-11-15T09:17:11Z,watch_kill-pod.jsonl,
-brute-force,2026-11-15T09:21:04Z,2026-11-15T09:22:57Z,2026-11-15T09:23:00Z,watch_brute-force.jsonl,
+kill-pod,2026-11-15T09:16:08Z,2026-11-15T09:17:10Z,2026-11-15T09:17:11Z,watch_kill-pod.jsonl,self-healed by the Deployment
+brute-force,2026-11-15T09:21:04Z,2026-11-15T09:22:57Z,2026-11-15T09:23:00Z,watch_brute-force.jsonl,detected by monitoring only (login_fail_rate_max); failure.py not designed for it
+stop-node,2026-11-15T09:31:33Z,2026-11-15T09:39:31Z,,watch_stop-node.jsonl,ASG replaced at 09:33:16; k8s restored 5/5 at 09:37:46; stale node removed by replace_node 09:38:39; ghosts gone 09:39:31
+memory-leak,2026-11-15T09:45:44Z,2026-11-15T09:48:59Z,2026-11-15T09:49:03Z,watch_memory-leak-094512.jsonl,re-test after fix
+broken-deploy,2026-11-15T09:53:08Z,2026-11-15T09:55:39Z,2026-11-15T09:55:40Z,watch_broken-deploy-095236.jsonl,re-test after fix

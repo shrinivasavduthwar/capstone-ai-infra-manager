@@ -40,29 +40,42 @@ def analyse(row):
             first_monitoring = {"seconds": round((t - start).total_seconds()), "status": p["monitoring"],
                                 "problems": p["monitoring_problems"]}
     window = [p for p in passes if start <= when(p["time"]) <= (reset or end)]
+    final_proposal = next((p["proposals"] for p in reversed(window) if p["proposals"]), [])
     dipped = any(p["state"]["available"] < p["state"]["desired"] for p in window)
     healed_before_reset = bool(window) and window[-1]["state"]["available"] >= window[-1]["state"]["desired"] \
         and not window[-1]["open"]
     after = [p for p in passes if reset and when(p["time"]) > reset]
     clear_after_reset = next((round((when(p["time"]) - reset).total_seconds()) for p in after if not p["open"]), None)
     max_restarts = max((sum(x["restarts"] for x in p["state"]["pods"]) for p in window), default=0)
-    return {"fault": row["fault"] + (" (run 1)" if "-run1" in path.name else ""), "start": start, "first": first, "proposals": proposal_at_first or [],
+    return {"fault": row["fault"], "start": start, "first": first, "proposals": proposal_at_first or [],
+            "final_proposals": final_proposal,
             "monitoring": first_monitoring, "dipped": dipped, "healed_before_reset": healed_before_reset,
             "clear_after_reset_s": clear_after_reset, "max_restarts": max_restarts, "passes": len(passes)}
 
 
 def main():
     rows = list(csv.DictReader(open(RESULTS / "fault_log.csv")))
-    results = [analyse(r) for r in rows]
-    print("| fault | detected | type(s) | detection time | top proposal | self-healed before reset |")
-    print("|---|---|---|---|---|---|")
+    totals = {f: sum(r["fault"] == f for r in rows) for f in {r["fault"] for r in rows}}
+    seen = {}
+    results = []
+    for r in rows:
+        seen[r["fault"]] = seen.get(r["fault"], 0) + 1
+        res = analyse(r)
+        res["fault"] = r["fault"] + (f" (run {seen[r['fault']]})" if totals[r["fault"]] > 1 else "")
+        res["notes"] = r.get("notes", "")
+        results.append(res)
+    print("| fault | detected | type(s) | detection time | proposal: first -> last in window |")
+    print("|---|---|---|---|---|")
+    short = lambda ps: (f"{ps[0]['action']} {ps[0]['params'] or ''}".strip() if ps else "-")
     for r in results:
         types = ", ".join(r["first"]) or "-"
         secs = ", ".join(f"{v['seconds']} s" for v in r["first"].values()) or "-"
-        top = r["proposals"][0] if r["proposals"] else None
-        prop = f"{top['action']} {top['params'] or ''}".strip() if top else "-"
-        print(f"| {r['fault']} | {'yes' if r['first'] else 'no'} | {types} | {secs} | {prop} | "
-              f"{'yes' if r['healed_before_reset'] else 'no'} |")
+        detected = "yes" if r["first"] else "no"
+        if not r["first"] and r["monitoring"]:
+            detected, types, secs = "yes (monitoring)", "; ".join(r["monitoring"]["problems"])[:60], \
+                f"{r['monitoring']['seconds']} s"
+        first, last = short(r["proposals"]), short(r["final_proposals"])
+        print(f"| {r['fault']} | {detected} | {types} | {secs} | {first}{'' if first == last else ' -> ' + last} |")
     for r in results:
         print(f"\n### {r['fault']} (start {r['start']:%H:%M:%S}Z, {r['passes']} watcher passes)")
         for t, v in r["first"].items():
@@ -76,6 +89,8 @@ def main():
             print(f"- monitoring first non-normal after {m['seconds']} s: {m['status']} {m['problems']}")
         print(f"- replicas dipped: {r['dipped']}; max total restarts: {r['max_restarts']}; "
               f"failures clear {r['clear_after_reset_s']} s after reset")
+        if r["notes"]:
+            print(f"- notes: {r['notes']}")
 
 
 if __name__ == "__main__":

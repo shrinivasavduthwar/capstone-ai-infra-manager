@@ -100,6 +100,11 @@ def build():
         "broken-deploy: new image crashes on start",
         [ok(1), ok(2), container(pod("web-7f9c6d5b44-abcde", 5, rs_b), CRASH, EXIT1, 4, "shrinivas02/web:v2-broken")],
         rss_broken, "shrinivas02/web:v2-broken")
+    reused = copy.deepcopy(s["crash_loop_new_image"])
+    reused["_description"] = ("broken-deploy run 2 (live 2026-11-15): Kubernetes REUSED the v2-broken "
+                              "ReplicaSet from an hour earlier; its creationTimestamp is old, its pod is new")
+    reused["replicasets"][-1]["metadata"]["creationTimestamp"] = t(60)
+    s["crash_loop_reused_replicaset"] = reused
     s["crash_loop_old_image"] = observation(
         "crash loop without any image change",
         [ok(1), ok(2), container(pod("web-56d74b86c6-crash"), CRASH, EXIT1, 6)])

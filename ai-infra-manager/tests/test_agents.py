@@ -31,6 +31,7 @@ CASES = {
     "healthy":                      (set(), "normal", None),
     "crash_loop_new_image":         ({"crash_loop"}, "critical", "rollback"),
     "crash_loop_old_image":         ({"crash_loop"}, "critical", "restart_pod"),
+    "crash_loop_reused_replicaset": ({"crash_loop"}, "critical", "rollback"),
     "oom_repeated_new_image":       ({"oom_killed"}, "critical", "rollback"),
     "oom_repeated_no_image_change": ({"oom_killed"}, "critical", "restart_pod"),
     "oom_single":                   ({"oom_killed"}, "critical", "wait"),

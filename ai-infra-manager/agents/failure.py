@@ -55,11 +55,20 @@ def rollout_context(obs: dict, now: datetime) -> dict:
            "current_revision": sets[-1]["metadata"]["annotations"].get(rev) if sets else None,
            "previous_image": image(sets[-2]) if len(sets) >= 2 else None,
            "current_rs": sets[-1]["metadata"]["name"] if sets else None}
+    # When did the current revision become active? Kubernetes REUSES an old ReplicaSet when an
+    # earlier image is set again (seen live: broken-deploy run 2), keeping its old creation time.
+    # A reused ReplicaSet starts with 0 pods, so its oldest pod tells when the rollout began.
     created = ts(sets[-1]["metadata"]["creationTimestamp"]) if sets else None
+    pod_times = [ts(p["metadata"]["creationTimestamp"]) for p in obs.get("pods", [])
+                 if any(o.get("name") == ctx["current_rs"] for o in p["metadata"].get("ownerReferences", []))]
+    active_since = min(pod_times) if pod_times else created
+    if created and active_since and active_since < created:
+        active_since = created
     ctx["image_changed_recently"] = bool(
-        created and len(sets) >= 2 and ctx["previous_image"] != ctx["current_image"]
-        and now - created < timedelta(minutes=settings.recent_image_change_minutes))
-    ctx["current_rs_created"] = iso(created)
+        active_since and len(sets) >= 2 and ctx["previous_image"] != ctx["current_image"]
+        and now - active_since < timedelta(minutes=settings.recent_image_change_minutes))
+    ctx["current_rs_created"] = iso(active_since)        # = when this revision became active
+    ctx["current_rs_object_created"] = iso(created)
     return ctx
 
 

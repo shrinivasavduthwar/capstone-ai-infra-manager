@@ -150,6 +150,25 @@ Local Postgres: `docker compose up -d`. Prometheus: `scripts/prom-forward.sh` (l
 - Day 3: replace_node tested with DRY_RUN and fake clients only; the live test is Part B
   (`faults.sh stop-node`).
 
+## Measured on the live cluster (Day 3 Part B, 2026-11-15)
+
+- **Evictions:** on k3s 1.37 an emptyDir eviction leaves the pod `Succeeded`/`Completed`
+  (graceful stop, exit 0), not `Failed/Evicted`. Only the Kubernetes Event (reason
+  `Evicted`, message `Usage of EmptyDir volume "data" exceeds the limit "200Mi".`) says why.
+  The kubelet evicted ~70-78 s after the disk filled.
+- **kube-state-metrics lags 15-30 s**: a fresh rollout or scale looks "unplanned" from
+  Prometheus alone. The failure agent also uses the ReplicaSet creation time and its own
+  memory of `metadata.generation`.
+- **Crash loops flap**: between back-offs the container is briefly Running. Findings are
+  held 60 s before they count as resolved.
+- **Stopped worker:** node NotReady after ~52-68 s; the ASG (EC2 health check) marked it
+  Unhealthy at 86 s and launched a replacement at 103 s by itself. k3s has no cloud
+  controller, so the dead Node object and its pods stay: web stuck at 3/5 until the 300 s
+  unreachable toleration evicted the pods (5/5 after 6 min 13 s), and the old pods stay
+  `Terminating` forever until the Node object is deleted. `replace_node` on an instance the
+  ASG already terminated (EC2 tag `aws:autoscaling:groupName`) only deletes that Node object.
+- New worker joins k3s ~26-40 s after the instance launches.
+
 ## Failure agent state
 
 Open failures are stored in the `open_failures` table (one row per type + target,
