@@ -141,10 +141,25 @@ def test_repeated_finding_is_deduplicated_and_then_resolved():
     assert first[0]["new"] is True and second[0]["new"] is False
     assert second[0]["seen_count"] == 2 and second[0]["first_seen"] == first[0]["first_seen"]
     healthy, _ = load("healthy")
-    after = agent.run(healthy, now + timedelta(seconds=60))
+    held = agent.run(healthy, now + timedelta(seconds=60))       # 30 s unseen: still held open
+    assert [f["seen_now"] for f in held.findings["failures"]] == [False] and held.findings["resolved"] == []
+    after = agent.run(healthy, now + timedelta(seconds=100))     # 70 s unseen: resolved
     assert after.findings["failures"] == []
     assert [r["type"] for r in after.findings["resolved"]] == ["crash_loop"]
-    assert agent.run(healthy, now + timedelta(seconds=90)).findings["resolved"] == []
+    assert agent.run(healthy, now + timedelta(seconds=130)).findings["resolved"] == []
+
+
+def test_crash_loop_does_not_flap_between_backoffs():
+    """Live broken-deploy: the container is briefly Running between back-offs."""
+    agent = FailureAgent()
+    crash, now = load("crash_loop_new_image")
+    healthy, _ = load("healthy")
+    events = []
+    for i, obs in enumerate([crash, healthy, crash, healthy, crash]):   # every 15 s
+        r = agent.run(obs, now + timedelta(seconds=15 * i))
+        events += [f"new:{f['type']}" for f in r.findings["failures"] if f["new"]]
+        events += [f"resolved:{x['type']}" for x in r.findings["resolved"]]
+    assert events == ["new:crash_loop"]
 
 
 def test_open_failures_survive_a_restart():
@@ -172,7 +187,7 @@ def test_open_failures_survive_a_restart():
     healthy, _ = load("healthy")
     with Session() as s:
         agent = FailureAgent.load(s)
-        report = agent.run(healthy, now + timedelta(seconds=60))
+        report = agent.run(healthy, now + timedelta(seconds=100))
         agent.save(s)
         assert [r["type"] for r in report.findings["resolved"]] == ["crash_loop"]
         assert s.query(OpenFailure).count() == 0

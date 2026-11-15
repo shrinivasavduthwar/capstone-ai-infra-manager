@@ -20,6 +20,8 @@ from core.schemas import AgentReport
 
 NS, DEP = settings.k8s_namespace, settings.k8s_deployment
 OOM_RECENT_MINUTES = 15          # an OOM older than this is history, not a current failure
+RESOLVE_AFTER_SECONDS = 60       # a finding must be absent this long before it counts as resolved
+                                 # (a crash-looping container is briefly "Running" between back-offs)
 SEVERITY = {"crash_loop": "critical", "oom_killed": "critical", "image_pull": "critical",
             "evicted_disk_full": "critical", "evicted": "warning", "node_not_ready": "critical",
             "node_missing": "critical", "replica_dip": "warning", "high_latency": "critical"}
@@ -223,9 +225,18 @@ class FailureAgent:
                 f["seen_count"], f["new"] = old["seen_count"] + 1, False
             else:
                 f["seen_count"], f["new"] = 1, True
+            f["last_seen"], f["seen_now"] = iso(now), True
             current[key] = f
-        resolved = [{"type": k[0], "target": k[1], "first_seen": v["first_seen"], "resolved_at": iso(now)}
-                    for k, v in self.active.items() if k not in current]
+        resolved = []
+        for key, old in self.active.items():
+            if key in current:
+                continue
+            last = ts(old.get("last_seen")) or now
+            if (now - last).total_seconds() < RESOLVE_AFTER_SECONDS:
+                current[key] = {**old, "new": False, "seen_now": False}     # hold: may come back
+            else:
+                resolved.append({"type": key[0], "target": key[1], "first_seen": old["first_seen"],
+                                 "last_seen": old.get("last_seen"), "resolved_at": iso(now)})
         self.active = current
         failures = list(current.values())
         status = "critical" if any(f["severity"] == "critical" for f in failures) else \
