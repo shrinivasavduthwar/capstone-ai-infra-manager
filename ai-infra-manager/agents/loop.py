@@ -1,0 +1,332 @@
+"""The agent loop (LangGraph), one pass every 30 s:
+
+    collect -> monitoring -> (failure | cost | security, in parallel) -> recovery -> decision
+            -> execute (core.actions.execute, respecting the mode) -> verify -> log
+
+- collect      read-only: Prometheus snapshot + demand extras, Kubernetes observation, cluster
+               state, cost and security observations
+- decision     DecisionAgent (rules); the Decision row is stored before execution so the action
+               row can point to it
+- execute      only through core.actions.execute(requested_by="agent", mode=...). In "recommend"
+               or "manual" mode the request is stored as a recommendation, nothing runs. "wait"
+               is not sent (nothing to do)
+- verify       for actions that really ran (status success): after verify_after_seconds compare p95,
+               availability and 5xx rate with the values before. A clearly worse scale_pods is
+               reverted (requested_by="verifier", skip_cooldown=True) and marked rolled_back;
+               other actions are only flagged for a human
+- log          agent reports + decision details to Postgres, open failures persisted, one JSON
+               line per pass to --out
+
+    python -m agents.loop --mode recommend --minutes 60 --out experiments/results/shadow.jsonl
+    python -m agents.loop --once --mode recommend
+Autonomous mode without --dry-run needs --allow-autonomous (live tests only after the user confirms).
+"""
+
+import argparse
+import json
+import operator
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from typing import Annotated, Any, Callable, TypedDict
+
+from langgraph.graph import END, START, StateGraph
+
+from agents import cost, monitoring, recovery, security
+from agents.decision import DecisionAgent
+from agents.failure import FailureAgent
+from core.config import settings
+from core.schemas import AgentReport
+
+NS = settings.k8s_namespace
+
+
+class LoopState(TypedDict, total=False):
+    now: datetime
+    snapshot: dict
+    observation: dict
+    demand: dict
+    state: dict
+    cost_obs: dict
+    security_obs: dict
+    monitoring: AgentReport
+    failure: AgentReport
+    cost: AgentReport
+    security: AgentReport
+    recovery: AgentReport
+    decision: Any
+    details: dict
+    decision_id: int
+    action: dict | None
+    verification: list
+    errors: Annotated[dict, operator.or_]          # parallel nodes may each add errors
+
+
+# ---------------- default (live, read-only) collectors ----------------
+
+def live_demand(snapshot: dict) -> dict:
+    from core.metrics import prom_value
+    out = {"rps_1m": snapshot.get("request_rate"), "p95": snapshot.get("p95_latency"),
+           "cpu_util": snapshot.get("cpu_util"), "replicas_available": snapshot.get("replicas")}
+    out["rps_5m"] = prom_value(f'sum(rate(http_requests_total{{namespace="{NS}"}}[5m]))')
+    out["error_rate_5xx"] = prom_value(f'sum(rate(http_requests_total{{namespace="{NS}",status=~"5..|5xx"}}[1m]))') or 0.0
+    return out
+
+
+def live_state(snapshot: dict) -> dict:
+    from core.actions import get_state                 # read-only (deployment + ASG)
+    s = get_state()
+    workers = snapshot.get("worker_nodes") or {}
+    return {"replicas_spec": s["replicas_spec"], "replicas_available": s["replicas_available"],
+            "image": s["image"], "asg_desired": s["asg_desired"], "workers_ready": workers.get("k8s_ready", 0),
+            "web_node_selector": s.get("node_selector")}
+
+
+def live_collectors() -> dict[str, Callable]:
+    from agents.failure import collect_observation
+    from core.metrics import get_current_metrics
+    return {"snapshot": get_current_metrics, "observation": collect_observation, "demand": live_demand,
+            "state": live_state, "cost": cost.collect, "security": security.collect}
+
+
+# ---------------- the loop ----------------
+
+class Loop:
+    def __init__(self, collectors: dict[str, Callable] | None = None, execute: Callable | None = None,
+                 session_factory=None, mode: str | None = None, dry_run: bool = False, out_path: str | None = None,
+                 clock: Callable | None = None):
+        self.collectors = collectors or live_collectors()
+        if execute is None:
+            from core.actions import execute                 # the only way to change anything
+        self.execute = execute
+        self.session_factory = session_factory
+        self.mode = mode or settings.mode
+        self.dry_run = dry_run
+        self.out_path = out_path
+        self.clock = clock or (lambda: datetime.now(timezone.utc))
+        self.decider = DecisionAgent(mode=self.mode)
+        self.pending: list[dict] = []                         # actions waiting for verification
+        from core.db import get_session, init_db
+        if session_factory is None:
+            init_db()
+        with get_session(self.session_factory) as s:
+            self.failure_agent = FailureAgent.load(s)          # open failures survive restarts
+        self.graph = self.build()
+
+    # -- nodes --
+
+    def n_collect(self, st: LoopState) -> dict:
+        errors, out = {}, {}
+        for key in ("snapshot", "observation"):
+            try:
+                out[key] = self.collectors[key]()
+            except Exception as e:
+                errors[key] = f"{type(e).__name__}: {e}"
+                out[key] = {}
+        out["now"] = self.clock()
+        for key, coll in (("demand", "demand"), ("state", "state")):
+            try:
+                out[key] = self.collectors[coll](out["snapshot"])
+            except Exception as e:
+                errors[key] = f"{type(e).__name__}: {e}"
+                out[key] = {}
+        for key, coll in (("cost_obs", "cost"), ("security_obs", "security")):
+            try:
+                out[key] = self.collectors[coll]()
+            except Exception as e:
+                errors[key] = f"{type(e).__name__}: {e}"
+                out[key] = None
+        out["errors"] = errors
+        return out
+
+    def n_monitoring(self, st):
+        return {"monitoring": monitoring.evaluate(st["snapshot"])}
+
+    def n_failure(self, st):
+        if not st["observation"]:
+            return {"failure": AgentReport(agent="failure", status="normal", confidence=0.0,
+                                           findings={"failures": [], "context": {}, "missing_signals": ["observation"]})}
+        return {"failure": self.failure_agent.run(st["observation"], st["now"])}
+
+    def n_cost(self, st):
+        if st.get("cost_obs") is None:
+            return {"cost": AgentReport(agent="cost", status="normal", confidence=0.0, findings={"proposals": []})}
+        return {"cost": cost.evaluate(st["cost_obs"], st["now"])}
+
+    def n_security(self, st):
+        if st.get("security_obs") is None:
+            return {"security": AgentReport(agent="security", status="normal", confidence=0.0,
+                                            findings={"proposals": [], "vetoes": [], "findings": []})}
+        return {"security": security.evaluate(st["security_obs"], st["now"])}
+
+    def n_recovery(self, st):
+        return {"recovery": recovery.run(st["failure"])}
+
+    def n_decision(self, st):
+        prices = (st["cost"].findings or {}).get("prices") or {}
+        inputs = {"monitoring": st["monitoring"], "failure": st["failure"], "recovery": st["recovery"],
+                  "cost": st["cost"], "security": st["security"], "demand": st["demand"], "state": st["state"],
+                  "prices": prices}
+        decision, details = self.decider.decide(inputs, st["now"])
+        from core.db import DecisionRow, get_session
+        with get_session(self.session_factory) as s:
+            row = DecisionRow(ts=decision.ts, action=decision.action, params=decision.params, reasons=decision.reasons,
+                              simulated=decision.simulated, policy=decision.policy, mode=decision.mode)
+            s.add(row)
+            s.commit()
+            decision_id = row.id
+        return {"decision": decision, "details": details, "decision_id": decision_id}
+
+    def n_execute(self, st):
+        d = st["decision"]
+        if d.action == "wait":
+            return {"action": None}
+        r = self.execute(d.action, d.params, requested_by="agent", decision_id=st["decision_id"],
+                         mode=self.mode, dry_run=self.dry_run)
+        if r.status == "success":
+            self.pending.append({"action_id": r.action_id, "action": r.action, "params": r.params,
+                                 "at": st["now"], "before": dict(st["demand"]),
+                                 "replicas_before": st["state"].get("replicas_spec")})
+        return {"action": {"id": r.action_id, "status": r.status, "message": r.message}}
+
+    def n_verify(self, st):
+        events, keep = [], []
+        for p in self.pending:
+            if (st["now"] - p["at"]).total_seconds() < settings.verify_after_seconds:
+                keep.append(p)
+                continue
+            worse = self.worse(p["before"], st["demand"], st["state"])
+            event = {"action_id": p["action_id"], "action": p["action"], "params": p["params"],
+                     "before": {k: p["before"].get(k) for k in ("p95", "replicas_available", "error_rate_5xx")},
+                     "after": {k: st["demand"].get(k) for k in ("p95", "replicas_available", "error_rate_5xx")},
+                     "worse": worse}
+            if worse and p["action"] == "scale_pods" and p["replicas_before"]:
+                r = self.execute("scale_pods", {"replicas": p["replicas_before"]}, requested_by="verifier",
+                                 decision_id=None, mode=self.mode, dry_run=self.dry_run, skip_cooldown=True)
+                event["revert"] = {"id": r.action_id, "status": r.status, "message": r.message}
+            elif worse:
+                event["revert"] = "not automatic for this action: flagged for a human"
+            self.mark_verified(p["action_id"], event)
+            events.append(event)
+        self.pending = keep
+        return {"verification": events}
+
+    @staticmethod
+    def worse(before: dict, after: dict, state: dict) -> list[str]:
+        """Clearly worse = p95 above the SLA and >= 1.5x before, fewer pods available than desired,
+        or 5xx rate up by more than 1/s."""
+        out = []
+        b, a = before.get("p95"), after.get("p95")
+        if a is not None and b is not None and a > settings.sla_p95_seconds and a >= 1.5 * b:
+            out.append(f"p95 {b * 1000:.0f} -> {a * 1000:.0f} ms")
+        spec, avail = state.get("replicas_spec"), after.get("replicas_available")
+        if spec and avail is not None and avail < spec:
+            out.append(f"only {avail:.0f} of {spec} pods available")
+        if (after.get("error_rate_5xx") or 0) > (before.get("error_rate_5xx") or 0) + 1.0:
+            out.append(f"5xx {before.get('error_rate_5xx') or 0:.2f} -> {after['error_rate_5xx']:.2f}/s")
+        return out
+
+    def mark_verified(self, action_id, event):
+        from core.db import Action, get_session
+        with get_session(self.session_factory) as s:
+            row = s.get(Action, action_id)
+            if row is None:
+                return
+            row.verified = True
+            row.after = {**(row.after or {}), "verification": json.loads(json.dumps(event, default=str))}
+            if event.get("worse") and isinstance(event.get("revert"), dict) and event["revert"]["status"] == "success":
+                row.status = "rolled_back"
+            s.commit()
+
+    def n_log(self, st):
+        from core.db import AgentReportRow, get_session
+        reports = [st[k] for k in ("monitoring", "failure", "cost", "security", "recovery")]
+        decision_report = AgentReport(agent="decision", status="normal", confidence=1.0,
+                                      findings={"decision_id": st["decision_id"], **st["details"]},
+                                      proposed_action={"action": st["decision"].action, "params": st["decision"].params})
+        with get_session(self.session_factory) as s:
+            for r in reports + [decision_report]:
+                s.add(AgentReportRow(ts=r.ts, agent=r.agent, status=r.status,
+                                     findings=json.loads(r.model_dump_json())["findings"],
+                                     proposed_action=r.proposed_action, confidence=r.confidence))
+            self.failure_agent.save(s)
+            s.commit()
+        if self.out_path:
+            with open(self.out_path, "a") as f:
+                f.write(json.dumps(self.summary(st), default=str) + "\n")
+        return {}
+
+    # -- graph --
+
+    def build(self):
+        g = StateGraph(LoopState)
+        for name in ("collect", "monitoring", "failure", "cost", "security", "recovery", "decision",
+                     "execute", "verify", "log"):
+            g.add_node(name, getattr(self, f"n_{name}"))
+        g.add_edge(START, "collect")
+        g.add_edge("collect", "monitoring")
+        for branch in ("failure", "cost", "security"):           # in parallel, joined at recovery
+            g.add_edge("monitoring", branch)
+            g.add_edge(branch, "recovery")
+        for a, b in (("recovery", "decision"), ("decision", "execute"), ("execute", "verify"),
+                     ("verify", "log"), ("log", END)):
+            g.add_edge(a, b)
+        return g.compile()
+
+    def run_once(self) -> dict:
+        return self.graph.invoke({"errors": {}})
+
+    @staticmethod
+    def summary(st: dict) -> dict:
+        d, mon, fail = st["decision"], st["monitoring"], st["failure"]
+        return {
+            "time": st["now"].isoformat(),
+            "demand": {k: (round(v, 4) if isinstance(v, float) else v) for k, v in st["demand"].items()},
+            "state": {k: st["state"].get(k) for k in ("replicas_spec", "replicas_available", "asg_desired",
+                                                      "workers_ready", "web_node_selector")},
+            "monitoring": {"status": mon.status, "problems": mon.findings.get("problems", [])},
+            "failures": [f"{f['severity']} {f['type']} {f['target']}" for f in fail.findings.get("failures", [])],
+            "cost": {"status": st["cost"].status,
+                     "usd_per_hour": (st["cost"].findings.get("cost_now") or {}).get("total_usd_per_hour"),
+                     "proposals": [(p["action"], p["params"]) for p in st["cost"].findings.get("proposals", [])]},
+            "security": {"status": st["security"].status, "counts": st["security"].findings.get("counts"),
+                         "proposals": [(p["action"], p["params"]) for p in st["security"].findings.get("proposals", [])],
+                         "vetoes": [v["rule"] for v in st["security"].findings.get("vetoes", [])]},
+            "recovery": st["recovery"].proposed_action,
+            "decision": {"id": st["decision_id"], "action": d.action, "params": d.params, "mode": d.mode,
+                         "reasons": d.reasons, "considered": st["details"]["considered"]},
+            "action": st.get("action"),
+            "verification": st.get("verification"),
+            "errors": st.get("errors"),
+        }
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--mode", choices=["manual", "recommend", "autonomous"], default=settings.mode)
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--allow-autonomous", action="store_true")
+    ap.add_argument("--interval", type=float, default=30.0)
+    ap.add_argument("--minutes", type=float, default=None, help="stop after this long")
+    ap.add_argument("--once", action="store_true")
+    ap.add_argument("--out", default=None, help="append one JSON line per pass")
+    a = ap.parse_args(argv)
+    if a.mode == "autonomous" and not a.dry_run and not a.allow_autonomous:
+        sys.exit("autonomous mode changes the cluster: add --dry-run, or --allow-autonomous after the user confirms")
+    loop = Loop(mode=a.mode, dry_run=a.dry_run, out_path=a.out)
+    end = time.time() + a.minutes * 60 if a.minutes else None
+    while True:
+        started = time.time()
+        st = loop.run_once()
+        d = st["decision"]
+        print(f"{st['now']:%H:%M:%S} rps={st['demand'].get('rps_1m') and round(st['demand']['rps_1m'], 1)} "
+              f"p95={st['demand'].get('p95') and round(st['demand']['p95'] * 1000)}ms "
+              f"spec={st['state'].get('replicas_spec')} -> {d.action} {d.params} "
+              f"[{(st.get('action') or {}).get('status', '-')}] ({time.time() - started:.1f} s)", flush=True)
+        if a.once or (end and time.time() >= end):
+            break
+        time.sleep(max(0.0, a.interval - (time.time() - started)))
+
+
+if __name__ == "__main__":
+    main()

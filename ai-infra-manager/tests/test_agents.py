@@ -239,7 +239,10 @@ def test_monitoring_has_ml_placeholders():
 
 # ---------- safety: agents never change infrastructure ----------
 
-AGENT_FILES = sorted((ROOT / "agents").glob("*.py"))
+# loop.py is the executor: its execute step is the one place that calls core.actions.execute
+# (which applies guardrails, mode and cooldown). Every other agent only proposes.
+EXECUTOR = "loop.py"
+AGENT_FILES = sorted(p for p in (ROOT / "agents").glob("*.py") if p.name != EXECUTOR)
 
 
 def imported_modules(path):
@@ -274,3 +277,12 @@ def test_agents_make_no_write_api_calls(path):
     tree = ast.parse(path.read_text())
     called = {n.func.attr for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)}
     assert not [c for c in called if c.startswith(WRITE_CALLS)]
+
+
+def test_loop_uses_only_execute_from_core_actions():
+    """The executor may import core.actions, but only to call execute (and read get_state)."""
+    import ast
+    tree = ast.parse((ROOT / "agents" / EXECUTOR).read_text())
+    used = {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module == "core.actions"
+            for a in n.names}
+    assert used == {"execute", "get_state"}

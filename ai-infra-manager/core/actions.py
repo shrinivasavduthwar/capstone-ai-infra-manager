@@ -215,6 +215,7 @@ def get_state(action: str | None = None) -> dict:
         "replicas_spec": dep.spec.replicas,
         "replicas_available": dep.status.available_replicas or 0,
         "image": dep.spec.template.spec.containers[0].image,
+        "node_selector": dep.spec.template.spec.node_selector,
         "revision": (dep.metadata.annotations or {}).get("deployment.kubernetes.io/revision"),
         "asg_desired": group["DesiredCapacity"],
         "asg_instances": [i["InstanceId"] for i in group["Instances"]],
