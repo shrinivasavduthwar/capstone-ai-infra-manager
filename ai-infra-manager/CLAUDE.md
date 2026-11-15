@@ -135,6 +135,31 @@ Utilisation = forecast cores / (replicas × 0.2 cores request) is derived afterw
 - The laptop IP changes often (Wi-Fi / hotspot): `./setup.sh network --range24 --add` keeps
   home and hotspot ranges.
 
+## Measured capacity (run overload1, 2026-11-15)
+
+In-cluster step test (`experiments/results/capacity.csv`): web pinned to the server
+(m7i-flex.large, 2 vCPU), Locust on a worker. Users +1 step every 75 s, stopped after
+p95 > 300 ms twice in a row (every step ended on that SLA rule).
+
+| web pods | max req/s within SLA | req/s per pod | web CPU cores | server CPU busy |
+|---|---|---|---|---|
+| 1 | 44.8 | 44.8 | 0.48 | 0.32 |
+| 2 | 105.9 | 52.9 | 0.82 | 0.58 |
+| 3 | 157.3 | 52.4 | 1.46 | 0.82 |
+| 4 | 225.8 | 56.5 | 1.51 | 0.99 (saturated) |
+
+- **≈52 req/s per pod within the 300 ms SLA** (1 pod: 45, held back by its 500m CPU limit).
+- **The server saturates at 4 pods ≈ 226 req/s**: web CPU stops growing (1.46 → 1.51 cores)
+  because the rest of the 2 vCPU goes to k3s + monitoring. More pods on the server do not
+  add capacity beyond that; **only node scaling (workers) helps**.
+- Locust needs ≈ 1.59 users per req/s (`overload_plan` event); it used at most 0.25 cores.
+- A pod at the SLA limit uses ≈ 2× its 200m CPU request, so `cpu_util` (vs request) of
+  ~2.0 means "at capacity", not 1.0.
+- Recommended Day 8 peaks (derived from the table, not yet run):
+  Group A (pod scaling) ≈ 200 req/s (~320 users): above 3-pod capacity, below server
+  saturation, so adding pods can meet it. Group B / bonus ≈ 300 req/s (~480 users):
+  ≈ 1.3× server capacity, so only a worker node can meet it.
+
 ## Python environment
 
 Use `uv` (`~/.local/bin/uv` in WSL) for a Python **3.12** venv (WSL's system Python is

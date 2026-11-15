@@ -1,0 +1,10 @@
+{"event": "segment", "shape": "wave", "length": 840, "strength": 0.76, "time": "2026-11-15T12:44:56.695094+00:00"}
+{"event": "segment", "shape": "ramp", "length": 720, "strength": 0.82, "time": "2026-11-15T12:58:57.290660+00:00"}
+{"event": "segment", "shape": "spikes", "length": 1140, "strength": 0.77, "time": "2026-11-15T13:10:57.820947+00:00"}
+{"event": "segment", "shape": "wave", "length": 1200, "strength": 0.79, "time": "2026-11-15T13:29:58.582615+00:00"}
+{"event": "segment", "shape": "wave", "length": 840, "strength": 0.97, "time": "2026-11-15T13:49:59.450641+00:00"}
+{"event": "segment", "shape": "ramp", "length": 1500, "strength": 0.88, "time": "2026-11-15T14:03:59.539831+00:00"}
+{"event": "segment", "shape": "steady", "length": 1320, "strength": 0.82, "time": "2026-11-15T14:28:59.540594+00:00"}
+{"event": "segment", "shape": "wave", "length": 1260, "strength": 0.84, "time": "2026-11-15T14:51:00.469037+00:00"}
+{"event": "segment", "shape": "wave", "length": 660, "strength": 0.64, "time": "2026-11-15T15:12:00.888016+00:00"}
+

@@ -1,0 +1,6 @@
+replicas,max_rps_within_sla,rps_per_pod,users_at_max,p95_at_max,web_cpu_cores_at_max,cpu_util_vs_request_at_max,server_cpu_busy_at_max,first_violation_rps,first_violation_p95,first_violation_users,server_cpu_busy_max,node_saturated,locust_cpu_max,stop_reason
+1,44.84,44.84,70,0.294,0.482,2.412,0.322,46.87,0.308,70,0.332,False,0.066,p95 > 300 ms twice in a row
+2,105.89,52.94,160,0.288,0.821,2.053,0.581,108.04,0.318,160,0.581,False,0.137,p95 > 300 ms twice in a row
+3,157.32,52.44,240,0.298,1.455,2.425,0.822,161.8,0.323,240,0.824,False,0.184,p95 > 300 ms twice in a row
+4,225.79,56.45,360,0.296,1.514,1.892,0.993,230.96,0.319,360,0.997,True,0.248,p95 > 300 ms twice in a row
+

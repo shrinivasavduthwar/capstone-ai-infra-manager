@@ -10,3 +10,5 @@ time_utc,event,note
 2026-11-15T12:04:08Z,start,orchestrator run overload1: capacity 1-4 replicas, then mixed_overload 150 min (in-cluster)
 2026-11-15T12:06:19Z,halt,orchestrator restarted to save Locust/cycler logs (first 2 min discarded)
 2026-11-15T12:06:34Z,start,orchestrator run overload1: capacity 1-4 replicas, then mixed_overload 150 min (in-cluster)
+2026-11-15T15:15:08Z,halt,overload run overload1 ended (from orchestrator log)
+2026-11-15T16:06:45Z,unisolate,temporary nodeSelectors removed
