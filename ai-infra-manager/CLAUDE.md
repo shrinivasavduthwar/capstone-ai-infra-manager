@@ -74,7 +74,7 @@ ActionResult: action_id, action, params, status, verified: bool,
 | failure | CrashLoopBackOff, OOMKilled, node NotReady, disk full / eviction, high latency |
 | recovery | Proposes restart, rollback, replace node, add replicas |
 | cost | Over-provisioned replicas, idle worker nodes, unattached EBS volumes, S3 storage, real EC2 hourly prices |
-| security | Open SG rules (0.0.0.0/0), IAM policies with "*", public S3, root pods, missing limits, brute-force logins, Trivy image scan |
+| security | Open SG rules (0.0.0.0/0), IAM policies with "*", public S3, root pods, missing limits, brute-force logins (proposes block_ip), Trivy image scan, vetoes |
 | decision | Builds candidate actions, scores them (rules / RL / hybrid), checks twin, applies security veto, writes reasons |
 
 `agents/loop.py`: LangGraph graph run every 30 s:
@@ -191,13 +191,40 @@ p95 > 300 ms twice in a row (every step ended on that SLA rule).
 - Probes changed after overload1 (liveness 5 s × 6, readiness 1 s × 3); night2 onwards uses
   the new settings.
 
-## Day 4 notes
+## Day 4: cost, security, decision agents and the loop
 
-- target-app **v1.1** built (blocklist + async `/health`, see target-app/CLAUDE.md); async alone
-  does not fix `/health` under CPU overload (GIL), measured. Old note:
-  `async def` so it never waits behind `/work` in the thread pool. Do NOT build/deploy v1.1
-  until Night 2 is finished (Night 2 data must come from v1 with the new probes).
-- Security agent handles brute-force (finding + veto). Crash-loop detection time varies 12–40 s.
+- **Run:** `python -m agents.loop --mode recommend [--minutes N] [--out file.jsonl]` (one pass ~20 s
+  live, every 30 s). `python -m agents.cost` / `agents.security` print one report each.
+  Autonomous without `--dry-run` needs `--allow-autonomous`, and only after the user confirms.
+- **cost.py:** Pricing API prices cached in `.cache/prices.json` (24 h). Reports the current
+  $/h (instances + public IPv4 + gp3), cross-AZ workers, unattached volumes, idle EIPs and the
+  S3 audit bucket size. Over-provisioned = 10 min peak demand needs >= 2 fewer pods than the
+  spec, with p95 below the warning level -> scale_pods down to that count (floor 2). Idle
+  worker = in the ASG, > 10 min old, no web pods and CPU < 20 % for 10 min, and **no loadgen
+  pods** (Locust's worker is never idle) -> scale_nodes -1 for that instance.
+- **security.py:** IAM checks cover the EC2 role and every IAM user (live: `shrinivas-admin`
+  has AdministratorAccess = the only critical finding). Account-level S3 Block Public Access
+  is not configured (warning). Brute-force = >= 30 failures in 10 min in the app's login logs
+  AND a failure ratio >= 50% (Locust's typos from its pod IP are ~5%, measured 111 / 2279).
+  Prometheus counts are a lower bound. Trivy runs as `aquasec/trivy:0.76.2` in Docker,
+  cached by digest in `.cache/trivy/`. **web:v1 = verdict warn** (0 CRITICAL, Debian 13.7 not
+  EOSL, 2 fixable HIGH out of 215). Vetoes: an image with verdict "block" (EOSL or fixable
+  CRITICAL) may not be scaled up (rollback instead), and nothing may roll back to one.
+- **decision.py (rules):** priority block_ip > rollback/replace_node/restart_pod > scale up >
+  cost scale-down > wait. needed_pods = ceil(demand / 36.4). Beyond the server's 4 pods it
+  proposes scale_nodes +1, or waits if web is pinned to the server (experiments). It never
+  scales on CPU alone. Scale-up needs 2 passes unless p95 > SLA. No scale-down within 10 min
+  of a scale-up or while demand rises. The veto is applied last. Reasons give demand, p95,
+  needed vs plannable pods, $/h delta and disruption; forecast/twin are reported as "not
+  available" (Days 5–6); rl/hybrid fall back to rules (Day 7).
+- **loop.py** is the only agent file that imports `core.actions`, and only `execute` /
+  `get_state` (tested). Verify after 60 s: a scale_pods that clearly worsened things is
+  reverted by the verifier (status `rolled_back`); other actions are flagged for a human.
+- `pods_per_worker = 4` is an ASSUMPTION until measured on Day 8.
+- target-app **v1.1** built and tested locally (blocklist + async `/health`), **not pushed**
+  (Docker Hub login expired) and **not deployed**. Rollout: `target-app/web-v1.1-patch.yaml`.
+  Async alone does not keep `/health` fast under CPU overload (GIL), measured.
+- Crash-loop detection time varies 12–40 s.
 
 ## Python environment
 
