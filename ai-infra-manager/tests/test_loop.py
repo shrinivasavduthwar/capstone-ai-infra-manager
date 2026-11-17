@@ -102,6 +102,20 @@ def test_wait_is_not_sent_to_actions(env):
     assert st["decision"].action == "wait" and st["action"] is None
 
 
+def test_autonomous_rollback_is_not_reproposed_on_the_next_pass(env):
+    w = env["world"]
+    w.observation, now = obs("crash_loop_new_image")
+    lp, clock = env["make"]("autonomous")
+    clock["t"] = now
+    assert lp.run_once()["action"]["status"] == "success"
+    clock["t"] = now + timedelta(seconds=30)
+    st = lp.run_once()                                   # same open finding, same observation
+    assert st["decision"].action != "rollback"
+    rec = next(c for c in st["details"]["considered"] if c["action"] == "rollback")
+    assert "already executed" in rec["why_not"]
+    assert [c[0] for c in env["calls"]].count("rollback") == 1
+
+
 def test_crash_loop_is_persisted_and_rollback_recommended(env):
     w = env["world"]
     w.observation, now = obs("crash_loop_new_image")

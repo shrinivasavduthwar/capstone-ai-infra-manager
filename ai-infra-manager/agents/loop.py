@@ -189,6 +189,7 @@ class Loop:
         r = self.execute(d.action, d.params, requested_by="agent", decision_id=st["decision_id"],
                          mode=self.mode, dry_run=self.dry_run)
         if r.status == "success":
+            self.decider.note_executed(st["details"]["chosen_key"], st["now"])   # no repeat for the same finding
             self.pending.append({"action_id": r.action_id, "action": r.action, "params": r.params,
                                  "at": st["now"], "before": dict(st["demand"]),
                                  "replicas_before": st["state"].get("replicas_spec")})

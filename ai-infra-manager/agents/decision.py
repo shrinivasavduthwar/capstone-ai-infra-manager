@@ -28,10 +28,12 @@ within 10 min of a scale-up, nor while demand is rising.
 The security veto is applied last.
 """
 
+import json
 import math
 from datetime import datetime, timedelta, timezone
 
 from agents.cost import needed_pods
+from core import cooldown
 from core.config import settings
 from core.schemas import Decision
 
@@ -70,6 +72,7 @@ class DecisionAgent:
         self.mode = mode or settings.mode
         self.history: list[dict] = []          # {"ts", "kind"} of chosen scale decisions
         self.pending_up: datetime | None = None
+        self.executed: dict[str, datetime] = {}  # key -> when it was executed successfully (loop tells us)
 
     # ---------------- capacity model ----------------
 
@@ -211,6 +214,36 @@ class DecisionAgent:
             cand["why_not"] = "already at or below that replica count"
         return cand
 
+    # ---------------- already executed for the same finding ----------------
+
+    @staticmethod
+    def key(c: dict) -> str:
+        """Same action + params + the finding(s) it is for. Capacity-model candidates have no finding."""
+        return json.dumps([c["action"], c.get("params") or {}, sorted(c.get("for_failures") or [])], sort_keys=True)
+
+    @staticmethod
+    def repeat_window(c: dict, spec: int | None) -> int:
+        if c["action"] == "block_ip":                      # the block itself lasts its TTL
+            return int((c.get("params") or {}).get("ttl_minutes", 0)) * 60
+        return cooldown.rule(c["action"], c.get("params"), spec)[1]
+
+    def note_executed(self, key: str, now: datetime) -> None:
+        """Called by the loop after a SUCCESSFUL execution (not for recommendations or refusals)."""
+        self.executed[key] = now
+
+    def skip_repeats(self, cands: list[dict], spec: int | None, now: datetime) -> None:
+        """Day 4 live (d, e, f): the same restart_pod / replace_node / block_ip was proposed again
+        while its finding was still open; actions.py refused it, but it added audit rows."""
+        for c in cands:
+            if c["action"] == "wait" or c.get("why_not") or c.get("source") == "capacity model":
+                continue
+            done = self.executed.get(self.key(c))
+            window = self.repeat_window(c, spec)
+            if done is not None and (now - done).total_seconds() < window:
+                c["why_not"] = (f"already executed at {done:%H:%M:%S} for the same finding; "
+                                f"not proposed again within {window} s")
+        self.executed = {k: t for k, t in self.executed.items() if now - t < timedelta(hours=2)}
+
     # ---------------- choose ----------------
 
     def decide(self, inp: dict, now: datetime | None = None) -> tuple[Decision, dict]:
@@ -219,6 +252,7 @@ class DecisionAgent:
         if self.policy in ("rl", "hybrid"):
             policy_note = f"policy '{self.policy}' is not available until Day 7; used the rules"
         cands = self.candidates(inp, now)
+        self.skip_repeats(cands, inp["state"].get("replicas_spec"), now)
         usable = [c for c in cands if c["action"] != "wait" and not c.get("why_not") and c.get("confidence", 0) >= 0.5]
         usable.sort(key=lambda c: (PRIORITY[c["kind"]], -c["confidence"]))
         chosen = usable[0] if usable else None
@@ -252,7 +286,7 @@ class DecisionAgent:
                 self.pending_up = None
         decision = Decision(action=chosen["action"], params=chosen["params"], reasons=reasons, simulated=None,
                             policy="rules", mode=self.mode, ts=now)
-        details = {"chosen_source": chosen["source"], "veto": veto,
+        details = {"chosen_source": chosen["source"], "veto": veto, "chosen_key": self.key(chosen),
                    "considered": [{"source": c["source"], "action": c["action"], "params": c.get("params", {}),
                                    "confidence": c.get("confidence"), "why_not": c.get("why_not")} for c in cands]}
         return decision, details

@@ -153,6 +153,49 @@ def test_recovery_rollback_beats_scaling():
     assert d.action == "rollback" and details["chosen_source"] == "recovery"
 
 
+RESTART = {"action": "restart_pod", "params": {"pod": "web-56989f56cf-5knjn"}, "confidence": 0.8,
+           "reasons": ["evicted"], "for_failures": ["evicted_disk_full:web-56989f56cf-5knjn"]}
+
+
+def test_executed_action_is_not_proposed_again_for_the_same_finding():
+    # live 2026-11-17 d: restart_pod of the evicted pod was proposed again 30 s later
+    agent = dec.DecisionAgent()
+    first, details = decide(inputs(recovery=[RESTART]), agent, T0)
+    assert first.action == "restart_pod"
+    agent.note_executed(details["chosen_key"], T0)
+    again, details = decide(inputs(recovery=[RESTART]), agent, T0 + timedelta(seconds=30))
+    assert again.action == "wait"
+    assert any("already executed" in (c["why_not"] or "") for c in details["considered"] if c["source"] == "recovery")
+    later, _ = decide(inputs(recovery=[RESTART]), agent, T0 + timedelta(seconds=125))   # recovery window 120 s
+    assert later.action == "restart_pod"
+
+
+def test_a_new_finding_is_not_blocked_by_an_earlier_one():
+    agent = dec.DecisionAgent()
+    _, details = decide(inputs(recovery=[RESTART]), agent, T0)
+    agent.note_executed(details["chosen_key"], T0)
+    other = {**RESTART, "params": {"pod": "web-x-1"}, "for_failures": ["crash_loop:web-x-1"]}
+    d, _ = decide(inputs(recovery=[other]), agent, T0 + timedelta(seconds=30))
+    assert d.action == "restart_pod" and d.params == {"pod": "web-x-1"}
+
+
+def test_recommendations_do_not_suppress_repeats():
+    agent = dec.DecisionAgent(mode="recommend")
+    decide(inputs(recovery=[RESTART]), agent, T0)                       # never note_executed
+    d, _ = decide(inputs(recovery=[RESTART]), agent, T0 + timedelta(seconds=30))
+    assert d.action == "restart_pod"
+
+
+def test_block_ip_not_reproposed_while_the_block_lasts():
+    agent = dec.DecisionAgent()
+    _, details = decide(inputs(security=[BLOCK]), agent, T0)
+    agent.note_executed(details["chosen_key"], T0)
+    d, _ = decide(inputs(security=[BLOCK]), agent, T0 + timedelta(minutes=10))
+    assert d.action == "wait"
+    d, _ = decide(inputs(security=[BLOCK]), agent, T0 + timedelta(minutes=31))     # ttl 30 min
+    assert d.action == "block_ip"
+
+
 def test_recovery_wait_and_low_confidence_are_ignored():
     weak = {"action": "restart_pod", "params": {}, "confidence": 0.3, "reasons": ["maybe"]}
     d, _ = decide(inputs(recovery=[weak, {"action": "wait", "params": {}, "confidence": 0.8, "reasons": []}]))
