@@ -44,3 +44,14 @@
 2026-11-17T17:19:57Z,locust,stopped
 2026-11-17T17:19:57Z,e,scenario e done; loop and Locust stopped
 2026-11-17T17:20:00Z,e,human: scale_nodes -1 i-024bd225e4efe9c4d via core.actions (drain + terminate with decrement)
+2026-11-17T17:20:58Z,f,scenario f: brute-force -> block_ip, 403, TTL expiry
+2026-11-17T17:20:58Z,f,probe started (42 min)
+2026-11-17T17:20:59Z,f,loop autonomous started pid 86138 for 42 min
+2026-11-17T17:22:14Z,f,FAULT brute-force start
+2026-11-17T17:22:17Z,f,FAULT brute-force command finished
+2026-11-17T17:22:30Z,f,probe restarted after path fix (40 min); the first start failed
+2026-11-17T18:00:05Z,loop,stopped pid 86138
+2026-11-17T18:00:05Z,f,scenario f done; loop and probe stopped
+2026-11-17T18:00:07Z,cleanup,Locust patch, taint and label removed
+2026-11-17T18:00:19Z,cleanup,human: scale_nodes -1 i-09960e6f573b1c3f0 (ASG 1 -> 0)
+2026-11-17T18:00:20Z,cleanup,faults.sh reset: web v1.1 x3

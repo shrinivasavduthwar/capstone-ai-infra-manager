@@ -249,6 +249,22 @@ with 0 ready pods, longest 165 s.
   starts a pass after the `--minutes` limit. To wait for a run, use `kill -0 <pid>`, not
   `pgrep -f 'agents.loop ...'` (that pattern also matches the waiting shell itself).
 
+## Day 4 live tests (autonomous, 2026-11-17)
+
+`experiments/results/day4_live.md` (+ `day4_<a..f>.jsonl`, `day4_events.csv`). web v1.1, readiness
+3 s, a tainted load-generator worker for Locust. All six scenarios ran; the verifier never reverted.
+- a: pods 3→4, node +1, pods →8; down 8→2 and node −1 with hysteresis. **p95 stayed above the
+  SLA under the ramp**: the Service balances connections, and keep-alive connections opened before
+  the worker existed kept 82 % of the traffic on the saturated server. The 120 s cooldown refused
+  15 scale proposals.
+- b: rollback 9 s after a broken deploy (first run found a 2nd-rollback bug, fixed + re-run).
+- c: rollback 35 s after the first OOMKilled. d: evicted pod cleaned up (ReplicaSet had replaced it).
+- e: replace_node 81 s after stop-node; 5/5 after 2 min 21 s (Day 3 without the agent: 6 min 13 s).
+- f: block_ip 21 s after the attack; ConfigMap reaches pods in 15–82 s; expiry exact (1 s).
+  block_ip trusts X-Forwarded-For (limitation).
+- Live tests need `experiments/day4_live.sh` (loop/locust/event/status); start faults in the
+  FOREGROUND: a background job inside `wsl bash -c` is killed when that session exits.
+
 ## Python environment
 
 Use `uv` (`~/.local/bin/uv` in WSL) for a Python **3.12** venv (WSL's system Python is
