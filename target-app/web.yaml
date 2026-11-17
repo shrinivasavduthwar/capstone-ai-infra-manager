@@ -62,7 +62,8 @@ spec:
               path: /health
               port: http
             periodSeconds: 5
-            timeoutSeconds: 1     # strict: a busy pod leaves the Service after ~15 s
+            timeoutSeconds: 3     # was 1 until 2026-11-17: on a saturated server ALL pods failed it at
+                                  # once (night2: 960 s with 0 ready pods). A busy pod still leaves after ~15 s.
             failureThreshold: 3
           livenessProbe:          # tolerant: restart only a really stuck pod (overload1 lesson)
             httpGet:
