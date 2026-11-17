@@ -30,7 +30,7 @@ COMMANDS_UNISOLATE=(
   "kubectl -n loadgen patch deploy replica-cycler --type json -p '$UNPIN'"
   "kubectl apply -f loadgen.yaml   # resets Locust env/resources and the cycler settings"
   "kubectl -n loadgen scale deploy/locust deploy/replica-cycler --replicas=0"
-  "../../target-app/faults.sh reset   # web v1 x3"
+  "../../target-app/faults.sh reset   # web v1.1 x3"
 )
 
 case "${1:-}" in

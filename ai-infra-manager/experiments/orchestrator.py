@@ -7,6 +7,8 @@ plus the replica cycler (2-6, every 10-20 min) for OVERLOAD_MINUTES, then stop.
 Phase "night": Locust `mixed_night2` (peaks from NODE_CAPACITY_RPS / USERS_PER_RPS, i.e. the
 measured capacity) + cycler every 20-40 min for NIGHT_MINUTES; demo Events logged every
 minute; partial results saved every SAVE_EVERY_MINUTES; Locust and cycler get STOP_AT.
+Phase "trace" (Night 3): replay a real traffic trace (Locust LOAD_SHAPE=trace) for TRACE_MINUTES
+against WEB_REPLICAS fixed web pods, cycler off; same ticks, Events, partial saves and STOP_AT.
 Always ends (also on errors or SIGTERM) with Locust and the cycler at 0 and web at 3.
 
 Results: JSON lines on stdout (pod log), ConfigMap loadgen/capacity-results, and S3 via
@@ -43,6 +45,9 @@ NIGHT_MINUTES = float(os.getenv("NIGHT_MINUTES", "660"))
 NIGHT_SEED = int(os.getenv("NIGHT_SEED", "11"))
 STOP_GRACE_MINUTES = float(os.getenv("STOP_GRACE_MINUTES", "10"))   # Locust/cycler STOP_AT after the end
 SAVE_EVERY_MINUTES = float(os.getenv("SAVE_EVERY_MINUTES", "30"))
+TRACE_MINUTES = float(os.getenv("TRACE_MINUTES", "720"))          # Night 3: 12 compressed days x 60 min
+TRACE_OFFSET_SECONDS = int(os.getenv("TRACE_OFFSET_SECONDS", "0"))  # start this far into the schedule (test runs)
+WEB_REPLICAS = int(os.getenv("WEB_REPLICAS", "8"))                 # fixed for the trace run (no autoscaling)
 CM_MAX_CHARS = 180_000          # per file in the ConfigMap (1 MiB total limit); S3 gets full files
 SLA = 0.30
 SAMPLE_SECONDS = 15
@@ -281,13 +286,15 @@ def log_new_events():
             last=e.get("lastTimestamp") or e.get("eventTime"), message=(e.get("message") or "")[:200])
 
 
-def tick_loop(phase, minutes, save_every_minutes=None, extra=None):
+def tick_loop(phase, minutes, save_every_minutes=None, extra=None, by_node=None):
     """Every 60 s: one Prometheus snapshot + new demo Events. Optionally save partial results."""
     end, next_save = time.time() + minutes * 60, time.time() + (save_every_minutes or 0) * 60
     while time.time() < end:
         try:
             row = {"time": now(), "phase": phase}
             row.update({k: prom(q) for k, q in Q.items() if k not in ("errors_5xx",)})
+            for name, q in (by_node or {}).items():
+                row[name] = prom_by(q, "node")
             log(event=f"{phase}_tick", **{k: (round(v, 4) if isinstance(v, float) else v)
                                           for k, v in row.items() if k != "time"})
         except Exception as e:
@@ -336,6 +343,42 @@ def night():
     log(event="night_end")
 
 
+def prom_by(query, label):
+    """{label value: number} for a vector query (e.g. web pods per node)."""
+    url = f"{PROM}/api/v1/query?" + urllib.parse.urlencode({"query": query})
+    with urllib.request.urlopen(url, timeout=10) as resp:
+        return {r["metric"].get(label, "?"): float(r["value"][1]) for r in json.loads(resp.read())["data"]["result"]}
+
+
+def trace():
+    """Night 3: replay a real traffic trace (Locust LOAD_SHAPE=trace, users paced at 1 req/s, so
+    users = offered req/s) against a FIXED number of web pods spread over the server and one web
+    worker; no cycler, no autoscaling. Locust gets TRACE_START (absolute, survives a pod restart)
+    and STOP_AT. The offered load is in Locust's "target" lines and in the trace file; the agents
+    never see it."""
+    start_delay = 90                                              # time for Locust to start
+    trace_start = int(time.time() + start_delay - TRACE_OFFSET_SECONDS)
+    stop_at = int(time.time() + start_delay + TRACE_MINUTES * 60 + STOP_GRACE_MINUTES * 60)
+    log(event="trace_plan", minutes=TRACE_MINUTES, web_replicas=WEB_REPLICAS, offset_s=TRACE_OFFSET_SECONDS,
+        trace_start=trace_start, trace_start_utc=datetime.fromtimestamp(trace_start, timezone.utc).isoformat(),
+        stop_at=stop_at, stop_at_utc=datetime.fromtimestamp(stop_at, timezone.utc).isoformat())
+    scale("loadgen", "replica-cycler", 0)                         # cycler off for this run
+    scale("demo", "web", WEB_REPLICAS)
+    wait_ready("demo", "web", WEB_REPLICAS, timeout=300)
+    log(event="web_pods_by_node", **prom_by('count by (node) (kube_pod_info{namespace="demo",pod=~"web-.*"})', "node"))
+    set_env("loadgen", "locust", "locust", {"LOAD_SHAPE": "trace", "WAIT_MODE": "throughput",
+                                             "TRACE_FILE": "/mnt/locust/trace.json", "TRACE_START": trace_start,
+                                             "SPAWN_RATE": 20, "RECONNECT_EVERY": 20, "STOP_AT": stop_at})
+    scale("loadgen", "locust", 1)
+    wait_ready("loadgen", "locust", 1)
+    while time.time() < trace_start + TRACE_OFFSET_SECONDS:
+        time.sleep(5)
+    log(event="trace_start")
+    tick_loop("trace", TRACE_MINUTES, save_every_minutes=SAVE_EVERY_MINUTES,
+              by_node={"web_pods": 'count by (node) (kube_pod_info{namespace="demo",pod=~"web-.*"})'})
+    log(event="trace_end")
+
+
 def pod_logs(label):
     """Full log of the running pod with app=<label> in loadgen ('' if none)."""
     try:
@@ -378,6 +421,8 @@ def main():
             overload(results, samples)
         if "night" in PHASES:
             night()
+        if "trace" in PHASES:
+            trace()
     except BaseException as e:                           # includes SIGTERM / deadline
         status = f"stopped: {type(e).__name__}: {e}"
         log(event="error", error=status)

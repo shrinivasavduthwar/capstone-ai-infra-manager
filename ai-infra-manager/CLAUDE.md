@@ -277,8 +277,26 @@ Results: `experiments/results/day5_ml.md`. Models are git-ignored (`ml/models/*`
   max(current demand, forecast peak - validation MAE). Early warning is weak (see day5_ml.md).
 - `ml/anomaly.py`: Isolation Forest v2 + a range check learned from clean data; the range check
   does the detecting. Anomaly score is evidence in reasons only; it never triggers an action.
-- torch 2.15.0 came from PyPI (CUDA build, ~5.7 GB venv); it runs CPU-only. The CPU wheel index
-  (`https://download.pytorch.org/whl/cpu`) would be smaller.
+- torch is the CPU-only wheel 2.15.0+cpu (reinstalled 2026-11-18: venv 5.7 GB -> 1.4 GB; Day 5 results
+  unchanged). Install: `uv pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0`.
+
+## Night 3: trace replay without saturation (planned 2026-11-18)
+
+- Workload: real Wikimedia de.wikipedia hourly pageviews (CC0), 12 different days compressed to
+  60 min each = 12 h, + a flash sale at 12:30 trace time every day; max 302 req/s
+  (`experiments/traces/`, README there). Locust `LOAD_SHAPE=trace`, `WAIT_MODE=throughput`
+  (1 request/s per user, so users = offered req/s and a slower server does not reduce the offered
+  load), `TRACE_START` absolute (a restarted Locust pod continues in place), a `target` log line
+  every 15 s = ground-truth offered load (evaluation only; agents never see it).
+- Setup `experiments/night3.sh setup`: ASG 2 (one load-generator worker, tainted; one web worker),
+  web spread per node, cycler 0. Orchestrator phase `trace`: web fixed at 8 pods, Locust STOP_AT,
+  30-min saves to ConfigMap + S3, hard stop 13 h. No agent loop runs during the night.
+- `RUN=night3test ./experiments/run_incluster.sh start trace --test` (10 min incl. a flash sale),
+  then `RUN=night3 ... start trace`. Morning: `RUN=night3 ./experiments/finish_overload.sh`
+  (collects, takes the full Locust log from S3, exports, `night3.sh undo`, ASG -> 0).
+- Planned evaluation: whole compressed days 8 train / 2 val / 2 test; LSTM (with time-of-day)
+  vs last value, moving average, linear trend, seasonal naive (same time one compressed day
+  earlier); choose on val only, test once.
 
 ## Day 4 live tests (autonomous, 2026-11-17)
 

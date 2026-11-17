@@ -9,7 +9,8 @@ kubernetes==37.0.1
 pytest==9.2.0
 langgraph==1.2.22
 
-# Day 5 ML (torch from PyPI = CUDA build, works CPU-only; the CPU wheel index is smaller)
+# Day 5 ML. torch: install the CPU-only wheel (1.4 GB venv instead of 5.7 GB):
+#   uv pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
 torch==2.15.0
 scikit-learn==1.9.1
 pandas==3.1.1

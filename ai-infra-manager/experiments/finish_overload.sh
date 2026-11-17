@@ -4,7 +4,7 @@
 #   ./experiments/finish_overload.sh            refuses if the Job is still running
 #   ./experiments/finish_overload.sh --force    finish even if the Job is not done (stops it)
 # Steps: collect results -> export the overload window -> data-quality report ->
-#        remove temporary pins -> ASG to 0 via core/actions.py -> web v1 x3 -> verify.
+#        remove temporary pins -> ASG to 0 via core/actions.py -> web v1.1 x3 -> verify.
 set -euo pipefail
 cd "$(dirname "$0")/.."                        # ai-infra-manager/
 RUN=${RUN:-overload1}
@@ -33,8 +33,8 @@ else
 fi
 
 log "3. Export the overload window from Prometheus"
-start=$(jq -r 'select(.event=="overload_start" or .event=="night_start") | .time' "$R/orchestrator_${RUN}.log" | head -1)
-end=$(jq -r 'select(.event=="overload_end" or .event=="night_end" or .event=="safe_state") | .time' "$R/orchestrator_${RUN}.log" | head -1)
+start=$(jq -r 'select(.event=="overload_start" or .event=="night_start" or .event=="trace_start") | .time' "$R/orchestrator_${RUN}.log" | head -1)
+end=$(jq -r 'select(.event=="overload_end" or .event=="night_end" or .event=="trace_end" or .event=="safe_state") | .time' "$R/orchestrator_${RUN}.log" | head -1)
 [[ -n "$start" && -n "$end" ]] || { echo "no overload window in the log"; exit 1; }
 echo "${end%%.*}Z,halt,overload run $RUN ended (from orchestrator log)" | sed 's/+00:00//' >> "$R/collection_log.csv"
 .venv/bin/python -m core.metrics export --start "$start" --end "$end" --out "ml/data/collection_${RUN}.csv"
@@ -44,11 +44,12 @@ log "4. Data-quality report"
   "$R/collection_log.csv" > "$R/collection_${RUN}_report.md"
 sed -n '/## Value ranges/,$p' "$R/collection_${RUN}_report.md"
 
-log "5. Remove temporary scheduling pins, restore loadgen and web v1 x3"
+log "5. Remove temporary scheduling pins, restore loadgen and web v1.1 x3"
 kubectl -n loadgen delete job load-orchestrator --ignore-not-found
 # Clear the fail-safe stop time (the orchestrator does this too) so the next run starts normally.
 kubectl -n loadgen set env deploy/locust STOP_AT- >/dev/null
 kubectl -n loadgen set env deploy/replica-cycler STOP_AT- >/dev/null
+./experiments/night3.sh undo          # Night 3 setup (spread, Locust pin, load-generator label); no-op otherwise
 ./experiments/overload.sh unisolate
 
 log "6. Scale the worker ASG to 0 (drain + terminate + audit via core/actions.py)"

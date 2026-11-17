@@ -85,13 +85,26 @@ def main(csv_path, locust_log, collection_log):
         out.append(f"| {i + 1} | {start:%m-%d %H:%M:%S} | {name} | {s['length'] / 60:.0f} | "
                    f"{actual:.1f}{cut} | {s['strength']} |")
     total = sum(per_shape.values())
-    out += ["", "| shape | segments | minutes | share |", "|---|---|---|---|"]
     counts = Counter(s["shape"] for s in segs)
-    for shape in SHAPES:
-        out.append(f"| {shape} | {counts[shape]} | {per_shape[shape]:.1f} | {per_shape[shape] / total:.0%} |")
-    if "-" not in per_kind:
-        out += ["", "| kind | minutes | share |", "|---|---|---|"]
-        out += [f"| {k} | {m:.1f} | {m / total:.0%} |" for k, m in per_kind.items()]
+    if total > 0:
+        out += ["", "| shape | segments | minutes | share |", "|---|---|---|---|"]
+        for shape in SHAPES:
+            out.append(f"| {shape} | {counts[shape]} | {per_shape[shape]:.1f} | {per_shape[shape] / total:.0%} |")
+        if "-" not in per_kind:
+            out += ["", "| kind | minutes | share |", "|---|---|---|"]
+            out += [f"| {k} | {m:.1f} | {m / total:.0%} |" for k, m in per_kind.items()]
+    else:
+        out.append("(no segments: not a segment-based run)")
+    # Night 3 trace replay: Locust logs the scheduled (offered) req/s once per 15 s step
+    targets = [json.loads(line) for line in open(locust_log) if '"event": "target"' in line]
+    if targets:
+        days = sorted({t["day"] for t in targets if "day" in t})
+        out += ["", "## Trace replay (offered load from Locust's target lines)", "",
+                f"- Target lines: {len(targets)} (steps {targets[0].get('step')}..{targets[-1].get('step')}), "
+                f"compressed days seen: {days}",
+                f"- Offered req/s: min {min(t['rps'] for t in targets):.1f}, "
+                f"max {max(t['rps'] for t in targets):.1f}, "
+                f"flash-sale steps: {sum(1 for t in targets if t.get('flash'))}"]
 
     # Locust's own view (refused connections never reach the app's metrics).
     traffic = [json.loads(line) for line in open(locust_log) if '"traffic"' in line]

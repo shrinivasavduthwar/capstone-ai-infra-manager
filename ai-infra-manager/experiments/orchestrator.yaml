@@ -104,6 +104,9 @@ spec:
             - {name: NIGHT_MINUTES, value: "660"}
             - {name: STOP_GRACE_MINUTES, value: "10"}
             - {name: SAVE_EVERY_MINUTES, value: "30"}
+            - {name: TRACE_MINUTES, value: "720"}          # Night 3 trace phase: 12 compressed days x 60 min
+            - {name: TRACE_OFFSET_SECONDS, value: "0"}
+            - {name: WEB_REPLICAS, value: "8"}             # fixed web pods for the trace run
           resources:
             requests: {cpu: 50m, memory: 64Mi}
             limits: {cpu: 200m, memory: 128Mi}

@@ -4,6 +4,11 @@
 #   RUN=night2 ./experiments/run_incluster.sh start night [--test]
 #                                   night: mixed_night2 for 11 h, hard stop 12 h
 #                                   --test: 10 min, Locust/cycler STOP_AT after 7 min
+#   RUN=night3 ./experiments/run_incluster.sh start trace [--test]
+#                                   trace: replay experiments/traces/night3_trace.json for 12 h
+#                                   (WEB_REPLICAS fixed, cycler off), hard stop 13 h
+#                                   --test: 10 min from just before day 1's flash sale, STOP_AT after 7 min
+#                                   (run ./experiments/night3.sh setup first)
 #   ./experiments/run_incluster.sh status
 #   ./experiments/run_incluster.sh collect          save logs + results into experiments/results/
 # Only `start` and `collect` need the laptop; the run itself is fully in-cluster.
@@ -13,16 +18,19 @@ LOG=results/collection_log.csv
 record() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ),$1,${2:-}" | tee -a "$LOG"; }
 RUN=${RUN:-overload1}
 MODE=overload; TEST=false
-for a in "${@:2}"; do case "$a" in night) MODE=night ;; --test) TEST=true ;; *) echo "unknown option $a"; exit 1 ;; esac; done
-URL_HOURS=6; [[ $MODE == night ]] && URL_HOURS=14
+for a in "${@:2}"; do case "$a" in night) MODE=night ;; trace) MODE=trace ;; --test) TEST=true ;; *) echo "unknown option $a"; exit 1 ;; esac; done
+URL_HOURS=6; [[ $MODE == night ]] && URL_HOURS=14; [[ $MODE == trace ]] && URL_HOURS=15
 
 case "${1:-}" in
   start)
     kubectl -n loadgen delete job load-orchestrator --ignore-not-found --wait=true
     kubectl -n loadgen delete configmap capacity-results --ignore-not-found
-    for f in locustfile cycler orchestrator; do
+    for f in cycler orchestrator; do
       kubectl -n loadgen create configmap "$f" --from-file="$f.py" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
     done
+    # the Night 3 replay schedule travels with the locustfile (mounted at /mnt/locust/trace.json)
+    kubectl -n loadgen create configmap locustfile --from-file=locustfile.py \
+      --from-file=trace.json=traces/night3_trace.json --dry-run=client -o yaml | kubectl apply -f - >/dev/null
     # Write-only pre-signed S3 URLs (6 h) for exactly these objects; no AWS keys in the cluster.
     (cd .. && .venv/bin/python - "$RUN" "$URL_HOURS") > /tmp/orchestrator-urls.json <<'PY'
 import json, sys, boto3
@@ -37,7 +45,23 @@ PY
     kubectl -n loadgen create secret generic orchestrator-upload --from-file=urls.json=/tmp/orchestrator-urls.json \
       --dry-run=client -o yaml | kubectl apply -f - >/dev/null
     rm -f /tmp/orchestrator-urls.json
-    if [[ $MODE == night ]]; then
+    if [[ $MODE == trace ]]; then
+      if $TEST; then
+        sed -e 's/value: "capacity,overload"/value: "trace"/' \
+            -e 's/activeDeadlineSeconds: 18000/activeDeadlineSeconds: 1800/' \
+            -e 's/name: TRACE_MINUTES, value: "720"/name: TRACE_MINUTES, value: "10"/' \
+            -e 's/name: TRACE_OFFSET_SECONDS, value: "0"/name: TRACE_OFFSET_SECONDS, value: "1650"/' \
+            -e 's/name: STOP_GRACE_MINUTES, value: "10"/name: STOP_GRACE_MINUTES, value: "-3"/' \
+            -e 's/name: SAVE_EVERY_MINUTES, value: "30"/name: SAVE_EVERY_MINUTES, value: "3"/' \
+            orchestrator.yaml | kubectl apply -f -
+        record start "orchestrator trace TEST run $RUN (10 min from day 1 11:00 trace time incl. the flash sale, STOP_AT after 7 min)"
+      else
+        sed -e 's/value: "capacity,overload"/value: "trace"/' \
+            -e 's/activeDeadlineSeconds: 18000/activeDeadlineSeconds: 46800/' \
+            orchestrator.yaml | kubectl apply -f -
+        record start "orchestrator trace run $RUN: Wikimedia de.wikipedia 12 days x 60 min, web 8 fixed, cycler off (in-cluster, hard stop 13 h)"
+      fi
+    elif [[ $MODE == night ]]; then
       if $TEST; then
         sed -e 's/value: "capacity,overload"/value: "night"/' \
             -e 's/activeDeadlineSeconds: 18000/activeDeadlineSeconds: 1800/' \
@@ -66,7 +90,7 @@ PY
     kubectl -n loadgen get job load-orchestrator -o jsonpath='job: active={.status.active} succeeded={.status.succeeded} failed={.status.failed} started={.status.startTime}{"\n"}'
     kubectl -n loadgen get pods -o wide --no-headers | awk '{print "  ", $1, $3, $7}'
     kubectl -n demo get deploy web --no-headers | awk '{print "   web", $2}'
-    kubectl -n loadgen logs job/load-orchestrator --tail=400 2>/dev/null | jq -r 'select(.event != "sample" and .event != "overload_tick" and .event != "night_tick") | "\(.time[11:19]) \(.event) \(del(.time, .event) | tostring)"' | tail -n 12
+    kubectl -n loadgen logs job/load-orchestrator --tail=400 2>/dev/null | jq -r 'select(.event != "sample" and .event != "overload_tick" and .event != "night_tick" and .event != "trace_tick") | "\(.time[11:19]) \(.event) \(del(.time, .event) | tostring)"' | tail -n 12
     echo "--- last sample"
     kubectl -n loadgen logs job/load-orchestrator --tail=5 2>/dev/null | tail -n 1 ;;
   collect)
@@ -78,7 +102,12 @@ PY
     for k in locust cycler; do
       kubectl -n loadgen get configmap capacity-results -o json | jq -r --arg k "$k.log" '.data[$k] // empty' > "results/${k}_${RUN}.log"
     done
-    grep -E '"(capacity_result|overload_plan|overload_start|overload_end|night_plan|night_start|night_end|safe_state|orchestrator_end|error)"' \
+    # The ConfigMap keeps only the last 180k characters of big files: take the full Locust log
+    # (Night 3: one "target" line per 15 s) from S3 when it is there.
+    bucket=$(cd .. && .venv/bin/python -c 'from core.config import settings; print(settings.audit_bucket)')
+    aws s3 cp "s3://$bucket/experiments/$RUN/locust.log" "results/locust_${RUN}.log" --only-show-errors \
+      && echo "locust.log from S3: $(wc -l < "results/locust_${RUN}.log") lines" || echo "locust.log: ConfigMap copy kept"
+    grep -E '"(capacity_result|overload_plan|overload_start|overload_end|night_plan|night_start|night_end|trace_plan|trace_start|trace_end|web_pods_by_node|safe_state|orchestrator_end|error)"' \
       "results/orchestrator_${RUN}.log" | jq -c 'del(.time) + {t: .time}' 2>/dev/null || true
     ls -l results/*_"${RUN}"* ;;
   *) sed -n '2,6p' "$0"; exit 1 ;;

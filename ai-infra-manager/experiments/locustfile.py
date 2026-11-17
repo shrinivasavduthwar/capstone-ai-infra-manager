@@ -14,6 +14,9 @@ the LOAD_SHAPE environment variable:
   spikes       BASE+30% of the range, with a 2-minute burst to PEAK every 6 minutes
   mixed_overload  like mixed_night but 10-25 min segments, mostly spikes and ramps,
                meant to run with PEAK_USERS above the measured capacity
+  trace        Night 3: replay experiments/traces/night3_trace.json (real Wikimedia pageviews,
+               compressed days, flash sale) from TRACE_START; WAIT_MODE=throughput makes each user
+               send 1 request/s so users = offered req/s; logs a "target" line every 15 s
   step         capacity test: STEP_START users, +STEP_USERS every STEP_SECONDS, up to
                MAX_USERS (then holds). Each step is printed as one JSON line.
 
@@ -34,7 +37,7 @@ from datetime import datetime, timezone
 
 from collections import Counter
 
-from locust import HttpUser, LoadTestShape, between, events, task
+from locust import HttpUser, LoadTestShape, between, constant_throughput, events, task
 
 SHAPE = os.getenv("LOAD_SHAPE", "steady")
 BASE = int(os.getenv("BASE_USERS", "5"))
@@ -51,6 +54,10 @@ NORMAL_PEAK = int(os.getenv("NORMAL_PEAK_USERS", "150"))
 NIGHT_MINUTES = float(os.getenv("NIGHT_MINUTES", "660"))
 STOP_AT = float(os.getenv("STOP_AT", "0"))     # UTC epoch: from then on 0 users (fail-safe), 0 = off
 RECONNECT_EVERY = int(os.getenv("RECONNECT_EVERY", "20"))   # requests per connection, 0 = keep-alive forever
+# trace replay (Night 3): offered req/s from a schedule file, users paced at 1 request/s each
+TRACE_FILE = os.getenv("TRACE_FILE", "/mnt/locust/trace.json")
+TRACE_START = float(os.getenv("TRACE_START", "0"))   # UTC epoch of schedule step 0 (survives pod restarts)
+WAIT_MODE = os.getenv("WAIT_MODE", "think")           # think = 0.5-2 s between requests; throughput = 1 req/s per user
 
 DEMO_USERS = [("alice", "alice123"), ("bob", "bob123"), ("carol", "carol123")]
 TRAFFIC = {"requests": 0, "failures": 0, "errors": Counter()}
@@ -70,7 +77,9 @@ def should_reconnect(requests_done: int, every: int = RECONNECT_EVERY) -> bool:
 
 
 class WebUser(HttpUser):
-    wait_time = between(0.5, 2.0)
+    # throughput: each user starts one task (= one request) per second while answers take < 1 s,
+    # so users = offered req/s and a slower server does NOT reduce the offered load (open-loop-like)
+    wait_time = constant_throughput(1.0) if WAIT_MODE == "throughput" else between(0.5, 2.0)
     requests_done = 0
 
     def done_one(self):
@@ -182,6 +191,21 @@ def log_event(**fields):
     print(json.dumps(fields), flush=True)
 
 
+def load_trace(path=TRACE_FILE):
+    with open(path) as f:
+        return json.load(f)
+
+
+def trace_target(trace: dict, seconds: float) -> tuple[float | None, int]:
+    """Offered req/s `seconds` after step 0 (linear between the 15 s points); None after the end."""
+    step, rps = trace["step_s"], trace["target_rps"]
+    k = int(seconds // step)
+    if seconds < 0 or k >= len(rps) - 1:
+        return (None, k) if k >= len(rps) - 1 else (rps[0], 0)
+    frac = (seconds - k * step) / step
+    return rps[k] + (rps[k + 1] - rps[k]) * frac, k
+
+
 class Shape(LoadTestShape):
     def __init__(self):
         super().__init__()
@@ -228,6 +252,27 @@ class Shape(LoadTestShape):
             log_event(event="schedule_done")
         return level(0.5, 0.5, NORMAL_BASE, NORMAL_PEAK)
 
+    def trace_users(self):
+        """Night 3 replay. Position from the absolute TRACE_START, so a restarted Locust pod
+        continues where the schedule is. Logs the target once per 15 s step (ground truth)."""
+        if self.plan is None:
+            self.plan = load_trace()
+            log_event(event="trace_plan", source=self.plan["source"], licence=self.plan["licence"],
+                      days=self.plan["days"], day_minutes=self.plan["day_minutes"], steps=len(self.plan["target_rps"]),
+                      trace_start=TRACE_START, flash=self.plan["flash"])
+        rps, k = trace_target(self.plan, time.time() - TRACE_START)
+        if rps is None:
+            if self.plan_index != -2:
+                self.plan_index = -2
+                log_event(event="schedule_done", step=k)
+            return 0
+        if k != self.plan_index:
+            self.plan_index = k
+            per_day = self.plan["day_minutes"] * 60 // self.plan["step_s"]
+            log_event(event="target", step=k, day=k // per_day, pos=round((k % per_day) / per_day, 4),
+                      rps=self.plan["target_rps"][k], flash=self.plan["flash_rps"][k] > 0)
+        return max(1, round(rps))
+
     def new_segment(self, now):
         overload = SHAPE == "mixed_overload"
         self.segment = {
@@ -246,6 +291,8 @@ class Shape(LoadTestShape):
                 self.stopped = True
                 log_event(event="stop_at_reached", stop_at=STOP_AT)
             return 0, SPAWN_RATE
+        if SHAPE == "trace":
+            return self.trace_users(), SPAWN_RATE
         if SHAPE == "mixed_night2":
             users = self.night2(now)
             if now >= self.noise_until:
