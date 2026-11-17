@@ -1,0 +1,4 @@
+FAULT fill-disk START 2026-11-17T17:02:57Z
+filling /data in pod/web-56989f56cf-5knjn
++ kubectl -n demo exec pod/web-56989f56cf-5knjn -- sh -c dd if=/dev/zero of=/data/fill bs=1M count=250 2>&1 | tail -n 1
+262144000 bytes (262 MB, 250 MiB) copied, 0.299167 s, 876 MB/s

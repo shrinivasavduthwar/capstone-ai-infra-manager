@@ -19,3 +19,19 @@
 2026-11-17T16:47:54Z,b2,loop autonomous started pid 83698 for 8 min
 2026-11-17T16:49:24Z,b2,FAULT broken-deploy start
 2026-11-17T16:49:25Z,b2,FAULT broken-deploy command finished
+2026-11-17T16:56:29Z,reset,faults.sh reset (web v1.1 x3)
+2026-11-17T16:56:31Z,c,scenario c: memory-leak
+2026-11-17T16:56:32Z,locust,steady 30->30 users for 17 min
+2026-11-17T16:56:32Z,c,loop autonomous started pid 84234 for 12 min
+2026-11-17T16:58:02Z,c,FAULT memory-leak start
+2026-11-17T16:59:28Z,c,FAULT memory-leak command finished
+2026-11-17T17:01:21Z,loop,stopped pid 84234
+2026-11-17T17:01:21Z,c,loop stopped early: outcome complete
+2026-11-17T17:01:24Z,reset,faults.sh reset (web v1.1 x3)
+2026-11-17T17:01:26Z,d,scenario d: fill-disk
+2026-11-17T17:01:27Z,locust,steady 30->30 users for 15 min
+2026-11-17T17:01:27Z,d,loop autonomous started pid 84879 for 10 min
+2026-11-17T17:02:57Z,d,FAULT fill-disk start
+2026-11-17T17:02:59Z,d,FAULT fill-disk command finished
+2026-11-17T17:07:31Z,loop,stopped pid 84879
+2026-11-17T17:07:31Z,d,loop stopped early: outcome complete

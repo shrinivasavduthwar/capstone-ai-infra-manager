@@ -1,0 +1,78 @@
+FAULT memory-leak START 2026-11-17T16:58:02Z
++ kubectl -n demo set image deploy/web web=shrinivas02/web:v1-leaky
+deployment.apps/web image updated
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+deployment "web" successfully rolled out
+leak call 1 -> 200
+leak call 2 -> 200
+leak call 3 -> 200
+leak call 4 -> 200
+leak call 5 -> 200
+leak call 6 -> 200
+leak call 7 -> 200
+leak call 8 -> 200
+leak call 9 -> 200
+leak call 10 -> 200
+leak call 11 -> 200
+leak call 12 -> 200
+leak call 13 -> 200
+leak call 14 -> 200
+leak call 15 -> 200
+leak call 16 -> 200
+leak call 17 -> 200
+leak call 18 -> 200
+leak call 19 -> 200
+leak call 20 -> 200
+leak call 21 -> 000
+leak call 22 -> 200
+leak call 23 -> 200
+leak call 24 -> 200
+leak call 25 -> 200
+leak call 26 -> 200
+leak call 27 -> 200
+leak call 28 -> 200
+leak call 29 -> 200
+leak call 30 -> 000
+leak call 31 -> 200
+leak call 32 -> 200
+leak call 33 -> 000
+leak call 34 -> 200
+leak call 35 -> 200
+leak call 36 -> 200
+leak call 37 -> 200
+leak call 38 -> 200
+leak call 39 -> 200
+leak call 40 -> 200
+leak call 41 -> 200
+leak call 42 -> 200
+leak call 43 -> 200
+leak call 44 -> 200
+leak call 45 -> 200
+leak call 46 -> 200
+leak call 47 -> 200
+leak call 48 -> 200
+leak call 49 -> 200
+leak call 50 -> 000
+leak call 51 -> 200
+leak call 52 -> 200
+leak call 53 -> 200
+leak call 54 -> 200
+leak call 55 -> 200
+leak call 56 -> 200
+leak call 57 -> 200
+leak call 58 -> 200
+leak call 59 -> 200
+leak call 60 -> 200
+NAME                   READY   STATUS        RESTARTS      AGE
+web-56989f56cf-5knjn   1/1     Running       0             6s
+web-56989f56cf-5p88l   1/1     Running       0             3s
+web-56989f56cf-qbgpt   1/1     Running       0             9s
+web-5d8c4f4889-lhz48   1/1     Terminating   1 (34s ago)   85s
