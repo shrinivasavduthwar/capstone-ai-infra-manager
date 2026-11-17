@@ -8,3 +8,11 @@ boto3==1.44.3
 kubernetes==37.0.1
 pytest==9.2.0
 langgraph==1.2.22
+
+# Day 5 ML (torch from PyPI = CUDA build, works CPU-only; the CPU wheel index is smaller)
+torch==2.15.0
+scikit-learn==1.9.1
+pandas==3.1.1
+numpy==2.5.5
+joblib==1.6.0
+scipy==1.18.1
