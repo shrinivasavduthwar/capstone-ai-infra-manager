@@ -1,0 +1,3 @@
+FAULT stop-node START 2026-11-17T17:14:08Z
++ aws ec2 stop-instances --instance-ids i-0e95623aaf0cf8b11
+stopped worker i-0e95623aaf0cf8b11 (k8s node name is the instance id)

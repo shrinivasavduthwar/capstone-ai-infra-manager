@@ -35,3 +35,12 @@
 2026-11-17T17:02:59Z,d,FAULT fill-disk command finished
 2026-11-17T17:07:31Z,loop,stopped pid 84879
 2026-11-17T17:07:31Z,d,loop stopped early: outcome complete
+2026-11-17T17:07:44Z,e,scenario e: stop-node of the web worker under load (290 users steady)
+2026-11-17T17:07:45Z,locust,steady 290->290 users for 40 min
+2026-11-17T17:07:45Z,e,loop autonomous started pid 85281 for 30 min
+2026-11-17T17:14:08Z,e,FAULT stop-node start
+2026-11-17T17:14:10Z,e,FAULT stop-node command finished
+2026-11-17T17:19:56Z,loop,stopped pid 85281
+2026-11-17T17:19:57Z,locust,stopped
+2026-11-17T17:19:57Z,e,scenario e done; loop and Locust stopped
+2026-11-17T17:20:00Z,e,human: scale_nodes -1 i-024bd225e4efe9c4d via core.actions (drain + terminate with decrement)
