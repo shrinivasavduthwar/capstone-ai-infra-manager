@@ -72,6 +72,9 @@ class Settings(BaseSettings):
     idle_window_minutes: int = 10          # over-provisioned / idle must hold this long
     idle_node_cpu: float = 0.20            # worker CPU busy below this = idle
     experiment_namespaces: tuple[str, ...] = ("loadgen",)   # nodes running these are never "idle"
+    # A worker labelled (and tainted NoSchedule) capstone/loadgen=true runs only Locust: web
+    # cannot use it, and scale_nodes -1 / replace_node must never remove it.
+    loadgen_node_label: str = "capstone/loadgen"
     price_cache_hours: float = 24.0
 
     # block_ip guardrails. Never block private, loopback, link-local, CGNAT, cluster or VPC

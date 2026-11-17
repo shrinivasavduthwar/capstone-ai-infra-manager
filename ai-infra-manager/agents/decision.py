@@ -133,6 +133,11 @@ class DecisionAgent:
             else:
                 out.update(action="wait", confidence=0.6, disruption=DISRUPTION["wait"],
                            reasons=facts + [pinned, "no useful action: a human must lift the pin or accept the overload"])
+        elif (inp["state"].get("workers_joining") or 0) > 0:
+            out.update(action="wait", confidence=0.6, disruption=DISRUPTION["wait"],
+                       reasons=facts + [f"demand needs {need} pods, more than the {cap['pods']} the nodes can run now",
+                                        f"{inp['state']['workers_joining']} worker(s) requested from the ASG are not "
+                                        "Ready in k3s yet: wait for them, pods follow when they join"])
         elif (inp["state"].get("asg_desired") or 0) < settings.max_nodes:
             delta = node_hourly(inp.get("prices") or {})
             out.update(action="scale_nodes", params={"delta": 1}, confidence=0.8 if urgent else 0.7,

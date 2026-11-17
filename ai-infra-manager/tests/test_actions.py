@@ -98,6 +98,47 @@ def test_scale_nodes_target_instance(params, ok):
     assert (run("scale_nodes", params).status == "success") is ok
 
 
+# ---------- load-generator node (label capstone/loadgen=true) ----------
+
+LOADGEN = {**STATE, "asg_desired": 2, "asg_instances": ["i-gen", "i-web"], "loadgen_nodes": ["i-gen"]}
+
+
+@pytest.mark.parametrize("action,params,ok", [
+    ("scale_nodes", {"delta": -1, "instance_id": "i-gen"}, False),   # never the load generator
+    ("scale_nodes", {"delta": -1, "instance_id": "i-web"}, True),
+    ("scale_nodes", {"delta": -1}, True),                            # emptiest WEB worker is chosen
+    ("replace_node", {"instance_id": "i-gen"}, False),
+    ("replace_node", {"instance_id": "i-web"}, True),
+])
+def test_loadgen_node_is_never_removed_or_replaced(monkeypatch, action, params, ok, fake_world):
+    monkeypatch.setattr(actions, "get_state", lambda action=None: dict(LOADGEN))
+    result = run(action, params)
+    assert (result.status == "success") is ok
+    if not ok:
+        assert "load-generator" in result.message and fake_world["calls"] == []
+
+
+def test_scale_down_refused_when_only_the_loadgen_worker_is_left(monkeypatch, fake_world):
+    only_gen = {**LOADGEN, "asg_desired": 1, "asg_instances": ["i-gen"]}
+    monkeypatch.setattr(actions, "get_state", lambda action=None: only_gen)
+    result = run("scale_nodes", {"delta": -1})
+    assert result.status == "rejected" and "no web worker" in result.message
+
+
+def test_do_scale_nodes_picks_a_web_worker(monkeypatch):
+    class Node:
+        def __init__(self, name):
+            self.metadata = type("M", (), {"name": name})()
+    fake_core = type("C", (), {"list_node": lambda self, label_selector: type("L", (), {
+        "items": [Node("i-gen"), Node("i-web")]})()})()
+    monkeypatch.setattr(actions, "core_api", lambda: fake_core)
+    monkeypatch.setattr(actions, "_pods_on", lambda n: [] if n == "i-gen" else ["p1", "p2"])  # gen is emptier
+    removed = []
+    monkeypatch.setattr(actions, "_remove_worker", lambda node, decrement: removed.append(node) or node)
+    actions.do_scale_nodes({"delta": -1}, LOADGEN)
+    assert removed == ["i-web"]
+
+
 def test_replace_node_obeys_cooldown_and_dry_run(fake_world):
     assert run("replace_node", {"instance_id": "i-1"}, dry_run=True).status == "dry_run"
     add_past_action(fake_world["factory"], 30, action="scale_pods")

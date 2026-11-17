@@ -63,6 +63,18 @@ def check_asg_member(instance_id, state: dict, allow_former: bool = False) -> No
     raise Rejected(f"{instance_id} is not an instance of ASG {settings.asg_name}")
 
 
+def check_not_loadgen(instance_id: str, state: dict) -> None:
+    """The load-generator worker (label capstone/loadgen=true) runs Locust, not web: removing or
+    replacing it would stop the experiment, so agents and humans may not do it via actions."""
+    if instance_id in state.get("loadgen_nodes", []):
+        raise Rejected(f"{instance_id} is the load-generator node ({settings.loadgen_node_label}=true); "
+                       "it is never removed or replaced by actions")
+
+
+def removable_workers(state: dict) -> list[str]:
+    return [i for i in state["asg_instances"] if i not in state.get("loadgen_nodes", [])]
+
+
 def check_guardrails(action: str, params: dict, state: dict) -> None:
     """Raise Rejected if the request breaks a rule. `state` is the current cluster state."""
     if action not in ALLOWED_ACTIONS:
@@ -90,10 +102,15 @@ def check_guardrails(action: str, params: dict, state: dict) -> None:
             if delta != -1:
                 raise Rejected("instance_id is only used with delta=-1 (which worker to remove)")
             check_asg_member(params["instance_id"], state)
+            check_not_loadgen(params["instance_id"], state)
+        elif delta == -1 and not removable_workers(state):
+            raise Rejected("no web worker to remove: the only ASG worker(s) are load generators "
+                           f"({', '.join(state.get('loadgen_nodes', []))})")
     elif action == "replace_node":
         if "instance_id" not in params:
             raise Rejected("replace_node needs instance_id")
         check_asg_member(params["instance_id"], state, allow_former=True)
+        check_not_loadgen(params["instance_id"], state)
     elif action == "restart_pod":
         pod = params.get("pod")
         if pod is not None and not (isinstance(pod, str) and pod.startswith(f"{DEP}-")):
@@ -220,7 +237,13 @@ def get_state(action: str | None = None) -> dict:
         "asg_desired": group["DesiredCapacity"],
         "asg_instances": [i["InstanceId"] for i in group["Instances"]],
         "asg_former_instances": former_asg_instances([i["InstanceId"] for i in group["Instances"]]),
+        "loadgen_nodes": loadgen_nodes(),
     }
+
+
+def loadgen_nodes() -> list[str]:
+    return [n.metadata.name for n in core_api().list_node(
+        label_selector=f"{settings.loadgen_node_label}=true").items]
 
 
 def former_asg_instances(current: list[str]) -> list[str]:
@@ -321,11 +344,11 @@ def do_scale_nodes(params, state):
         asg_client().set_desired_capacity(AutoScalingGroupName=settings.asg_name,
                                           DesiredCapacity=state["asg_desired"] + 1, HonorCooldown=False)
         return f"ASG desired {state['asg_desired']} -> {state['asg_desired'] + 1}"
-    # -1: the given worker, or else the emptiest worker that is in the ASG.
+    # -1: the given worker, or else the emptiest web worker that is in the ASG (never the load generator).
     node = params.get("instance_id")
     if node is None:
         workers = [n.metadata.name for n in core_api().list_node(label_selector="capstone/role=worker").items
-                   if n.metadata.name in state["asg_instances"]]
+                   if n.metadata.name in removable_workers(state)]
         if not workers:
             raise Rejected("no worker node in the ASG to remove")
         node = min(workers, key=lambda n: len(_pods_on(n)))

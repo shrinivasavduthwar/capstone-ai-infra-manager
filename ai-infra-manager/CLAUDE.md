@@ -35,7 +35,11 @@ React + Vite + Recharts, Locust.
    (`scale_nodes delta=-1`, optional `instance_id` so the right worker is removed).
    `replace_node(instance_id)` = drain if still Ready, terminate that exact instance in
    the ASG **without** decrementing desired (the ASG launches a replacement), delete the
-   stale Node object. Only instances of `capstone-workers` are accepted (never the server).
+   stale Node object. Only instances of `capstone-workers` are accepted (never the server),
+   and never the **load-generator worker** (label + NoSchedule taint `capstone/loadgen=true`,
+   runs only Locust during tests): scale_nodes -1 / replace_node on it are rejected and it is
+   not counted as web capacity (`workers_ready` = web-usable workers). While an ASG worker is
+   requested but not Ready (`workers_joining`), the decision agent waits instead of adding another.
    `block_ip(ip, ttl_minutes)` = write the ConfigMap `demo/web-blocklist`
    (`{"entries": {ip: expiry}}`), read by target-app **v1.1** (403 for that source IP;
    `/health` and `/metrics` never blocked). Guardrails: valid IP; never private, loopback,

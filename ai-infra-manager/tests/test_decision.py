@@ -82,6 +82,19 @@ def test_beyond_server_saturation_adds_a_node_with_its_price():
     assert f"cost +{expected} $/h" in t
 
 
+def test_waits_while_a_requested_worker_joins():
+    inp = inputs(rps=300.0, p95=0.9, spec=4, workers=0, asg=1)
+    inp["state"]["workers_joining"] = 1
+    d, _ = decide(inp)
+    assert d.action == "wait" and "not Ready in k3s yet" in text(d)
+
+
+def test_loadgen_worker_is_not_web_capacity():
+    # the loop passes only web-usable workers: Locust's worker (asg 1, web workers 0) adds no pods
+    d, _ = decide(inputs(rps=300.0, p95=0.9, spec=4, workers=0, asg=1))
+    assert d.action == "scale_nodes" and d.params == {"delta": 1}
+
+
 def test_with_a_worker_pods_fill_the_new_capacity():
     d, _ = decide(inputs(rps=250.0, p95=0.5, spec=4, workers=1, asg=1))     # capacity 4 + 4 = 8 pods
     assert d.action == "scale_pods" and d.params == {"replicas": 7}           # ceil(250 / 36.4)

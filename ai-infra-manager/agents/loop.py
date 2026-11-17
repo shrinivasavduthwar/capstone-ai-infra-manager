@@ -79,7 +79,11 @@ def live_state(snapshot: dict) -> dict:
     s = get_state()
     workers = snapshot.get("worker_nodes") or {}
     return {"replicas_spec": s["replicas_spec"], "replicas_available": s["replicas_available"],
-            "image": s["image"], "asg_desired": s["asg_desired"], "workers_ready": workers.get("k8s_ready", 0),
+            "image": s["image"], "asg_desired": s["asg_desired"],
+            # only workers web can run on (the load-generator worker is excluded)
+            "workers_ready": workers.get("k8s_ready_web", workers.get("k8s_ready", 0)),
+            # requested from the ASG but not Ready in k3s yet (a scale_nodes +1 in progress)
+            "workers_joining": max(0, s["asg_desired"] - workers.get("k8s_ready", 0)),
             "web_node_selector": s.get("node_selector")}
 
 
@@ -284,7 +288,7 @@ class Loop:
             "time": st["now"].isoformat(),
             "demand": {k: (round(v, 4) if isinstance(v, float) else v) for k, v in st["demand"].items()},
             "state": {k: st["state"].get(k) for k in ("replicas_spec", "replicas_available", "asg_desired",
-                                                      "workers_ready", "web_node_selector")},
+                                                      "workers_ready", "workers_joining", "web_node_selector")},
             "monitoring": {"status": mon.status, "problems": mon.findings.get("problems", [])},
             "failures": [f"{f['severity']} {f['type']} {f['target']}" for f in fail.findings.get("failures", [])],
             "cost": {"status": st["cost"].status,

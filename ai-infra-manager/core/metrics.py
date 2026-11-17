@@ -107,11 +107,14 @@ def worker_nodes() -> dict[str, int]:
     asg = boto3.client("autoscaling", region_name=settings.aws_region)
     group = asg.describe_auto_scaling_groups(AutoScalingGroupNames=[settings.asg_name])["AutoScalingGroups"][0]
     nodes = core_api().list_node(label_selector="capstone/role=worker").items
-    ready = sum(1 for n in nodes for c in n.status.conditions if c.type == "Ready" and c.status == "True")
+    ready = [n for n in nodes for c in n.status.conditions if c.type == "Ready" and c.status == "True"]
+    loadgen = settings.loadgen_node_label
     return {
         "asg_desired": group["DesiredCapacity"],
         "asg_in_service": sum(1 for i in group["Instances"] if i["LifecycleState"] == "InService"),
-        "k8s_ready": ready,
+        "k8s_ready": len(ready),
+        # web cannot run on the load-generator worker (NoSchedule taint): not web capacity
+        "k8s_ready_web": sum(1 for n in ready if (n.metadata.labels or {}).get(loadgen) != "true"),
     }
 
 
