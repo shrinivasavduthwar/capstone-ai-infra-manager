@@ -83,6 +83,40 @@ class DecisionAgent:
         return {"pods": pods, "workers_usable": workers, "pinned_to_server": pinned,
                 "rps_at_target": round(pods * settings.per_pod_rps * settings.target_utilisation, 1)}
 
+    # ---------------- forecast (Day 5) and anomaly evidence ----------------
+
+    @staticmethod
+    def forecast_of(inp: dict) -> dict | None:
+        mon = inp.get("monitoring")
+        return (mon.findings or {}).get("forecast") if mon is not None else None
+
+    def forecast_demand(self, inp: dict, rps: float | None) -> tuple[float | None, str]:
+        """Demand used for needed pods: max(current, conservative forecast peak) when the forecast
+        is usable (model beat last_value on validation, complete and fresh input). Conservative =
+        forecast peak over the next 10 min minus the validation MAE at that step."""
+        fc = self.forecast_of(inp)
+        if not fc:
+            return rps, "forecast: no data"
+        if not fc.get("usable"):
+            return rps, f"forecast not used ({fc.get('why') or 'not usable'})"
+        peak, cons = fc.get("rps_peak"), fc.get("demand_peak_conservative")
+        head = (f"forecast (LSTM): peak {peak} req/s in {fc.get('peak_in_s')} s, minus its validation MAE "
+                f"{fc.get('val_mae_at_peak')} = {cons} req/s")
+        if rps is None or cons is None or cons <= rps:
+            return rps, head + " - not above current demand, so current demand is used"
+        return cons, head + f" - above current demand ({rps:.1f}), so needed pods use it (proactive)"
+
+    @staticmethod
+    def anomaly_line(inp: dict) -> str | None:
+        mon = inp.get("monitoring")
+        a = (mon.findings or {}).get("anomaly_score") if mon is not None else None
+        if not a or a.get("score") is None:
+            return None
+        unusual = ", ".join(f"{k}={v}" for k, v in (a.get("unusual_features") or {}).items())
+        return (f"anomaly score {a['score']} (threshold {a['threshold']}): "
+                + ("ANOMALOUS" if a.get("anomalous") else "normal")
+                + (f", unusual {unusual}" if unusual else "") + " - evidence only, never acts alone")
+
     def scaling_candidate(self, inp: dict, now: datetime) -> dict:
         d, s = inp["demand"], inp["state"]
         rps, rps5, p95 = d.get("rps_1m"), d.get("rps_5m"), d.get("p95")
@@ -90,14 +124,17 @@ class DecisionAgent:
         cap = self.capacity(s)
         per_pod = settings.per_pod_rps * settings.target_utilisation
         warn, sla = settings.th_p95_latency[0], settings.sla_p95_seconds
-        need = needed_pods(rps)
+        planned_rps, fc_line = self.forecast_demand(inp, rps)
+        need = needed_pods(planned_rps)
         trend = None if not rps5 else (rps - rps5) / rps5 if rps is not None else None
         facts = [f"demand {rps:.1f} req/s now, {rps5:.1f} req/s 5-min average"
                  + (f" ({trend:+.0%})" if trend is not None else "") if rps is not None and rps5 is not None
                  else "demand: no data",
                  f"p95 {ms(p95)} (SLA {ms(sla)}, warning {ms(warn)})",
+                 fc_line,
                  f"{spec} pods; at {per_pod:.1f} req/s per pod ({settings.target_utilisation:.0%} of the measured "
-                 f"{settings.per_pod_rps:g}) demand needs {need}",
+                 f"{settings.per_pod_rps:g}) " + (f"demand needs {need}" if planned_rps == rps
+                                                  else f"the forecast demand needs {need}"),
                  f"the nodes can run {cap['pods']} pods (server {settings.server_max_pods}"
                  + (", web pinned to the server" if cap["pinned_to_server"] else f" + {cap['workers_usable']} worker(s)")
                  + f") = {cap['rps_at_target']} req/s planned",
@@ -212,6 +249,14 @@ class DecisionAgent:
         elif p["action"] == "scale_pods" and inp["state"].get("replicas_spec") is not None \
                 and p["params"]["replicas"] >= inp["state"]["replicas_spec"]:
             cand["why_not"] = "already at or below that replica count"
+        else:
+            planned, _ = self.forecast_demand(inp, rps)
+            need = needed_pods(planned) if planned is not None else None
+            if planned != rps and need is not None:
+                after = p["params"]["replicas"] if p["action"] == "scale_pods" else settings.server_max_pods
+                if need > after:
+                    cand["why_not"] = (f"the forecast peak ({planned} req/s, conservative) needs {need} pods, "
+                                       f"more than the {after} left after this change")
         return cand
 
     # ---------------- already executed for the same finding ----------------
@@ -276,7 +321,12 @@ class DecisionAgent:
                        if not veto else f"disruption: {DISRUPTION[chosen['action']]}")
         if chosen.get("usd_per_hour_delta") not in (None, 0.0) and not veto:
             reasons.append(f"cost change {chosen['usd_per_hour_delta']:+.5f} $/h")
-        reasons += ["forecast: not available until Day 5", "digital twin: not available until Day 6"]
+        if chosen.get("source") != "capacity model" and not any(r.startswith("forecast") for r in reasons):
+            reasons.append(self.forecast_demand(inp, inp["demand"].get("rps_1m"))[1])
+        anomaly = self.anomaly_line(inp)
+        if anomaly:
+            reasons.append(anomaly)
+        reasons.append("digital twin: not available until Day 6")
         if policy_note:
             reasons.append(policy_note)
         if chosen["action"] in ("scale_pods", "scale_nodes"):

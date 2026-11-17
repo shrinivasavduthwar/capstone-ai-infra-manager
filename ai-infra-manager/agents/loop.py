@@ -50,6 +50,8 @@ class LoopState(TypedDict, total=False):
     state: dict
     cost_obs: dict
     security_obs: dict
+    forecast: dict | None          # ml.forecast.predict() (Day 5)
+    anomaly: dict | None           # ml.anomaly.score() (Day 5)
     monitoring: AgentReport
     failure: AgentReport
     cost: AgentReport
@@ -90,8 +92,10 @@ def live_state(snapshot: dict) -> dict:
 def live_collectors() -> dict[str, Callable]:
     from agents.failure import collect_observation
     from core.metrics import get_current_metrics
+    from ml import anomaly, forecast                   # read-only: Prometheus + saved models
     return {"snapshot": get_current_metrics, "observation": collect_observation, "demand": live_demand,
-            "state": live_state, "cost": cost.collect, "security": security.collect}
+            "state": live_state, "cost": cost.collect, "security": security.collect,
+            "forecast": forecast.predict, "anomaly": anomaly.score}
 
 
 # ---------------- the loop ----------------
@@ -135,7 +139,11 @@ class Loop:
             except Exception as e:
                 errors[key] = f"{type(e).__name__}: {e}"
                 out[key] = {}
-        for key, coll in (("cost_obs", "cost"), ("security_obs", "security")):
+        for key, coll in (("cost_obs", "cost"), ("security_obs", "security"),
+                          ("forecast", "forecast"), ("anomaly", "anomaly")):
+            if coll not in self.collectors:                    # forecast / anomaly are optional
+                out[key] = None
+                continue
             try:
                 out[key] = self.collectors[coll]()
             except Exception as e:
@@ -145,7 +153,7 @@ class Loop:
         return out
 
     def n_monitoring(self, st):
-        return {"monitoring": monitoring.evaluate(st["snapshot"])}
+        return {"monitoring": monitoring.evaluate(st["snapshot"], st.get("forecast"), st.get("anomaly"))}
 
     def n_failure(self, st):
         if not st["observation"]:
@@ -298,7 +306,10 @@ class Loop:
             "demand": {k: (round(v, 4) if isinstance(v, float) else v) for k, v in st["demand"].items()},
             "state": {k: st["state"].get(k) for k in ("replicas_spec", "replicas_available", "asg_desired",
                                                       "workers_ready", "workers_joining", "web_node_selector")},
-            "monitoring": {"status": mon.status, "problems": mon.findings.get("problems", [])},
+            "monitoring": {"status": mon.status, "problems": mon.findings.get("problems", []),
+                           "forecast": mon.findings.get("forecast"),
+                           "anomaly": {k: (mon.findings.get("anomaly_score") or {}).get(k)
+                                       for k in ("score", "threshold", "anomalous", "unusual_features")}},
             "failures": [f"{f['severity']} {f['type']} {f['target']}" for f in fail.findings.get("failures", [])],
             "cost": {"status": st["cost"].status,
                      "usd_per_hour": (st["cost"].findings.get("cost_now") or {}).get("total_usd_per_hour"),

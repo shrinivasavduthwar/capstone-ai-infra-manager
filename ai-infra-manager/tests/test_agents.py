@@ -251,9 +251,21 @@ def test_monitoring_missing_data_lowers_confidence():
     assert set(r.findings["missing"]) == {"cpu_util", "p95_latency"} and r.confidence < 1
 
 
-def test_monitoring_has_ml_placeholders():
+def test_monitoring_without_ml_inputs():
     r = mon()
     assert r.findings["forecast"] is None and r.findings["anomaly_score"] is None
+
+
+def test_monitoring_fills_forecast_and_anomaly_but_status_is_unchanged():
+    snap = copy.deepcopy(SNAP)
+    snap.update(cpu_util=0.5, p95_latency=0.1)
+    base = monitoring.evaluate(snap)
+    fc = {"usable": True, "rps_peak": 180.0, "peak_in_s": 420, "rps": [1.0] * 40, "demand_peak_conservative": 140.0}
+    an = {"score": 0.7, "threshold": 0.55, "anomalous": True, "unusual_features": {"mem_per_pod": 0.93}}
+    r = monitoring.evaluate(snap, fc, an)
+    assert r.findings["forecast"]["rps_peak"] == 180.0 and "rps" not in r.findings["forecast"]   # summary only
+    assert r.findings["anomaly_score"]["anomalous"] is True
+    assert r.status == base.status and any("anomaly score" in p for p in r.findings["problems"])
 
 
 # ---------- safety: agents never change infrastructure ----------

@@ -1,9 +1,11 @@
 """Monitoring agent: turns one metrics snapshot into normal / warning / critical.
 
 Read-only. Thresholds come from core.config (th_* settings).
-`forecast` and `anomaly_score` stay None until the ML models exist (Day 5).
+`forecast` (ml/forecast.py, LSTM, next 10 min) and `anomaly_score` (ml/anomaly.py, Isolation
+Forest) are filled when the loop passes them in (Day 5). An anomaly is listed in `problems` as
+evidence only: it never changes the status and never triggers an action by itself.
 
-    evaluate(snapshot) -> AgentReport     pure function, used by tests
+    evaluate(snapshot, forecast=None, anomaly=None) -> AgentReport     pure function, used by tests
     run() -> AgentReport                  takes a live snapshot first
 """
 
@@ -46,7 +48,15 @@ INFO_ONLY = ("cpu_cores", "request_rate", "memory_bytes", "net_rx_bytes", "net_t
              "replicas", "replicas_spec", "restarts", "worker_nodes", "ec2_server_cpu")
 
 
-def evaluate(snap: dict) -> AgentReport:
+FORECAST_KEYS = ("usable", "why", "made_at", "horizon_s", "rps_now", "rps_peak", "peak_in_s",
+                 "demand_peak_conservative", "val_mae_at_peak", "complete", "fresh")
+
+
+def summarize_forecast(fc: dict | None) -> dict | None:
+    return None if not fc else {k: fc.get(k) for k in FORECAST_KEYS if k in fc}
+
+
+def evaluate(snap: dict, forecast: dict | None = None, anomaly: dict | None = None) -> AgentReport:
     values = derived_values(snap)
     judged = {}
     for name, key in THRESHOLDS.items():
@@ -65,10 +75,14 @@ def evaluate(snap: dict) -> AgentReport:
                      for n, m in judged.items() if m["status"] in ("warning", "critical")],
         "missing": [n for n, m in judged.items() if m["status"] is None],
         "source_errors": snap.get("errors") or {},
-        "forecast": None,          # Day 5: LSTM CPU forecast
-        "anomaly_score": None,     # Day 5: Isolation Forest
+        "forecast": summarize_forecast(forecast),            # ml/forecast.py (LSTM, 10 min ahead)
+        "anomaly_score": anomaly,                            # ml/anomaly.py (Isolation Forest)
         "snapshot_ts": snap.get("ts"),
     }
+    if anomaly and anomaly.get("anomalous"):
+        unusual = ", ".join(f"{k}={v}" for k, v in (anomaly.get("unusual_features") or {}).items()) or "no single feature"
+        findings["problems"].append(f"anomaly score {anomaly['score']} above {anomaly['threshold']} "
+                                    f"(evidence only; unusual: {unusual})")
     # Confidence = share of thresholded metrics that actually had data.
     confidence = round(len(statuses) / len(judged), 2)
     return AgentReport(agent="monitoring", status=overall, findings=findings,

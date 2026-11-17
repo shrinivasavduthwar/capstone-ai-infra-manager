@@ -44,7 +44,50 @@ def test_normal_load_waits_with_numbers():
     assert d.action == "wait" and d.policy == "rules" and d.mode == "recommend"
     t = text(d)
     assert "demand 35.0 req/s" in t and "needs 1" in t and "p95 120 ms" in t
-    assert "forecast: not available until Day 5" in t and "digital twin: not available until Day 6" in t
+    assert "forecast: no data" in t and "digital twin: not available until Day 6" in t
+
+
+# ---------- forecast (Day 5) and anomaly evidence ----------
+
+def with_ml(inp, forecast=None, anomaly=None):
+    inp["monitoring"] = AgentReport(agent="monitoring", status="normal", confidence=1.0,
+                                    findings={"proposals": [], "forecast": forecast, "anomaly_score": anomaly})
+    return inp
+
+
+FC = {"usable": True, "rps_now": 100.0, "rps_peak": 180.0, "peak_in_s": 420, "val_mae_at_peak": 40.0,
+      "demand_peak_conservative": 140.0}
+
+
+def test_usable_forecast_scales_proactively():
+    # 100 req/s now needs 3 pods; the conservative forecast (180 - 40 = 140) needs ceil(140 / 36.4) = 4
+    agent = dec.DecisionAgent()
+    inp = with_ml(inputs(rps=100.0, rps5=95.0, p95=0.15, spec=3), FC)
+    first, _ = decide(inp, agent, T0)
+    assert first.action == "wait" and "hysteresis" in text(first)       # same 2-pass rule as any scale-up
+    d, _ = decide(inp, agent, T0 + timedelta(seconds=30))
+    assert d.action == "scale_pods" and d.params == {"replicas": 4}
+    assert "proactive" in text(d) and "the forecast demand needs 4" in text(d)
+
+
+@pytest.mark.parametrize("fc", [{**FC, "usable": False, "why": "data not fresh"},
+                                {**FC, "demand_peak_conservative": 90.0}])
+def test_unusable_or_lower_forecast_is_not_used(fc):
+    d, _ = decide(with_ml(inputs(rps=100.0, rps5=95.0, p95=0.15, spec=3), fc))
+    assert d.action == "wait" and "proactive" not in text(d)
+
+
+def test_forecast_blocks_a_scale_down_that_would_be_too_small():
+    d, details = decide(with_ml(inputs(rps=30.0, rps5=32.0, p95=0.1, spec=5, cost=[DOWN]),
+                                {**FC, "demand_peak_conservative": 110.0}))
+    assert d.action == "wait"
+    assert any("forecast peak" in (c["why_not"] or "") for c in details["considered"] if c["source"] == "cost")
+
+
+def test_anomaly_is_evidence_only():
+    a = {"score": 0.71, "threshold": 0.55, "anomalous": True, "unusual_features": {"mem_per_pod": 0.93}}
+    d, _ = decide(with_ml(inputs(rps=35.0, spec=3), None, a))
+    assert d.action == "wait" and "ANOMALOUS" in text(d) and "evidence only" in text(d)
 
 
 def test_cpu_label_alone_does_not_scale():
