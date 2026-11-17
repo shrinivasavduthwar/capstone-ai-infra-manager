@@ -1,0 +1,721 @@
+{
+ "rows": {
+  "train_normal": 3921,
+  "other": 779,
+  "fault": 239,
+  "overload_no_fault": 1842,
+  "heldout_normal": 899
+ },
+ "threshold_score_v1": 0.6974,
+ "threshold_score_v2": 0.6876,
+ "train_max": {
+  "p95_latency": 0.6887,
+  "cpu_util": 2.4625,
+  "cpu_per_req": 0.0544,
+  "mem_per_pod": 0.3164,
+  "unavailable": 0.5,
+  "restarts_2m": 0.0,
+  "login_fail_rate": 0.9778,
+  "error_5xx_rate": 0.0
+ },
+ "isolation_forest_v1_all_features": {
+  "sample_precision": 0.024,
+  "sample_recall": 0.126,
+  "faults_detected": 3,
+  "faults": 17,
+  "mean_delay_s": 21.3,
+  "median_delay_s": 26.0,
+  "fp_rate_heldout_normal": {
+   "samples": 899,
+   "flagged": 46,
+   "rate": 0.0512
+  },
+  "fp_rate_overload_no_fault": {
+   "samples": 1842,
+   "flagged": 1168,
+   "rate": 0.6341
+  },
+  "per_fault": [
+   {
+    "fault": "day3 memory-leak 08:44",
+    "samples": 12,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 broken-deploy 08:53",
+    "samples": 10,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 fill-disk 09:01",
+    "samples": 9,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 fill-disk 09:09",
+    "samples": 8,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 kill-pod 09:16",
+    "samples": 4,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 brute-force 09:21",
+    "samples": 7,
+    "flagged": 4,
+    "detected": true,
+    "delay_s": 26.0
+   },
+   {
+    "fault": "day3 stop-node 09:31",
+    "samples": 32,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 memory-leak 09:45",
+    "samples": 13,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 broken-deploy 09:53",
+    "samples": 10,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 memory-leak 10:00",
+    "samples": 13,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 broken-deploy 10:07",
+    "samples": 10,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "b broken-deploy",
+    "samples": 19,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "b2 broken-deploy",
+    "samples": 25,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "c memory-leak",
+    "samples": 13,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "d fill-disk",
+    "samples": 19,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "e stop-node",
+    "samples": 23,
+    "flagged": 23,
+    "detected": true,
+    "delay_s": 7.0
+   },
+   {
+    "fault": "f brute-force",
+    "samples": 12,
+    "flagged": 3,
+    "detected": true,
+    "delay_s": 31.0
+   }
+  ],
+  "sample_precision_without_overload_rows": 0.291
+ },
+ "isolation_forest_v2_plus_range": {
+  "sample_precision": 0.066,
+  "sample_recall": 0.393,
+  "faults_detected": 11,
+  "faults": 17,
+  "mean_delay_s": 29.9,
+  "median_delay_s": 26.0,
+  "fp_rate_heldout_normal": {
+   "samples": 899,
+   "flagged": 53,
+   "rate": 0.059
+  },
+  "fp_rate_overload_no_fault": {
+   "samples": 1842,
+   "flagged": 1250,
+   "rate": 0.6786
+  },
+  "per_fault": [
+   {
+    "fault": "day3 memory-leak 08:44",
+    "samples": 12,
+    "flagged": 10,
+    "detected": true,
+    "delay_s": 43.0
+   },
+   {
+    "fault": "day3 broken-deploy 08:53",
+    "samples": 10,
+    "flagged": 9,
+    "detected": true,
+    "delay_s": 26.0
+   },
+   {
+    "fault": "day3 fill-disk 09:01",
+    "samples": 9,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 fill-disk 09:09",
+    "samples": 8,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 kill-pod 09:16",
+    "samples": 4,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 brute-force 09:21",
+    "samples": 7,
+    "flagged": 4,
+    "detected": true,
+    "delay_s": 26.0
+   },
+   {
+    "fault": "day3 stop-node 09:31",
+    "samples": 32,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 memory-leak 09:45",
+    "samples": 13,
+    "flagged": 11,
+    "detected": true,
+    "delay_s": 31.0
+   },
+   {
+    "fault": "day3 broken-deploy 09:53",
+    "samples": 10,
+    "flagged": 9,
+    "detected": true,
+    "delay_s": 22.0
+   },
+   {
+    "fault": "day3 memory-leak 10:00",
+    "samples": 13,
+    "flagged": 11,
+    "detected": true,
+    "delay_s": 40.0
+   },
+   {
+    "fault": "day3 broken-deploy 10:07",
+    "samples": 10,
+    "flagged": 9,
+    "detected": true,
+    "delay_s": 22.0
+   },
+   {
+    "fault": "b broken-deploy",
+    "samples": 19,
+    "flagged": 2,
+    "detected": true,
+    "delay_s": 23.0
+   },
+   {
+    "fault": "b2 broken-deploy",
+    "samples": 25,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "c memory-leak",
+    "samples": 13,
+    "flagged": 3,
+    "detected": true,
+    "delay_s": 58.0
+   },
+   {
+    "fault": "d fill-disk",
+    "samples": 19,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "e stop-node",
+    "samples": 23,
+    "flagged": 23,
+    "detected": true,
+    "delay_s": 7.0
+   },
+   {
+    "fault": "f brute-force",
+    "samples": 12,
+    "flagged": 3,
+    "detected": true,
+    "delay_s": 31.0
+   }
+  ],
+  "sample_precision_without_overload_rows": 0.511
+ },
+ "isolation_forest_v2_forest_part_only": {
+  "sample_precision": 0.023,
+  "sample_recall": 0.126,
+  "faults_detected": 3,
+  "faults": 17,
+  "mean_delay_s": 21.3,
+  "median_delay_s": 26.0,
+  "fp_rate_heldout_normal": {
+   "samples": 899,
+   "flagged": 51,
+   "rate": 0.0567
+  },
+  "fp_rate_overload_no_fault": {
+   "samples": 1842,
+   "flagged": 1182,
+   "rate": 0.6417
+  },
+  "per_fault": [
+   {
+    "fault": "day3 memory-leak 08:44",
+    "samples": 12,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 broken-deploy 08:53",
+    "samples": 10,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 fill-disk 09:01",
+    "samples": 9,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 fill-disk 09:09",
+    "samples": 8,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 kill-pod 09:16",
+    "samples": 4,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 brute-force 09:21",
+    "samples": 7,
+    "flagged": 4,
+    "detected": true,
+    "delay_s": 26.0
+   },
+   {
+    "fault": "day3 stop-node 09:31",
+    "samples": 32,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 memory-leak 09:45",
+    "samples": 13,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 broken-deploy 09:53",
+    "samples": 10,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 memory-leak 10:00",
+    "samples": 13,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 broken-deploy 10:07",
+    "samples": 10,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "b broken-deploy",
+    "samples": 19,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "b2 broken-deploy",
+    "samples": 25,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "c memory-leak",
+    "samples": 13,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "d fill-disk",
+    "samples": 19,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "e stop-node",
+    "samples": 23,
+    "flagged": 23,
+    "detected": true,
+    "delay_s": 7.0
+   },
+   {
+    "fault": "f brute-force",
+    "samples": 12,
+    "flagged": 3,
+    "detected": true,
+    "delay_s": 31.0
+   }
+  ],
+  "sample_precision_without_overload_rows": 0.278
+ },
+ "range_check_only": {
+  "sample_precision": 0.101,
+  "sample_recall": 0.385,
+  "faults_detected": 11,
+  "faults": 17,
+  "mean_delay_s": 29.9,
+  "median_delay_s": 26.0,
+  "fp_rate_heldout_normal": {
+   "samples": 899,
+   "flagged": 10,
+   "rate": 0.0111
+  },
+  "fp_rate_overload_no_fault": {
+   "samples": 1842,
+   "flagged": 770,
+   "rate": 0.418
+  },
+  "per_fault": [
+   {
+    "fault": "day3 memory-leak 08:44",
+    "samples": 12,
+    "flagged": 10,
+    "detected": true,
+    "delay_s": 43.0
+   },
+   {
+    "fault": "day3 broken-deploy 08:53",
+    "samples": 10,
+    "flagged": 9,
+    "detected": true,
+    "delay_s": 26.0
+   },
+   {
+    "fault": "day3 fill-disk 09:01",
+    "samples": 9,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 fill-disk 09:09",
+    "samples": 8,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 kill-pod 09:16",
+    "samples": 4,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 brute-force 09:21",
+    "samples": 7,
+    "flagged": 3,
+    "detected": true,
+    "delay_s": 26.0
+   },
+   {
+    "fault": "day3 stop-node 09:31",
+    "samples": 32,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 memory-leak 09:45",
+    "samples": 13,
+    "flagged": 11,
+    "detected": true,
+    "delay_s": 31.0
+   },
+   {
+    "fault": "day3 broken-deploy 09:53",
+    "samples": 10,
+    "flagged": 9,
+    "detected": true,
+    "delay_s": 22.0
+   },
+   {
+    "fault": "day3 memory-leak 10:00",
+    "samples": 13,
+    "flagged": 11,
+    "detected": true,
+    "delay_s": 40.0
+   },
+   {
+    "fault": "day3 broken-deploy 10:07",
+    "samples": 10,
+    "flagged": 9,
+    "detected": true,
+    "delay_s": 22.0
+   },
+   {
+    "fault": "b broken-deploy",
+    "samples": 19,
+    "flagged": 2,
+    "detected": true,
+    "delay_s": 23.0
+   },
+   {
+    "fault": "b2 broken-deploy",
+    "samples": 25,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "c memory-leak",
+    "samples": 13,
+    "flagged": 3,
+    "detected": true,
+    "delay_s": 58.0
+   },
+   {
+    "fault": "d fill-disk",
+    "samples": 19,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "e stop-node",
+    "samples": 23,
+    "flagged": 23,
+    "detected": true,
+    "delay_s": 7.0
+   },
+   {
+    "fault": "f brute-force",
+    "samples": 12,
+    "flagged": 2,
+    "detected": true,
+    "delay_s": 31.0
+   }
+  ],
+  "sample_precision_without_overload_rows": 0.672
+ },
+ "threshold_baseline": {
+  "sample_precision": 0.074,
+  "sample_recall": 0.452,
+  "faults_detected": 12,
+  "faults": 17,
+  "mean_delay_s": 40.9,
+  "median_delay_s": 28.5,
+  "fp_rate_heldout_normal": {
+   "samples": 899,
+   "flagged": 19,
+   "rate": 0.0211
+  },
+  "fp_rate_overload_no_fault": {
+   "samples": 1842,
+   "flagged": 1302,
+   "rate": 0.7068
+  },
+  "per_fault": [
+   {
+    "fault": "day3 memory-leak 08:44",
+    "samples": 12,
+    "flagged": 8,
+    "detected": true,
+    "delay_s": 73.0
+   },
+   {
+    "fault": "day3 broken-deploy 08:53",
+    "samples": 10,
+    "flagged": 9,
+    "detected": true,
+    "delay_s": 26.0
+   },
+   {
+    "fault": "day3 fill-disk 09:01",
+    "samples": 9,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 fill-disk 09:09",
+    "samples": 8,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 kill-pod 09:16",
+    "samples": 4,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "day3 brute-force 09:21",
+    "samples": 7,
+    "flagged": 4,
+    "detected": true,
+    "delay_s": 26.0
+   },
+   {
+    "fault": "day3 stop-node 09:31",
+    "samples": 32,
+    "flagged": 20,
+    "detected": true,
+    "delay_s": 72.0
+   },
+   {
+    "fault": "day3 memory-leak 09:45",
+    "samples": 13,
+    "flagged": 9,
+    "detected": true,
+    "delay_s": 61.0
+   },
+   {
+    "fault": "day3 broken-deploy 09:53",
+    "samples": 10,
+    "flagged": 9,
+    "detected": true,
+    "delay_s": 22.0
+   },
+   {
+    "fault": "day3 memory-leak 10:00",
+    "samples": 13,
+    "flagged": 9,
+    "detected": true,
+    "delay_s": 70.0
+   },
+   {
+    "fault": "day3 broken-deploy 10:07",
+    "samples": 10,
+    "flagged": 9,
+    "detected": true,
+    "delay_s": 22.0
+   },
+   {
+    "fault": "b broken-deploy",
+    "samples": 19,
+    "flagged": 2,
+    "detected": true,
+    "delay_s": 23.0
+   },
+   {
+    "fault": "b2 broken-deploy",
+    "samples": 25,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "c memory-leak",
+    "samples": 13,
+    "flagged": 3,
+    "detected": true,
+    "delay_s": 58.0
+   },
+   {
+    "fault": "d fill-disk",
+    "samples": 19,
+    "flagged": 0,
+    "detected": false,
+    "delay_s": null
+   },
+   {
+    "fault": "e stop-node",
+    "samples": 23,
+    "flagged": 23,
+    "detected": true,
+    "delay_s": 7.0
+   },
+   {
+    "fault": "f brute-force",
+    "samples": 12,
+    "flagged": 3,
+    "detected": true,
+    "delay_s": 31.0
+   }
+  ],
+  "sample_precision_without_overload_rows": 0.667
+ }
+}
