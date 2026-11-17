@@ -6,16 +6,23 @@ import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import time
+
 CONNS, COUNT, LOCK = set(), [0], threading.Lock()
+BINS = [0] * 10                       # requests per 100 ms slot within the second (after 10 s)
+T0 = time.time()
 
 
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def handle_one(self):
+        now = time.time()
         with LOCK:
             CONNS.add(self.client_address)
             COUNT[0] += 1
+            if now - T0 > 10:
+                BINS[int((now % 1) * 10)] += 1
         body = b"{}"
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -39,4 +46,6 @@ if __name__ == "__main__":
     srv = ThreadingHTTPServer(("127.0.0.1", 8099), H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     threading.Event().wait(seconds)
-    print(json.dumps({"requests": COUNT[0], "connections": len(CONNS)}), flush=True)
+    mean = sum(BINS) / 10 or 1
+    print(json.dumps({"requests": COUNT[0], "connections": len(CONNS), "slots_100ms": BINS,
+                      "max_slot_vs_mean": round(max(BINS) / mean, 2)}), flush=True)

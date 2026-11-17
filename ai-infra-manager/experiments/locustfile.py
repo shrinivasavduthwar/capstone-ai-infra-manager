@@ -77,10 +77,24 @@ def should_reconnect(requests_done: int, every: int = RECONNECT_EVERY) -> bool:
 
 
 class WebUser(HttpUser):
-    # throughput: each user starts one task (= one request) per second while answers take < 1 s,
-    # so users = offered req/s and a slower server does NOT reduce the offered load (open-loop-like)
-    wait_time = constant_throughput(1.0) if WAIT_MODE == "throughput" else between(0.5, 2.0)
     requests_done = 0
+    next_at = None
+
+    def wait_time(self):
+        """think: 0.5-2 s between requests (closed loop, as in Nights 1-2).
+        throughput: one task (= one request) per second on average, so users = offered req/s and a
+        slower server does not reduce the offered load. Random start phase + 0.8-1.2 s gaps:
+        Locust spawns users in bursts and constant_throughput keeps their phase, so in the
+        night3test run every pod got a synchronised burst each second (p95 ~0.4 s at ~90 req/s
+        per node with the nodes 40 % busy). A late user does not catch up with a burst."""
+        if WAIT_MODE == "pacing_constant":            # the old behaviour, kept for the local check only
+            return constant_throughput(1.0)(self)
+        if WAIT_MODE != "throughput":
+            return random.uniform(0.5, 2.0)
+        now = time.time()
+        self.next_at = now + random.uniform(0, 1) if self.next_at is None else \
+            max(self.next_at + random.uniform(0.8, 1.2), now)
+        return max(0.0, self.next_at - now)
 
     def done_one(self):
         self.requests_done += 1

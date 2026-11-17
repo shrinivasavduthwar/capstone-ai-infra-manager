@@ -18,3 +18,7 @@ time_utc,event,note
 2026-11-15T17:24:36Z,start,orchestrator night run night2: mixed_night2 660 min + cycler 20-40 min (in-cluster, hard stop 12 h)
 2026-11-16T04:24:42Z,halt,overload run night2 ended (from orchestrator log)
 2026-11-17T15:29:03Z,unisolate,temporary nodeSelectors removed
+2026-11-17T21:39:29Z,night3_setup,ASG desired -> 2 (load generator + web worker)
+2026-11-17T21:40:41Z,night3_setup,load generator i-02e508b4e5a85518d (tainted), web worker i-0464222fa8744d37b, web spread per node, cycler 0
+2026-11-17T21:40:55Z,start,orchestrator trace TEST run night3test (10 min from day 1 11:00 trace time incl. the flash sale, STOP_AT after 7 min)
+2026-11-17T22:09:44Z,start,orchestrator trace TEST run night3test2 (10 min from day 1 11:00 trace time incl. the flash sale, STOP_AT after 7 min)

@@ -6,7 +6,7 @@
 cd "$(dirname "$0")/.."
 offset=${1:-2988}                      # day 0, ~83 % into the day: evening, ~200 req/s
 start=$(( $(date +%s) - offset ))
-out=$(docker run --rm -v "$PWD":/mnt/exp:ro -e LOAD_SHAPE=trace -e WAIT_MODE=throughput -e SPAWN_RATE=50 \
+out=$(docker run --rm -v "$PWD":/mnt/exp:ro -e LOAD_SHAPE=trace -e WAIT_MODE=${WAIT_MODE:-throughput} -e SPAWN_RATE=${SPAWN_RATE:-50} \
   -e TRACE_FILE=/mnt/exp/traces/night3_trace.json -e TRACE_START=$start -e RECONNECT_EVERY=20 \
   --entrypoint sh locustio/locust:2.47.0 -c \
   "python /mnt/exp/checks/conn_counter.py 62 & sleep 1; timeout 60 locust -f /mnt/exp/locustfile.py --headless \
@@ -20,5 +20,6 @@ k0, k1 = off // 15, (off + 60) // 15
 sched = sum(tr[k0:k1 + 1]) / (k1 - k0 + 1)
 res = json.loads([l for l in lines if l.startswith("{")][-1])
 print(f"scheduled mean {sched:.1f} req/s over the minute; served {res['requests'] / 61:.1f} req/s "
-      f"(requests {res['requests']}, connections {res['connections']}, target lines {lines[0]})")
+      f"(requests {res["requests"]}, connections {res["connections"]}, target lines {lines[0]}); "
+      f"per 100 ms slot: {res["slots_100ms"]}, busiest slot = {res["max_slot_vs_mean"]} x the mean")
 EOF
