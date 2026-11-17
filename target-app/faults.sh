@@ -51,15 +51,20 @@ case "$scenario" in
     echo "done"
     ;;
 
-  stop-node)       # stop one worker EC2 instance -> node NotReady, ASG replaces it
-    iid=$(aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names "$ASG_NAME" \
-          --query 'AutoScalingGroups[0].Instances[?LifecycleState==`InService`].InstanceId | [0]' --output text)
-    [[ "$iid" == i-* ]] || die "no InService worker in $ASG_NAME (scale it to 1 first)"
+  stop-node)       # stop one WEB worker EC2 instance -> node NotReady, ASG replaces it
+    # Never the load-generator worker (k8s label capstone/loadgen=true): it runs Locust.
+    loadgen=$(kubectl get nodes -l capstone/loadgen=true -o name | sed 's#node/##')
+    iid=""
+    for i in $(aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names "$ASG_NAME" \
+          --query 'AutoScalingGroups[0].Instances[?LifecycleState==`InService`].InstanceId' --output text); do
+      grep -qx "$i" <<< "$loadgen" || { iid=$i; break; }
+    done
+    [[ "$iid" == i-* ]] || die "no InService web worker in $ASG_NAME (load-generator node excluded: ${loadgen:-none})"
     run aws ec2 stop-instances --instance-ids "$iid" >/dev/null
     echo "stopped worker $iid (k8s node name is the instance id)"
     ;;
 
-  reset)           # re-apply web.yaml: image v1, 3 replicas, original spec
+  reset)           # re-apply web.yaml: image v1.1, 3 replicas, original spec
     run kubectl apply -f web.yaml
     k rollout status deploy/web --timeout=180s
     run kubectl -n "$NS" delete pods --field-selector=status.phase=Failed --ignore-not-found

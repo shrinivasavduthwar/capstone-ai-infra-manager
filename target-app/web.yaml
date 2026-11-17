@@ -1,6 +1,6 @@
 # target-app on k3s: namespace demo, Deployment + NodePort Service + ServiceMonitor.
 # Apply AFTER the monitoring stage (the ServiceMonitor CRD comes from kube-prometheus-stack).
-# Image: shrinivas02/web:v1 (public Docker Hub repo, no pull secret needed).
+# Image: shrinivas02/web:v1.1 (public Docker Hub repo, no pull secret needed).
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -33,7 +33,7 @@ spec:
         fsGroup: 10001          # makes /data writable for the app user
       containers:
         - name: web
-          image: shrinivas02/web:v1
+          image: shrinivas02/web:v1.1   # v1 until 2026-11-17 (v1.1 = blocklist + async /health)
           imagePullPolicy: Always   # tags are rebuilt in place; always fetch the current one
           ports:
             - name: http
@@ -57,6 +57,9 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
+            - name: blocklist           # v1.1: IP blocklist, re-read every 5 s
+              mountPath: /etc/blocklist
+              readOnly: true
           readinessProbe:
             httpGet:
               path: /health
@@ -77,6 +80,10 @@ spec:
         - name: data
           emptyDir:
             sizeLimit: 200Mi    # writing more than this -> pod evicted (disk-full demo)
+        - name: blocklist
+          configMap:
+            name: web-blocklist # written only by ai-infra-manager core/actions.py block_ip
+            optional: true      # pods start before the first block_ip creates it
 ---
 apiVersion: v1
 kind: Service

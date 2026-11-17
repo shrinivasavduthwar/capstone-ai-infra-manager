@@ -1,16 +1,14 @@
-# target-app v1.1 rollout (NOT applied yet; only after the user confirms, never during Night 2).
+# target-app v1.1 rollout (applied 2026-11-17 and merged into web.yaml):
 #   kubectl -n demo patch deploy web --type strategic --patch-file web-v1.1-patch.yaml
 # Adds: image v1.1, the IP blocklist ConfigMap mounted read-only (optional, so pods start
-# before the first block_ip creates it). web.yaml stays v1 until v1.1 is confirmed, then
-# this is merged into it.
+# before the first block_ip creates it). No APP_VERSION env: each image bakes its own
+# (an env here would make v2-broken / v1-leaky report "v1.1" in app_info).
 spec:
   template:
     spec:
       containers:
         - name: web
           image: shrinivas02/web:v1.1
-          env:
-            - {name: APP_VERSION, value: v1.1}
           volumeMounts:
             - {name: blocklist, mountPath: /etc/blocklist, readOnly: true}
       volumes:
