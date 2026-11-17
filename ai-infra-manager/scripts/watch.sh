@@ -8,7 +8,7 @@ PID=/tmp/capstone-watch.pid
 case "${1:-}" in
   start)
     [[ -f $PID ]] && kill -0 "$(cat $PID)" 2>/dev/null && { echo "already running (pid $(cat $PID))"; exit 1; }
-    ./scripts/prom-forward.sh --check >/dev/null 2>&1 || { nohup ./scripts/prom-forward.sh >/tmp/prom-forward.log 2>&1 & sleep 5; }
+    ./scripts/prom-forward.sh --start >/dev/null
     out="experiments/results/watch_${2:?label}.jsonl"
     # setsid: own session, so it is not killed when this WSL shell exits
     setsid nohup .venv/bin/python -m agents.watch --out "$out" --interval 15 > /tmp/capstone-watch.log 2>&1 < /dev/null &

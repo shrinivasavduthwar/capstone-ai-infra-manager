@@ -11,7 +11,7 @@ RUN=${RUN:-overload1}
 R=experiments/results
 log() { echo -e "\n==> $*"; }
 
-./scripts/prom-forward.sh --check >/dev/null 2>&1 || { nohup ./scripts/prom-forward.sh >/tmp/prom-forward.log 2>&1 & sleep 6; }
+./scripts/prom-forward.sh --start >/dev/null
 
 log "1. Job status"
 active=$(kubectl -n loadgen get job load-orchestrator -o jsonpath='{.status.active}' 2>/dev/null || echo "")
@@ -25,7 +25,7 @@ fi
 
 log "2. Collect results (ConfigMap capacity-results + Job log)"
 RUN=$RUN ./experiments/run_incluster.sh collect
-if [[ -s "$R/capacity_${RUN}.csv" ]]; then        # night runs have no capacity phase
+if [[ -f "$R/capacity_${RUN}.csv" && $(wc -l < "$R/capacity_${RUN}.csv") -gt 1 ]]; then   # night runs have no capacity phase (file = one empty line)
   cp "$R/capacity_${RUN}.csv" "$R/capacity.csv"
   column -s, -t < "$R/capacity.csv" | cut -c1-200
 else

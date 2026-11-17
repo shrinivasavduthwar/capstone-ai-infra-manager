@@ -191,6 +191,15 @@ p95 > 300 ms twice in a row (every step ended on that SLA rule).
 - Probes changed after overload1 (liveness 5 s × 6, readiness 1 s × 3); night2 onwards uses
   the new settings.
 
+## Night 2 (2026-11-15 17:24Z – 2026-11-16 04:24Z, 11 h)
+
+`experiments/results/night2_summary.md`, data `ml/data/collection_night2.csv` (2641 rows, 0 gaps).
+mixed_night2 60/40 normal/overload, web pinned to the server. 3.68 M requests, 165 failures;
+p95 > 300 ms 16.9% of the time (111.5 min); **0 restarts** (overload1: 58 restarts and 255 s
+with 0 ready pods, old liveness) - the liveness fix worked. Readiness (1 s timeout, same in
+overload1 and night2) still dropped ALL pods from the Service during spikes: 960 s in total
+with 0 ready pods, longest 165 s.
+
 ## Day 4: cost, security, decision agents and the loop
 
 - **Run:** `python -m agents.loop --mode recommend [--minutes N] [--out file.jsonl]` (one pass ~20 s
@@ -243,7 +252,12 @@ imports and installs were 5-10x slower (import 33 s, install 114 s vs 10 s).
 Recreate: `uv venv --python 3.12 ~/venvs/ai-infra-manager && ln -s ~/venvs/ai-infra-manager .venv
 && uv pip install --python .venv/bin/python -r requirements.txt`.
 Run everything as `.venv/bin/python -m ...` from `ai-infra-manager/`.
-Local Postgres: `docker compose up -d`. Prometheus: `scripts/prom-forward.sh` (localhost:9090).
+Local Postgres: `docker compose up -d`. Prometheus on localhost:9090:
+`scripts/prom-forward.sh --start | --stop | --status | --check`. `--start` runs ONE detached
+loop (PID file `/tmp/prom-forward.pid`, log `/tmp/prom-forward.log`) that restarts kubectl
+3 s after it exits, so **`pkill kubectl` does not stop it; use `--stop`**. Before 2026-11-17,
+`finish_overload.sh` and `watch.sh` started an extra untracked loop each time the check
+failed (three were found running).
 
 ## actions.py behaviour (Day 2)
 

@@ -16,3 +16,5 @@ time_utc,event,note
 2026-11-15T16:34:21Z,isolate,web pinned to server; Locust + cycler pinned to worker
 2026-11-15T16:35:23Z,start,orchestrator night TEST run night2test (10 min, STOP_AT after 7 min)
 2026-11-15T17:24:36Z,start,orchestrator night run night2: mixed_night2 660 min + cycler 20-40 min (in-cluster, hard stop 12 h)
+2026-11-16T04:24:42Z,halt,overload run night2 ended (from orchestrator log)
+2026-11-17T15:29:03Z,unisolate,temporary nodeSelectors removed

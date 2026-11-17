@@ -1,0 +1,25 @@
+{"event": "start", "min": 2, "max": 6, "wait_minutes": [20, 40], "time": "2026-11-15T17:24:40.926207+00:00"}
+{"event": "scaled", "replicas_from": 3, "replicas_to": 4, "time": "2026-11-15T17:25:41.039887+00:00"}
+{"event": "scaled", "replicas_from": 4, "replicas_to": 2, "time": "2026-11-15T17:59:10.065403+00:00"}
+{"event": "scaled", "replicas_from": 2, "replicas_to": 3, "time": "2026-11-15T18:33:25.085023+00:00"}
+{"event": "scaled", "replicas_from": 3, "replicas_to": 6, "time": "2026-11-15T19:00:38.158818+00:00"}
+{"event": "scaled", "replicas_from": 6, "replicas_to": 5, "time": "2026-11-15T19:26:31.182512+00:00"}
+{"event": "scaled", "replicas_from": 5, "replicas_to": 6, "time": "2026-11-15T20:03:05.202790+00:00"}
+{"event": "scaled", "replicas_from": 6, "replicas_to": 5, "time": "2026-11-15T20:38:51.228963+00:00"}
+{"event": "scaled", "replicas_from": 5, "replicas_to": 4, "time": "2026-11-15T21:05:20.249901+00:00"}
+{"event": "scaled", "replicas_from": 4, "replicas_to": 3, "time": "2026-11-15T21:27:05.276751+00:00"}
+{"event": "scaled", "replicas_from": 3, "replicas_to": 2, "time": "2026-11-15T21:50:28.299145+00:00"}
+{"event": "scaled", "replicas_from": 2, "replicas_to": 5, "time": "2026-11-15T22:12:37.319368+00:00"}
+{"event": "scaled", "replicas_from": 5, "replicas_to": 4, "time": "2026-11-15T22:38:51.341258+00:00"}
+{"event": "scaled", "replicas_from": 4, "replicas_to": 3, "time": "2026-11-15T23:06:44.362555+00:00"}
+{"event": "scaled", "replicas_from": 3, "replicas_to": 2, "time": "2026-11-15T23:31:45.386264+00:00"}
+{"event": "scaled", "replicas_from": 2, "replicas_to": 6, "time": "2026-11-16T00:09:48.409566+00:00"}
+{"event": "scaled", "replicas_from": 6, "replicas_to": 2, "time": "2026-11-16T00:49:02.438547+00:00"}
+{"event": "scaled", "replicas_from": 2, "replicas_to": 3, "time": "2026-11-16T01:22:13.458717+00:00"}
+{"event": "scaled", "replicas_from": 3, "replicas_to": 6, "time": "2026-11-16T01:48:38.484077+00:00"}
+{"event": "scaled", "replicas_from": 6, "replicas_to": 5, "time": "2026-11-16T02:17:29.508486+00:00"}
+{"event": "scaled", "replicas_from": 5, "replicas_to": 4, "time": "2026-11-16T02:48:32.535637+00:00"}
+{"event": "scaled", "replicas_from": 4, "replicas_to": 3, "time": "2026-11-16T03:21:30.557590+00:00"}
+{"event": "scaled", "replicas_from": 3, "replicas_to": 5, "time": "2026-11-16T03:46:19.586083+00:00"}
+{"event": "scaled", "replicas_from": 5, "replicas_to": 2, "time": "2026-11-16T04:09:33.622944+00:00"}
+
