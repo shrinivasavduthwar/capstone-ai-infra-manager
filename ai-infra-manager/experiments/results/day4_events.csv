@@ -55,3 +55,12 @@
 2026-11-17T18:00:07Z,cleanup,Locust patch, taint and label removed
 2026-11-17T18:00:19Z,cleanup,human: scale_nodes -1 i-09960e6f573b1c3f0 (ASG 1 -> 0)
 2026-11-17T18:00:20Z,cleanup,faults.sh reset: web v1.1 x3
+2026-11-17T20:24:32Z,a2,setup: ASG desired 0 -> 1 for the Locust worker
+2026-11-17T20:25:14Z,a2,setup: i-075f1bd53c60fc639 labelled+tainted loadgen; locustfile ConfigMap updated; Locust pinned, RECONNECT_EVERY=20
+2026-11-17T20:25:28Z,a2,scenario a2: ramp 40->520 users 16 min, then 50 users; RECONNECT_EVERY=20
+2026-11-17T20:25:29Z,a2,loop autonomous started pid 101223 for 26 min
+2026-11-17T20:25:30Z,locust,ramp 40->520 users for 16 min
+2026-11-17T20:42:02Z,locust,steady 50->50 users for 30 min
+2026-11-17T20:52:28Z,locust,stopped
+2026-11-17T20:52:28Z,a2,scenario a2 done; Locust stopped
+2026-11-17T20:52:49Z,a2,human: scale_nodes -1 i-0db99f700f052be7a (web worker)
