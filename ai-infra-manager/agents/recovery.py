@@ -36,11 +36,30 @@ def image_change_reason(ctx):
             f"< {settings.recent_image_change_minutes} min ago)")
 
 
+POD_FAILURES = ("crash_loop", "image_pull", "oom_killed")
+
+
+def of_old_revision(f: dict, ctx: dict) -> bool:
+    """A pod failure from a ReplicaSet that is no longer the current one (pod name =
+    <replicaset>-<suffix>). Seen live 2026-11-17: right after a rollback the broken pod's
+    CrashLoop finding was still open, and with "image changed recently" (the rollback itself)
+    the agent proposed a second rollback, which would have restored the broken image."""
+    rs = ctx.get("current_rs")
+    return bool(rs) and f["type"] in POD_FAILURES and not f["target"].startswith(rs + "-")
+
+
 def propose(failures: list[dict], ctx: dict) -> list[dict]:
     by_type: dict[str, list[dict]] = {}
+    old = [f for f in failures if of_old_revision(f, ctx)]
     for f in failures:
-        by_type.setdefault(f["type"], []).append(f)
+        if f not in old:
+            by_type.setdefault(f["type"], []).append(f)
     out = []
+    if old:
+        out.append(proposal("wait", {}, [f"{f['type']} in {f['target']}, a pod of an older revision "
+                                         f"(current ReplicaSet {ctx['current_rs']})" for f in old]
+                            + ["that revision is already being replaced: no rollback or restart for it"],
+                            old, 0.6))
     recent_image = ctx.get("image_changed_recently", False)
 
     crash = by_type.get("crash_loop", [])

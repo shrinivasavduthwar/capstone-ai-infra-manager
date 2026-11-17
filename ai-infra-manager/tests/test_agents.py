@@ -91,6 +91,25 @@ def test_crash_rollback_reasons_use_real_values():
     assert "shrinivas02/web:v1 to shrinivas02/web:v2-broken" in text
 
 
+CTX_AFTER_ROLLBACK = {   # live 2026-11-17 16:41:40, after the agent rolled v2-broken back to v1.1
+    "current_rs": "web-56989f56cf", "current_image": "shrinivas02/web:v1.1",
+    "previous_image": "shrinivas02/web:v2-broken", "current_revision": "24",
+    "current_rs_created": "2026-11-17T16:33:24+00:00", "image_changed_recently": True}
+OLD_CRASH = {"type": "crash_loop", "target": "web-796bd8644c-c47c7", "severity": "critical",
+             "evidence": {"restarts": 1, "last_exit_code": 1}, "first_seen": "2026-11-17T16:41:09+00:00"}
+
+
+def test_no_second_rollback_for_a_crash_of_the_old_revision():
+    [p] = recovery.propose([OLD_CRASH], CTX_AFTER_ROLLBACK)
+    assert p["action"] == "wait" and "older revision" in " ".join(p["reasons"])
+
+
+def test_crash_of_the_current_revision_still_rolls_back():
+    crash = {**OLD_CRASH, "target": "web-56989f56cf-abcde"}
+    [p] = recovery.propose([crash], CTX_AFTER_ROLLBACK)
+    assert p["action"] == "rollback"
+
+
 def test_kill_pod_is_a_replica_dip_not_a_restart():
     obs, now = load("pod_replaced_kill_pod")
     [f] = FailureAgent().run(obs, now).findings["failures"]
