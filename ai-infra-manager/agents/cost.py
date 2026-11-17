@@ -102,6 +102,8 @@ def idle_workers(obs: dict, now: datetime) -> list[dict]:
         exp = sorted(ns for ns in node["pod_namespaces"] if ns in settings.experiment_namespaces)
         if exp:
             why_not.append(f"runs experiment infrastructure ({', '.join(exp)})")
+        if node.get("loadgen"):     # live 2026-11-17: with Locust at 0 it looked idle; actions.py refused it
+            why_not.append(f"load-generator node ({settings.loadgen_node_label}=true), kept for the experiment")
         if node["web_pods_max_window"] is None or node["web_pods_max_window"] > 0:
             why_not.append("ran web pods in the window")
         if node["cpu_max_window"] is None or node["cpu_max_window"] >= settings.idle_node_cpu:
@@ -318,6 +320,7 @@ def collect() -> dict:
                 "web_pods_max_window": web_pods.get(name, 0.0) if web_pods is not None else None,
                 "cpu_max_window": cpu.get(name),
                 "usd_per_hour": price.get(types.get(name)),
+                "loadgen": (n.metadata.labels or {}).get(settings.loadgen_node_label) == "true",
             })
     except Exception as e:
         errors["kubernetes"] = f"{type(e).__name__}: {e}"

@@ -82,6 +82,13 @@ def test_locust_worker_is_never_idle(obs):
     assert not [p for p in proposals(obs) if p["action"] == "scale_nodes"]
 
 
+def test_loadgen_node_is_never_idle_even_with_locust_at_zero(obs):
+    obs["workers"][0].update(pod_namespaces=["monitoring"], loadgen=True)
+    w = cost.evaluate(obs).findings["idle_workers"][0]
+    assert not w["idle"] and any("load-generator" in r for r in w["not_idle_because"])
+    assert not [p for p in proposals(obs) if p["action"] == "scale_nodes"]
+
+
 def test_idle_worker_proposes_removing_that_instance(obs):
     obs["workers"][0]["pod_namespaces"] = ["monitoring"]        # only the node-exporter DaemonSet
     p = [p for p in proposals(obs) if p["action"] == "scale_nodes"][0]
