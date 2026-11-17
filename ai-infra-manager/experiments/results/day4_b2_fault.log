@@ -1,0 +1,3 @@
+FAULT broken-deploy START 2026-11-17T16:49:24Z
++ kubectl -n demo set image deploy/web web=shrinivas02/web:v2-broken
+deployment.apps/web image updated

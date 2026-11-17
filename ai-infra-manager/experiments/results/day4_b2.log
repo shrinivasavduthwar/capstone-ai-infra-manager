@@ -1,0 +1,18 @@
+loop start pid=83698 mode=autonomous dry_run=False interval=30.0s until=16:56:01Z
+16:48:04 rps=24.3 p95=123ms spec=3 -> wait {} [-] (16.0 s)
+16:48:34 rps=36.7 p95=133ms spec=3 -> wait {} [-] (6.1 s)
+16:49:03 rps=28.8 p95=128ms spec=3 -> wait {} [-] (5.6 s)
+16:49:33 rps=23.1 p95=118ms spec=3 -> rollback {} [success] (6.9 s)
+16:50:03 rps=23.2 p95=123ms spec=3 -> wait {} [-] (6.0 s)
+16:50:33 rps=23.1 p95=120ms spec=3 -> wait {} [-] (5.8 s)
+16:51:04 rps=23.2 p95=117ms spec=3 -> wait {} [-] (6.5 s)
+16:51:34 rps=23.1 p95=118ms spec=3 -> wait {} [-] (6.2 s)
+16:52:03 rps=22.8 p95=114ms spec=3 -> wait {} [-] (5.2 s)
+16:52:33 rps=23.1 p95=118ms spec=3 -> wait {} [-] (5.2 s)
+16:53:03 rps=23.3 p95=122ms spec=3 -> wait {} [-] (5.4 s)
+16:53:33 rps=23.3 p95=114ms spec=3 -> wait {} [-] (5.4 s)
+16:54:04 rps=22.8 p95=122ms spec=3 -> wait {} [-] (5.8 s)
+16:54:34 rps=23.2 p95=105ms spec=3 -> wait {} [-] (5.8 s)
+16:55:04 rps=23.2 p95=116ms spec=3 -> wait {} [-] (6.3 s)
+16:55:33 rps=23.2 p95=111ms spec=3 -> wait {} [-] (5.1 s)
+loop stop pid=83698 passes=16 reason=time limit at=16:55:36Z

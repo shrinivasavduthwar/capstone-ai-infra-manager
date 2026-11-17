@@ -13,3 +13,9 @@
 2026-11-17T16:40:52Z,b,correction: the 16:35:26 FAULT start did not run (background job killed when the wsl session ended)
 2026-11-17T16:40:52Z,b,FAULT broken-deploy start
 2026-11-17T16:40:53Z,b,FAULT broken-deploy command finished
+2026-11-17T16:47:51Z,reset,faults.sh reset (web v1.1 x3)
+2026-11-17T16:47:53Z,b2,scenario b2: broken-deploy
+2026-11-17T16:47:54Z,locust,steady 30->30 users for 13 min
+2026-11-17T16:47:54Z,b2,loop autonomous started pid 83698 for 8 min
+2026-11-17T16:49:24Z,b2,FAULT broken-deploy start
+2026-11-17T16:49:25Z,b2,FAULT broken-deploy command finished
