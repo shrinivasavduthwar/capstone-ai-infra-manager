@@ -19,6 +19,10 @@ the LOAD_SHAPE environment variable:
 
 Other settings: BASE_USERS (default 5), PEAK_USERS (default 40), SPAWN_RATE (default 2),
 SHAPE_MINUTES (single shapes stop after this many minutes, default 30).
+RECONNECT_EVERY (default 20): each user closes its keep-alive connection after this many
+requests, so the next request opens a new one. A Kubernetes Service balances CONNECTIONS, not
+requests: without this, connections opened before new pods exist stay on the old pods
+(Day 4 scenario a: 82 % of the traffic stayed on the saturated server). 0 = never reconnect.
 """
 
 import json
@@ -46,6 +50,7 @@ NORMAL_BASE = int(os.getenv("NORMAL_BASE_USERS", "15"))     # mixed_night2 norma
 NORMAL_PEAK = int(os.getenv("NORMAL_PEAK_USERS", "150"))
 NIGHT_MINUTES = float(os.getenv("NIGHT_MINUTES", "660"))
 STOP_AT = float(os.getenv("STOP_AT", "0"))     # UTC epoch: from then on 0 users (fail-safe), 0 = off
+RECONNECT_EVERY = int(os.getenv("RECONNECT_EVERY", "20"))   # requests per connection, 0 = keep-alive forever
 
 DEMO_USERS = [("alice", "alice123"), ("bob", "bob123"), ("carol", "carol123")]
 TRAFFIC = {"requests": 0, "failures": 0, "errors": Counter()}
@@ -59,20 +64,34 @@ def count_request(exception=None, **_):
         TRAFFIC["errors"][type(exception).__name__] += 1
 
 
+def should_reconnect(requests_done: int, every: int = RECONNECT_EVERY) -> bool:
+    """True after every `every`-th request on the current connection (0 = never)."""
+    return every > 0 and requests_done > 0 and requests_done % every == 0
+
+
 class WebUser(HttpUser):
     wait_time = between(0.5, 2.0)
+    requests_done = 0
+
+    def done_one(self):
+        self.requests_done += 1
+        if should_reconnect(self.requests_done):
+            self.client.close()          # closes the pooled connection; the next request opens a new one
 
     @task(6)
     def work(self):
         self.client.get(f"/work?ms={random.randint(20, 80)}", name="/work")
+        self.done_one()
 
     @task(2)
     def io(self):
         self.client.get(f"/io?kb={random.randint(50, 400)}", name="/io")
+        self.done_one()
 
     @task(2)
     def payload(self):
         self.client.get(f"/payload?kb={random.randint(20, 300)}", name="/payload")
+        self.done_one()
 
     @task(1)
     def login(self):
@@ -83,6 +102,7 @@ class WebUser(HttpUser):
                               name="/login", catch_response=True) as resp:
             if resp.status_code in (200, 401):
                 resp.success()               # 401 is an expected answer here
+        self.done_one()
 
 
 # ---------- shapes: each maps (seconds into segment, segment length, strength) -> users ----------
