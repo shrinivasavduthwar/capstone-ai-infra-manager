@@ -141,7 +141,7 @@ def test_do_scale_nodes_picks_a_web_worker(monkeypatch):
 
 def test_replace_node_obeys_cooldown_and_dry_run(fake_world):
     assert run("replace_node", {"instance_id": "i-1"}, dry_run=True).status == "dry_run"
-    add_past_action(fake_world["factory"], 30, action="scale_pods")
+    add_past_action(fake_world["factory"], 30, action="rollback")
     result = run("replace_node", {"instance_id": "i-1"})
     assert result.status == "rejected" and "cooldown" in result.message
     assert fake_world["calls"] == []
@@ -204,6 +204,36 @@ def test_cooldown_expires(fake_world):
 def test_cooldown_ignores_non_changes(fake_world, fields):
     add_past_action(fake_world["factory"], 10, **fields)
     assert run("scale_pods", {"replicas": 4}).status == "success"
+
+
+# Asymmetric cooldowns (core/cooldown.py): STATE has 3 pods, 1 worker.
+# (past action, seconds ago, requested action, params, allowed)
+ASYM = [
+    ("scale_pods", 50, "scale_pods", {"replicas": 5}, True),     # up: 45 s since the last scale_pods
+    ("scale_pods", 40, "scale_pods", {"replicas": 5}, False),
+    ("scale_nodes", 10, "scale_pods", {"replicas": 5}, True),    # pods follow a new node at once
+    ("scale_pods", 200, "scale_pods", {"replicas": 2}, False),   # down: 240 s since any capacity change
+    ("scale_nodes", 200, "scale_pods", {"replicas": 2}, False),
+    ("scale_pods", 250, "scale_pods", {"replicas": 2}, True),
+    ("scale_pods", 10, "scale_nodes", {"delta": 1}, True),       # nodes +1: only scale_nodes counts
+    ("scale_nodes", 100, "scale_nodes", {"delta": 1}, False),
+    ("scale_nodes", 130, "scale_nodes", {"delta": 1}, True),
+    ("scale_pods", 200, "scale_nodes", {"delta": -1}, False),    # nodes -1: like pods down
+    ("scale_pods", 30, "replace_node", {"instance_id": "i-1"}, True),   # recovery ignores scaling
+    ("scale_nodes", 30, "rollback", {}, True),
+    ("restart_pod", 60, "rollback", {}, False),                  # recovery: 120 s among recovery actions
+    ("rollback", 30, "scale_pods", {"replicas": 5}, True),       # scaling ignores recovery
+]
+
+
+@pytest.mark.parametrize("past,ago,action,params,ok", ASYM)
+def test_asymmetric_cooldowns(past, ago, action, params, ok, monkeypatch, fake_world):
+    monkeypatch.setattr(actions, "get_state", lambda action=None: {**STATE, "asg_desired": 1})
+    add_past_action(fake_world["factory"], ago, action=past)
+    result = run(action, params)
+    assert (result.status == "success") is ok, result.message
+    if not ok:
+        assert result.message.startswith("cooldown (")
 
 
 def test_wait_ignores_cooldown(fake_world):

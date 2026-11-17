@@ -121,7 +121,7 @@ class DecisionAgent:
         if target <= cap["pods"]:
             out.update(action="scale_pods", params={"replicas": min(target, settings.max_pods)},
                        confidence=0.85 if urgent else 0.75, usd_per_hour_delta=0.0, disruption=DISRUPTION["scale_pods_up"],
-                       reasons=facts + [f"scale pods {spec} -> {min(target, settings.max_pods)}",
+                       reasons=facts + [f"scale pods {spec} -> {min(target, settings.max_pods)} (straight to the target)",
                                         "cost +0 $/h (pods use the existing nodes)"])
         elif cap["pinned_to_server"]:
             pinned = (f"needs {wants} but the server saturates at {settings.server_max_pods} "
@@ -135,24 +135,36 @@ class DecisionAgent:
             else:
                 out.update(action="wait", confidence=0.6, disruption=DISRUPTION["wait"],
                            reasons=facts + [pinned, "no useful action: a human must lift the pin or accept the overload"])
-        elif (inp["state"].get("workers_joining") or 0) > 0:
-            out.update(action="wait", confidence=0.6, disruption=DISRUPTION["wait"],
-                       reasons=facts + [f"needs {wants}, more than the {cap['pods']} the nodes can run now",
-                                        f"{inp['state']['workers_joining']} worker(s) requested from the ASG are not "
-                                        "Ready in k3s yet: wait for them, pods follow when they join"])
-        elif (inp["state"].get("asg_desired") or 0) < settings.max_nodes:
-            delta = node_hourly(inp.get("prices") or {})
-            out.update(action="scale_nodes", params={"delta": 1}, confidence=0.8 if urgent else 0.7,
-                       usd_per_hour_delta=delta, disruption=DISRUPTION["scale_nodes_up"],
-                       reasons=facts + [f"needs {wants}, more than the {cap['pods']} the nodes can run "
-                                        f"(the server saturates at {settings.server_max_pods} pods / ~226 req/s)",
-                                        "add a worker first: it takes ~1-2 min to join; pods follow on the next pass",
-                                        f"cost +{delta} $/h (Pricing API: instance + IPv4 + EBS)" if delta
-                                        else "cost: price not available"])
         else:
-            out.update(action="wait", confidence=0.5, disruption=DISRUPTION["wait"],
-                       reasons=facts + [f"at the guardrail maximum ({settings.max_nodes} workers, "
-                                        f"{settings.max_pods} pods): nothing left to add"])
+            # Beyond what the nodes can run. Order (2026-11-18): request the worker first (the slow
+            # part, ~1-2 min), fill the nodes we have while it joins, then jump to the target in one
+            # scale_pods when it is Ready (target <= capacity above).
+            joining = inp["state"].get("workers_joining") or 0
+            beyond = f"needs {wants}, more than the {cap['pods']} the nodes can run now"
+            if not joining and (inp["state"].get("asg_desired") or 0) < settings.max_nodes:
+                delta = node_hourly(inp.get("prices") or {})
+                out.update(action="scale_nodes", params={"delta": 1}, confidence=0.8 if urgent else 0.7,
+                           usd_per_hour_delta=delta, disruption=DISRUPTION["scale_nodes_up"],
+                           reasons=facts + [beyond + f" (the server saturates at {settings.server_max_pods} pods / ~226 req/s)",
+                                            "add a worker first: it takes ~1-2 min to join; meanwhile the next "
+                                            "passes fill the nodes we have, then pods jump to the target",
+                                            f"cost +{delta} $/h (Pricing API: instance + IPv4 + EBS)" if delta
+                                            else "cost: price not available"])
+            elif spec < cap["pods"]:
+                why = (f"{joining} worker(s) requested from the ASG are not Ready in k3s yet" if joining
+                       else f"no more workers allowed (guardrail max {settings.max_nodes})")
+                out.update(action="scale_pods", params={"replicas": cap["pods"]}, confidence=0.75,
+                           usd_per_hour_delta=0.0, disruption=DISRUPTION["scale_pods_up"],
+                           reasons=facts + [beyond, why, f"use what the nodes can run now: pods {spec} -> {cap['pods']}",
+                                            "cost +0 $/h (pods use the existing nodes)"])
+            elif joining:
+                out.update(action="wait", confidence=0.6, disruption=DISRUPTION["wait"],
+                           reasons=facts + [beyond, f"{joining} worker(s) requested from the ASG are not "
+                                            "Ready in k3s yet: wait for them, pods follow when they join"])
+            else:
+                out.update(action="wait", confidence=0.5, disruption=DISRUPTION["wait"],
+                           reasons=facts + [f"at the guardrail maximum ({settings.max_nodes} workers, "
+                                            f"{settings.max_pods} pods): nothing left to add"])
         if out["action"] != "wait" and not confirmed:
             out["why_not"] = "seen for the first time; hysteresis waits one more pass (p95 not above the SLA yet)"
             out["confidence"] = 0.0

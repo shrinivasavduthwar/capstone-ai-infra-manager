@@ -4,7 +4,7 @@ Every request goes through execute(), which:
   1. checks the action and its parameters against the guardrails (pods 1-10, nodes 0-2)
   2. checks the mode: agents only act in "autonomous" mode, otherwise the request is
      stored as a recommendation; humans can always request (still guarded)
-  3. checks the 120 s cooldown since the last real infrastructure change
+  3. checks the cooldown for this kind of action (asymmetric: core/cooldown.py)
   4. runs it (or only describes it when DRY_RUN is on)
   5. stores the request and its result in PostgreSQL and in the S3 audit bucket
      (also refused requests, so the audit trail is complete)
@@ -28,6 +28,7 @@ from datetime import datetime, timedelta, timezone
 import boto3
 from kubernetes import client
 
+from core import cooldown
 from core.config import ALLOWED_ACTIONS, settings
 from core.db import Action, get_session
 from core.metrics import core_api
@@ -156,35 +157,25 @@ def mode_allows(requested_by: str, mode: str) -> bool:
     return requested_by != "agent" or mode == "autonomous"
 
 
-def cooldown_remaining(last_change: datetime | None, now: datetime) -> float:
-    if last_change is None:
-        return 0.0
-    if last_change.tzinfo is None:                     # SQLite returns naive UTC
-        last_change = last_change.replace(tzinfo=timezone.utc)
-    return max(0.0, settings.cooldown_seconds - (now - last_change).total_seconds())
-
-
-def last_real_change(session, action: str | None = None) -> datetime | None:
-    """Time of the last successful, non-dry-run change. Capacity/recovery actions share one
-    cooldown (wait and block_ip do not count); block_ip has its own (action="block_ip")."""
-    q = session.query(Action).filter(Action.status == "success", Action.dry_run.is_(False))
-    q = q.filter(Action.action == "block_ip") if action == "block_ip" else \
-        q.filter(Action.action.notin_(("wait", "block_ip")))
-    row = q.order_by(Action.ts.desc()).first()
+def last_success(session, actions: tuple[str, ...]) -> datetime | None:
+    """Time of the last successful, non-dry-run action among `actions`."""
+    if not actions:
+        return None
+    row = (session.query(Action).filter(Action.status == "success", Action.dry_run.is_(False),
+                                        Action.action.in_(actions))
+           .order_by(Action.ts.desc()).first())
     return row.ts if row else None
 
 
-def cooldown_for(action: str, session, now: datetime) -> float:
-    if action == "wait":
-        return 0.0
-    if action == "block_ip":
-        last = last_real_change(session, "block_ip")
-        if last is None:
-            return 0.0
-        if last.tzinfo is None:
-            last = last.replace(tzinfo=timezone.utc)
-        return max(0.0, settings.block_ip_cooldown_seconds - (now - last).total_seconds())
-    return cooldown_remaining(last_real_change(session), now)
+def cooldown_for(action: str, params: dict, state: dict, session, now: datetime) -> tuple[float, str, int]:
+    """(seconds left, kind, window). Asymmetric rules in core/cooldown.py."""
+    kind, window, counted = cooldown.rule(action, params, state.get("replicas_spec"))
+    last = last_success(session, counted)
+    if last is None or window == 0:
+        return 0.0, kind, window
+    if last.tzinfo is None:                                # SQLite returns naive UTC
+        last = last.replace(tzinfo=timezone.utc)
+    return max(0.0, window - (now - last).total_seconds()), kind, window
 
 
 # ===================== cluster state and the real operations =====================
@@ -429,10 +420,10 @@ def execute(action: str, params: dict | None = None, requested_by: str = "human"
                 row.status = "recommended"
                 row.message = f"mode '{mode}': stored as a recommendation, not executed"
             else:
-                wait_s = 0.0 if skip_cooldown else cooldown_for(action, session, now)
+                wait_s, kind, total = (0.0, "", 0) if skip_cooldown else \
+                    cooldown_for(action, params, state, session, now)
                 if wait_s > 0:
-                    total = settings.block_ip_cooldown_seconds if action == "block_ip" else settings.cooldown_seconds
-                    raise Rejected(f"cooldown: {wait_s:.0f} s left of {total} s")
+                    raise Rejected(f"cooldown ({kind}): {wait_s:.0f} s left of {total} s")
                 if dry_run:
                     row.status = "dry_run"
                     row.message = f"DRY RUN: would run {action} {params}"

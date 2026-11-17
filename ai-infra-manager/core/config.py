@@ -40,7 +40,10 @@ class Settings(BaseSettings):
     max_pods: int = 10
     min_nodes: int = 0
     max_nodes: int = 2
-    cooldown_seconds: int = 120
+    cooldown_seconds: int = 120              # recovery actions (rollback, restart_pod, replace_node)
+    cooldown_scale_up_seconds: int = 45      # scale_pods up (core/cooldown.py has the rules)
+    cooldown_scale_down_seconds: int = 240   # scale_pods down and scale_nodes -1
+    cooldown_nodes_seconds: int = 120        # scale_nodes +1
     verify_after_seconds: int = 60
 
     # Monitoring thresholds: (warning, critical). A value >= threshold gets that status.

@@ -89,6 +89,23 @@ def test_waits_while_a_requested_worker_joins():
     assert d.action == "wait" and "not Ready in k3s yet" in text(d)
 
 
+def test_while_a_worker_joins_the_server_is_filled_first():
+    inp = inputs(rps=300.0, p95=0.9, spec=2, workers=0, asg=1)
+    inp["state"]["workers_joining"] = 1
+    d, _ = decide(inp)
+    assert d.action == "scale_pods" and d.params == {"replicas": 4} and "not Ready in k3s yet" in text(d)
+
+
+def test_node_is_requested_before_filling_the_server():
+    d, _ = decide(inputs(rps=300.0, p95=0.9, spec=2, workers=0, asg=0))   # needs 9 > 4, no worker yet
+    assert d.action == "scale_nodes" and d.params == {"delta": 1}
+
+
+def test_jump_straight_to_the_target_when_the_worker_is_ready():
+    d, _ = decide(inputs(rps=250.0, p95=0.5, spec=2, workers=1, asg=1))    # needs 7 <= 8
+    assert d.action == "scale_pods" and d.params == {"replicas": 7} and "straight to the target" in text(d)
+
+
 def test_loadgen_worker_is_not_web_capacity():
     # the loop passes only web-usable workers: Locust's worker (asg 1, web workers 0) adds no pods
     d, _ = decide(inputs(rps=300.0, p95=0.9, spec=4, workers=0, asg=1))
