@@ -249,6 +249,37 @@ with 0 ready pods, longest 165 s.
   starts a pass after the `--minutes` limit. To wait for a run, use `kill -0 <pid>`, not
   `pgrep -f 'agents.loop ...'` (that pattern also matches the waiting shell itself).
 
+## Fixes after Day 4 (2026-11-18)
+
+- **Connection balancing:** a Kubernetes Service balances CONNECTIONS (kube-proxy picks a pod per
+  connection), not requests. Locust users now reconnect every `RECONNECT_EVERY` requests
+  (default 20) so new pods get traffic. Re-run a2: per-node split 51/49 (run 1: 82/18), p95 above
+  the SLA in 5 of 35 ramp passes (run 1: 24). **Production would use a per-request (L7) load
+  balancer / ingress** (it also sets X-Forwarded-For, which block_ip needs; see day4_live.md).
+- **Cooldowns are asymmetric** (`core/cooldown.py`): pods up 45 s (since the last scale_pods),
+  pods down and node -1 240 s (since any capacity change), node +1 120 s (since the last
+  scale_nodes), recovery actions 120 s among themselves, block_ip 30 s. Scaling and recovery no
+  longer wait for each other. Scale-ups go straight to the target; beyond the nodes' capacity the
+  worker is requested first and the server filled while it joins.
+- **No repeats:** the decision agent skips a proposal already EXECUTED for the same finding
+  (action + params + finding) within its cooldown window (block_ip: its TTL).
+
+## Day 5: forecasting and anomaly detection (2026-11-18)
+
+Results: `experiments/results/day5_ml.md`. Models are git-ignored (`ml/models/*`); rebuild with
+`python -m ml.forecast train` and `python -m ml.anomaly export && python -m ml.anomaly train`.
+- `ml/dataset.py`: the three collection runs labelled normal / overload_spike (Locust segments),
+  saturated (served load, not offered); splits train (night1, overload1, night2 < 20:00),
+  val (night2 20:00-22:00), test (night2 22:00-04:24).
+- `ml/forecast.py`: LSTM v2 predicts the change from the current value (v1 predicted absolute
+  values and lost to last-value). `predict()` reads the last 30 min from Prometheus; the
+  decision agent uses it only if usable (beat last-value on val, complete and fresh input), as
+  max(current demand, forecast peak - validation MAE). Early warning is weak (see day5_ml.md).
+- `ml/anomaly.py`: Isolation Forest v2 + a range check learned from clean data; the range check
+  does the detecting. Anomaly score is evidence in reasons only; it never triggers an action.
+- torch 2.15.0 came from PyPI (CUDA build, ~5.7 GB venv); it runs CPU-only. The CPU wheel index
+  (`https://download.pytorch.org/whl/cpu`) would be smaller.
+
 ## Day 4 live tests (autonomous, 2026-11-17)
 
 `experiments/results/day4_live.md` (+ `day4_<a..f>.jsonl`, `day4_events.csv`). web v1.1, readiness

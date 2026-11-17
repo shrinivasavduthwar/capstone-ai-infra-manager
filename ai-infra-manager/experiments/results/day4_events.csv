@@ -64,3 +64,8 @@
 2026-11-17T20:52:28Z,locust,stopped
 2026-11-17T20:52:28Z,a2,scenario a2 done; Locust stopped
 2026-11-17T20:52:49Z,a2,human: scale_nodes -1 i-0db99f700f052be7a (web worker)
+2026-11-17T20:55:43Z,day5,live check: loop RECOMMEND 9 min, Locust ramp 40->330 users 8 min
+2026-11-17T20:55:44Z,locust,ramp 40->330 users for 8 min
+2026-11-17T21:05:33Z,locust,stopped
+2026-11-17T21:06:10Z,cleanup,Day 5: Locust patch/taint/label removed; scale_nodes -1 i-075f1bd53c60fc639 (ASG -> 0)
+2026-11-17T21:06:12Z,cleanup,faults.sh reset: web v1.1 x3

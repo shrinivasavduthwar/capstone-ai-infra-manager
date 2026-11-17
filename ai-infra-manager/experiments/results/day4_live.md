@@ -102,6 +102,48 @@ the 10-min login window still held the attack; actions.py refused all 19 with "a
 9. **ConfigMap propagation is 15–82 s per pod** (above). A block is complete only when the slowest
    pod has the file.
 
+## Known limitation: block_ip trusts X-Forwarded-For
+
+The app takes the client address from `X-Forwarded-For` when present, else from the TCP peer.
+Behind a NodePort with `externalTrafficPolicy: Cluster` the TCP peer is a node address (SNAT),
+not the client, and `X-Forwarded-For` is set by the client itself. So block_ip works against a
+client that reports a stable address (as `faults.sh brute-force` does) but an attacker can evade
+it by changing the header, or get another address blocked by sending it. A real deployment needs
+an L7 load balancer / ingress that sets `X-Forwarded-For` itself (and strips client-sent values),
+and the app should trust the header only from that proxy. Not changed in this project.
+
+## Re-run a2 (2026-11-18): reconnecting Locust + asymmetric cooldowns
+
+Fixes after the findings above: Locust users open a new connection every 20 requests
+(`RECONNECT_EVERY=20`; local check: 10 users, 288 requests over 20 connections vs 10 without);
+cooldowns are asymmetric (pods up 45 s, pods down 240 s, node +1 120 s, recovery 120 s, each
+counted separately, `core/cooldown.py`); a node is requested first and the server is filled while
+it joins; an action executed for a finding is not proposed again within its cooldown window.
+Same ramp as run 1 (40 -> 520 users in 16 min, then 50 users), loop autonomous 26 min
+(`day4_a2.jsonl`). Ramp phase = the first 35 passes of each run:
+
+| | run 1 (Day 4) | a2 |
+|---|---|---|
+| first scale-up -> 8 pods | 15:57:24 -> 16:06:23 = **9.0 min** | 20:30:18 -> 20:36:18 = **6.0 min** |
+| node +1 requested | 15:59:54 (refused 4x by the shared cooldown first) | 20:30:48 (first proposal) |
+| scale actions executed / refused by cooldown | 5 / 13 | 6 / 1 |
+| passes with p95 > 300 ms | 24 of 35 | 5 of 35 |
+| max p95 (loop) | 1308 ms | 366 ms |
+| max demand (loop, 1-min rate) | 272.1 req/s | 349.4 req/s |
+
+Per node at the peak (Prometheus; run 1 16:06:30-16:08:30, a2 20:38:30-20:41:30):
+
+| | server req/s (share) | worker req/s (share) | p95 server / worker | server / worker CPU busy |
+|---|---|---|---|---|
+| run 1 | 215 (82 %) | 47 (18 %) | 1.20 s / 0.14 s | 0.98 / 0.47 |
+| a2 | 168 (51 %) | 163 (49 %) | 0.29 s / 0.24 s | 0.97 / 0.93 |
+
+With connections re-opened every 20 requests the Service spread the load evenly and both nodes'
+capacity was used. In a2 the 8 pods ran at their limit at the end of the ramp (p95 > 300 ms in
+the last 3 ramp passes at ~330-349 req/s), the plannable maximum (server 4 + one worker 4). Scale
+down was not part of the 26-min re-run (run 1 showed it). A production system would use a
+per-request (L7) balancer instead of relying on clients reconnecting.
+
 ## Cost of the test session (derived)
 
 ASG activity log: Locust worker 15:46:29–18:00:19, scenario-a web worker 16:00:08–16:30:49,
