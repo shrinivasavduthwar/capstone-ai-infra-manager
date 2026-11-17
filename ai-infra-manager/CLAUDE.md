@@ -231,8 +231,10 @@ with 0 ready pods, longest 165 s.
   needed vs plannable pods, $/h delta and disruption; forecast/twin are reported as "not
   available" (Days 5–6); rl/hybrid fall back to rules (Day 7).
 - **loop.py** is the only agent file that imports `core.actions`, and only `execute` /
-  `get_state` (tested). Verify after 60 s: a scale_pods that clearly worsened things is
-  reverted by the verifier (status `rolled_back`); other actions are flagged for a human.
+  `get_state` (tested). Verify after 60 s: a scale_pods **down** that clearly worsened things
+  is reverted by the verifier (status `rolled_back`). A scale-up that looks worse (load still
+  rising, pods starting) is never reverted (removing capacity cannot help; fixed 2026-11-17
+  before the live tests). Other actions are flagged for a human.
 - `pods_per_worker = 4` is an ASSUMPTION until measured on Day 8.
 - target-app **v1.1** built and tested locally (blocklist + async `/health`), pushed
   2026-11-15 (`shrinivas02/web:v1.1` = `sha256:eee53af7…dee7f1a5`), **not deployed**; v1 on the

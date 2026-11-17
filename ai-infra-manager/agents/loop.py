@@ -205,10 +205,18 @@ class Loop:
                      "before": {k: p["before"].get(k) for k in ("p95", "replicas_available", "error_rate_5xx")},
                      "after": {k: st["demand"].get(k) for k in ("p95", "replicas_available", "error_rate_5xx")},
                      "worse": worse}
-            if worse and p["action"] == "scale_pods" and p["replicas_before"]:
+            removed_pods = (p["action"] == "scale_pods" and p["replicas_before"]
+                            and p["params"].get("replicas", p["replicas_before"]) < p["replicas_before"])
+            if worse and removed_pods:
                 r = self.execute("scale_pods", {"replicas": p["replicas_before"]}, requested_by="verifier",
                                  decision_id=None, mode=self.mode, dry_run=self.dry_run, skip_cooldown=True)
                 event["revert"] = {"id": r.action_id, "status": r.status, "message": r.message}
+            elif worse and p["action"] == "scale_pods":
+                # A scale-UP that "looks worse" (load still rising, new pods still starting): undoing it
+                # removes capacity and cannot help. Kept; the decision agent keeps scaling if needed.
+                rb, ra = p["before"].get("rps_1m"), st["demand"].get("rps_1m")
+                event["revert"] = ("not reverted: it added pods; removing them cannot help"
+                                   + (f" (demand {rb:.1f} -> {ra:.1f} req/s)" if rb is not None and ra is not None else ""))
             elif worse:
                 event["revert"] = "not automatic for this action: flagged for a human"
             self.mark_verified(p["action_id"], event)

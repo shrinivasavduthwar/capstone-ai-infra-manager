@@ -138,6 +138,22 @@ def test_autonomous_runs_then_verifier_reverts_when_clearly_worse(env):
     assert revert.requested_by == "verifier"
 
 
+def test_verifier_never_reverts_a_scale_up(env):
+    w = env["world"]
+    w.state.update(replicas_spec=2, replicas_available=2)
+    w.demand.update(rps_1m=140.0, rps_5m=120.0, p95=0.45, replicas_available=2)   # SLA broken -> up at once
+    w.cost["demand"]["window_complete"] = False
+    lp, clock = env["make"]("autonomous")
+    st = lp.run_once()
+    assert st["decision"].action == "scale_pods" and st["decision"].params["replicas"] > 2
+    clock["t"] += timedelta(seconds=61)
+    w.state.update(replicas_spec=st["decision"].params["replicas"], replicas_available=2)
+    w.demand.update(rps_1m=200.0, p95=0.9)                                          # load kept rising
+    [event] = lp.run_once()["verification"]
+    assert event["worse"] and "not reverted" in event["revert"] and "140.0 -> 200.0" in event["revert"]
+    assert [c for c in env["calls"] if c[0] == "scale_pods"] == [("scale_pods", st["decision"].params)]
+
+
 def test_verifier_keeps_a_good_change(env):
     w = env["world"]
     w.cost["demand"].update(replicas_spec=4, request_rate_max_window=30.0, p95_max_window=0.1, window_complete=True)
