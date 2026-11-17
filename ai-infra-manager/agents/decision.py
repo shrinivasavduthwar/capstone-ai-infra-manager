@@ -106,6 +106,8 @@ class DecisionAgent:
             return out
         latency_load = p95 is not None and p95 >= warn and rps >= 0.5 * spec * per_pod
         target = max(need, spec + 1 if latency_load else 0)
+        wants = (f"{target} pods (demand alone needs {need}; +1 because p95 is at/above the warning level "
+                 "under real load)" if target > need else f"{target} pods")
         if target <= spec:
             out["why_not"] = "planned capacity covers demand and p95 is below the warning level"
             if p95 is not None and p95 >= warn:
@@ -122,7 +124,7 @@ class DecisionAgent:
                        reasons=facts + [f"scale pods {spec} -> {min(target, settings.max_pods)}",
                                         "cost +0 $/h (pods use the existing nodes)"])
         elif cap["pinned_to_server"]:
-            pinned = (f"demand needs {need} pods but the server saturates at {settings.server_max_pods} "
+            pinned = (f"needs {wants} but the server saturates at {settings.server_max_pods} "
                       "(~226 req/s) and web is pinned to the server by the experiment (nodeSelector), "
                       "so a new worker would get no web pods")
             if spec < cap["pods"]:
@@ -135,14 +137,14 @@ class DecisionAgent:
                            reasons=facts + [pinned, "no useful action: a human must lift the pin or accept the overload"])
         elif (inp["state"].get("workers_joining") or 0) > 0:
             out.update(action="wait", confidence=0.6, disruption=DISRUPTION["wait"],
-                       reasons=facts + [f"demand needs {need} pods, more than the {cap['pods']} the nodes can run now",
+                       reasons=facts + [f"needs {wants}, more than the {cap['pods']} the nodes can run now",
                                         f"{inp['state']['workers_joining']} worker(s) requested from the ASG are not "
                                         "Ready in k3s yet: wait for them, pods follow when they join"])
         elif (inp["state"].get("asg_desired") or 0) < settings.max_nodes:
             delta = node_hourly(inp.get("prices") or {})
             out.update(action="scale_nodes", params={"delta": 1}, confidence=0.8 if urgent else 0.7,
                        usd_per_hour_delta=delta, disruption=DISRUPTION["scale_nodes_up"],
-                       reasons=facts + [f"demand needs {need} pods, more than the {cap['pods']} the nodes can run "
+                       reasons=facts + [f"needs {wants}, more than the {cap['pods']} the nodes can run "
                                         f"(the server saturates at {settings.server_max_pods} pods / ~226 req/s)",
                                         "add a worker first: it takes ~1-2 min to join; pods follow on the next pass",
                                         f"cost +{delta} $/h (Pricing API: instance + IPv4 + EBS)" if delta

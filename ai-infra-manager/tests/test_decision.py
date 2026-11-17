@@ -95,6 +95,13 @@ def test_loadgen_worker_is_not_web_capacity():
     assert d.action == "scale_nodes" and d.params == {"delta": 1}
 
 
+def test_node_reason_states_the_real_target():
+    # live 2026-11-17 15:57:54: 130 req/s (needs 4), p95 364 ms at 4 pods -> target 5 -> scale_nodes
+    d, _ = decide(inputs(rps=130.3, rps5=91.8, p95=0.364, spec=4, workers=0, asg=1))
+    assert d.action == "scale_nodes"
+    assert "needs 5 pods (demand alone needs 4; +1 because p95" in text(d)
+
+
 def test_with_a_worker_pods_fill_the_new_capacity():
     d, _ = decide(inputs(rps=250.0, p95=0.5, spec=4, workers=1, asg=1))     # capacity 4 + 4 = 8 pods
     assert d.action == "scale_pods" and d.params == {"replicas": 7}           # ceil(250 / 36.4)

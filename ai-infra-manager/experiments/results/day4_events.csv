@@ -1,0 +1,7 @@
+2026-11-17T15:52:23Z,a,scenario a: ramp beyond server capacity then drop
+2026-11-17T15:52:24Z,a,loop autonomous started pid 80405 for 60 min
+2026-11-17T15:52:28Z,locust,ramp 40->520 users for 16 min
+2026-11-17T16:09:07Z,locust,steady 50->50 users for 45 min
+2026-11-17T16:32:21Z,loop,stopped pid 80405
+2026-11-17T16:32:21Z,locust,stopped
+2026-11-17T16:32:21Z,a,scenario a done
