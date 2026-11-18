@@ -513,3 +513,27 @@ pick the lowest worker $.
 - **Recommendation for Day 7: rules v2 live**, with PPO v2 / hybrid only in shadow mode (log what they would do).
   Twin numbers only; the sim-to-real gap (step 1: v2 still predicted 0 of a2's 5 breaches) applies to every
   policy here.
+
+## Step 4: Night 4 held-out evaluation, prepared, not run (`ml/night4_eval.py`)
+
+One script runs everything once, after Night 4 is finished and collected:
+1. **Forecasting:** the frozen Night 3 model (lstm_tod_seasonal) and the baselines on the measured Night 4
+   request rate. Day 0 is warm-up; days 1-11 are scored with the Night 3 metrics (MAE/RMSE, early warning
+   P/R/lead, flash sales).
+2. **Policies:** all 8 on the Night 4 offered trace (days 1-11): rules v1, **rules v2 (chosen)**, PPO v1,
+   PPO v2, hybrid, HPA-like, threshold, AWS-like. Conditions: twin v2 k=1.0, stress k=0.8, and twin v1. The
+   validation choice is copied into the output.
+3. **Day 6 v1 plan:** `ml.rl eval night4` -> `day6_rl_eval_night4.json`.
+
+Guards:
+- It refuses to run before `ml/data/collection_night4.csv` exists.
+- It refuses to run if `day6v2_night4.json` already exists (once only).
+- `--check` runs the same code on Night 3 validation data and writes nothing. Passed today with the
+  final models; the policy rows match the validation table above.
+
+Tomorrow, after Night 4 ends (~07:10 IST) and only with your go-ahead for the cluster commands:
+```
+wsl bash -lc "cd /mnt/d/capstone/ai-infra-manager && RUN=night4 ./experiments/run_incluster.sh status"
+wsl bash -lc "cd /mnt/d/capstone/ai-infra-manager && RUN=night4 ./experiments/finish_overload.sh"
+wsl bash -lc "cd /mnt/d/capstone/ai-infra-manager && .venv/bin/python -m ml.night4_eval"
+```

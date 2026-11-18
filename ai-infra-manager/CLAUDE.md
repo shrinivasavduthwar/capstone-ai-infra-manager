@@ -291,14 +291,32 @@ adds a what-if reason line and `Decision.simulated`; the twin never changes the 
 `ml/rl.py`: Gymnasium env on the twin (30 s steps, one compressed day per episode, same delays /
 guardrails / cooldowns), PPO (SB3, CPU, `python -m ml.rl train|select|eval val|test|night4`; models
 git-ignored). Train = Night 3 days 1-7 + Night 2 < 20:00, val = days 8-9 + Night 2 20-22, test once =
-days 10-11 + Night 2 22-04:24; **Night 4 eval pending (run once after Night 4 finishes)**. Result: PPO
+days 10-11 + Night 2 22-04:24; Night 4 eval: part of `ml/night4_eval.py` (below). Result: PPO
 cheapest (test worker $ -46 % vs rules) but more SLA violation on random spikes (10 vs 3 min; 27 at
 capacity x0.8); not better than the rules overall. Do not run pure PPO live.
-`backend/llm.py` (read-only LLM features): provider by `LLM_PROVIDER` (gemini default
-`gemini-3.5-flash-lite`, groq, anthropic `claude-haiku-5-5`, offline). Keys only from .env, never printed;
+`backend/llm.py` (read-only LLM features): provider by `LLM_PROVIDER` (provider[:model]; since Day 6 v2 default
+`groq:qwen/qwen3.8-27b`, fallback `LLM_FALLBACK_PROVIDER=gemini` (`gemini-3.5-flash-lite`), anthropic `claude-haiku-5-5`, offline). Keys only from .env, never printed;
 `redact()` on every prompt/log; pacing 4.5 s, backoff on 429/5xx, usage log `.cache/llm_usage.jsonl`.
 Plans need confirmation and are never applied; Q&A / summaries pass a grounding check (cited ids and every
 number must be in the records) or fall back to the records' own text. `python -m backend.llm check|eval|demo`.
+
+## Day 6 v2 (2026-11-19, laptop only; everything chosen on validation)
+
+- Twin v2 (`TwinSim(transient=...)`, `python -m ml.twin fit_v2`, `ml/models/twin_v2.json`): connection-level
+  balancing (lifetime from the loadgen config), ramp term k 3, 1-min window lag; calibrated on Day 4 run a,
+  a2 MAE 45.8 -> 26.4 ms but still 0/5 a2 breaches predicted. v1 kept; decision what-ifs still use v1.
+- Rules v2 (`agents/rules_v2.py`, params `ml/models/rules_v2.json`): full pods per Ready node, node at 60 % of
+  the server's planned capacity (projection / forecast), worker removal after 10 min < 50 %, SLA safety.
+  **Chosen for Day 7 by the fixed rule** (val: same SLA minutes as AWS-like, worker $ 0.245 vs 0.268).
+- RL v2 (`ml/rl2.py`, MaskablePPO, sb3-contrib): PPO v2 and hybrid are as robust as AWS-like in the twin but
+  never scale in (worker always on) -> not cheaper. Use them in shadow mode only.
+- Groq models for the key: gpt-oss-120b / 20b, qwen3.8-27b (llama-3.3-70b is not available).
+  8000 tokens/min free tier; limiter budgets 6000.
+- **Night 4 final held-out evaluation (run ONCE, after Night 4 is finished and collected):**
+  `RUN=night4 ./experiments/run_incluster.sh status`, then `RUN=night4 ./experiments/finish_overload.sh`
+  (cluster: user's go-ahead), then `python -m ml.night4_eval` (frozen forecasters on the measured Night 4
+  rate + all policies on the Night 4 trace in twin v2 k 1.0 / 0.8 and twin v1, + the Day 6 v1
+  `ml.rl eval night4`). It refuses to run twice; `--check` runs the same code on Night 3 val only.
 
 ## Trace day allocation (German Wikipedia hourly pageviews, CC0) - keep these apart
 
