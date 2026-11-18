@@ -1,0 +1,71 @@
+{
+ "algo": "MaskablePPO (sb3-contrib 2.9.2)",
+ "steps_per_seed": 3000000,
+ "seeds": {
+  "0": {
+   "steps": 3000000,
+   "minutes": 30.1
+  },
+  "1": {
+   "steps": 3000000,
+   "minutes": 29.9
+  },
+  "2": {
+   "steps": 3000000,
+   "minutes": 24.8
+  }
+ },
+ "curriculum_share": 0.25,
+ "hyper": {
+  "n_envs": 8,
+  "n_steps": 480,
+  "batch": 960,
+  "epochs": 10,
+  "gamma": 0.99,
+  "lr": 0.0003,
+  "ent_coef": 0.01,
+  "net": [
+   128,
+   128
+  ],
+  "obs_norm": "VecNormalize"
+ },
+ "reward": {
+  "sla_step": 25.0,
+  "severity": 25.0,
+  "cost_per_usd": 100.0,
+  "action": 0.01,
+  "pod": 0.001
+ },
+ "randomisation": {
+  "capacity_k": [
+   0.8,
+   1.2
+  ],
+  "demand_scale": [
+   0.85,
+   1.15
+  ],
+  "time_warp": [
+   0.8,
+   1.25
+  ],
+  "injected_spikes": "p=0.5 per episode after the curriculum stage, 1-3 spikes, +30-100 %, 2-8 min",
+  "node_join_s": [
+   30,
+   120
+  ],
+  "k_ramp": [
+   0,
+   4
+  ],
+  "lag": [
+   0.5,
+   1.0
+  ],
+  "conn_life_s": [
+   10,
+   40
+  ]
+ }
+}

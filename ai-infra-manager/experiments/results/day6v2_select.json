@@ -1,0 +1,19 @@
+{
+ "ppo_v2": {
+  "val_reward_v2_by_seed": {
+   "seed0": -1690.0,
+   "seed1": -1663.54,
+   "seed2": -1748.68
+  },
+  "chosen": "seed1"
+ },
+ "hybrid": {
+  "val_reward_v2_by_seed": {
+   "seed0": -1704.77,
+   "seed1": -1704.77,
+   "seed2": -1704.77
+  },
+  "chosen": "seed0"
+ },
+ "rule": "highest summed validation reward (v2 weights) at k=1.0 and k=0.8, twin v2"
+}

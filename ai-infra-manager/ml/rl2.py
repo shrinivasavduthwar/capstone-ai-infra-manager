@@ -20,6 +20,7 @@ import sys
 import time
 from pathlib import Path
 
+import gymnasium as gym
 import numpy as np
 
 from ml import rl
@@ -41,7 +42,9 @@ def run(policy, ep: dict, k: float = 1.0, transient=None, record: bool = False, 
     w = rl.World(ep, k, 1.0, cooldowns=getattr(policy, "cooldowns", True), transient=transient, node_s=node_s)
     if hasattr(policy, "reset"):
         policy.reset(w)
-    reward, trace = 0.0, []
+    if isinstance(policy, rl.PPOPolicy):
+        policy.env = rl.InfraEnv([ep], randomize=False)
+    reward, reward2, trace = 0.0, 0.0, []
     last_down = -1e18
     while not w.done:
         st0 = (w.executed, w.refused)
@@ -52,12 +55,14 @@ def run(policy, ep: dict, k: float = 1.0, transient=None, record: bool = False, 
         r = w.advance()
         reward += (-rl.W_SLA * float(r["violation"]) - rl.W_SEV * r["over"] - rl.W_COST * r["cost_step"]
                    - rl.W_POD * w.sim.spec - rl.W_ACT * (w.executed - st0[0]) - rl.W_REF * (w.refused - st0[1]))
+        reward2 += (-R_SLA * float(r["violation"]) - R_SEV * r["over"] - R_COST * r["cost_step"]
+                    - R_ACT * (w.executed - st0[0]) - R_POD * w.sim.spec)
         if record:
             s = w.sim
             trace.append({"t": s.t, "demand": r["demand"], "p95": r["p95"], "violation": r["violation"],
                           "spec": s.spec, "ready": s.pods_by_node(), "workers": len(s.workers),
                           "joining": s.workers_joining(), "since_down_s": s.t - last_down})
-    out = {**w.summary(), "reward": round(reward, 2)}
+    out = {**w.summary(), "reward": round(float(reward), 2), "reward_v2": round(float(reward2), 2)}
     if record:
         out["trace"] = trace
     return out
@@ -156,8 +161,8 @@ RULES_V2_FILE = MODELS / "rules_v2.json"
 
 
 def totals(rows: list[dict]) -> dict:
-    t = {k: round(sum(r[k] for r in rows), 4) for k in ("sla_violation_min", "worker_usd", "actions", "refused",
-                                                        "pod_hours", "reward")}
+    t = {k: round(float(sum(r[k] for r in rows)), 4) for k in ("sla_violation_min", "worker_usd", "actions", "refused",
+                                                               "pod_hours", "reward", "reward_v2")}
     t["steps"] = sum(r["steps"] for r in rows)
     return t
 
@@ -208,7 +213,445 @@ def tune_rules() -> None:
          "qualifying": len(ok), "of": len(rows), "chosen": best, "all": rows}, indent=1))
 
 
+# ============================ RL v2 ============================
+
+R_SLA, R_SEV, R_COST, R_ACT, R_POD = 25.0, 25.0, 100.0, 0.01, 0.001
+# one SLA-violation minute = 2 steps x 25 = 50 (+ severity); one worker-hour = 100 x $0.0923 = 9.2:
+# an SLA minute costs ~5.4 worker-hours. Actions: small penalty; pods: tie-break only.
+ACTIONS2 = ["wait", "pods-1", "pods+1", "pods->full", "nodes+1", "nodes-1"]
+HYBRID_ACTIONS = ["wait", "nodes-1"]
+NOMINAL = None
+
+
+def nominal_model():
+    """The planning model the POLICY may use (v1 queueing at nominal capacity; the policy never sees
+    the randomised true capacity)."""
+    global NOMINAL
+    if NOMINAL is None:
+        NOMINAL = tw.load()[0]
+    return NOMINAL
+
+
+def predicted_p95(pods_by_node: list[int], demand: float) -> float:
+    return float(nominal_model().predict([demand], np.array([pods_by_node], float), [1])[0])
+
+
+class Features:
+    """Observation for RL v2 (20 values, raw; normalised with the VecNormalize training statistics)."""
+    n = 20
+
+    def __init__(self):
+        self.last_down = -1e18
+
+    def note(self, w, spec0, workers0):
+        if w.sim.spec < spec0 or len(w.sim.workers) < workers0:
+            self.last_down = w.sim.t
+
+    @staticmethod
+    def planned(w) -> tuple[float, float]:
+        """(demand projected 120 s ahead from the 1-min vs 5-min trend, conservative forecast peak)."""
+        fc = w.forecast()
+        d1, d5 = w.rps_1m(), w.rps_5m()
+        proj = d1 + max(0.0, (d1 - d5) / 120.0) * 120.0
+        f10 = fc["demand_peak_conservative"] if fc["usable"] else d1
+        return proj, f10
+
+    def __call__(self, w) -> list[float]:
+        s = w.sim
+        fc = w.forecast()
+        d1, d5 = w.rps_1m(), w.rps_5m()
+        proj, f10 = self.planned(w)
+        cap = nominal_model().capacity_rps(s.pods_by_node(), 1)
+        pos = (w.i % rl.DAY) / rl.DAY
+        joining = s.workers_joining()
+        prog = min(2.0, (s.t - s.workers[-1]["since"]) / 120.0) if joining else 0.0
+        return [d1 / 300, (d1 - d5) / 100, f10 / 300, float(fc["usable"]), (cap - max(proj, f10)) / 300, cap / 300,
+                s.spec / 10, sum(s.pods_by_node()) / 10, float(len(s.workers)), float(joining), prog,
+                min(w.p95, 1.2) / 0.6, float(w.p95 > SLA), math.sin(2 * math.pi * pos), math.cos(2 * math.pi * pos),
+                *w.cooldown_flags(), min(1.0, (s.t - self.last_down) / 600)]
+
+
+def full_pods(w) -> int:
+    return min(10, tw.NODE_MAX_PODS * (1 + w.sim.workers_ready()))
+
+
+def mask_full(w) -> list[bool]:
+    """Valid actions: inside the guardrails (pods 1..what the Ready nodes run, max workers) and not in cooldown."""
+    s = w.sim
+    spec, full = s.spec, full_pods(w)
+    ok = lambda a, p: s.allowed(a, p)[0]
+    return [True,
+            spec - 1 >= 1 and ok("scale_pods", {"replicas": spec - 1}),
+            spec + 1 <= full and ok("scale_pods", {"replicas": spec + 1}),
+            full != spec and ok("scale_pods", {"replicas": full}),
+            len(s.workers) < s.max_workers and ok("scale_nodes", {"delta": 1}),
+            len(s.workers) >= 1 and s.workers_joining() == 0 and ok("scale_nodes", {"delta": -1})]
+
+
+def apply_full(w, a: int) -> None:
+    s = w.sim
+    name = ACTIONS2[a]
+    if name == "pods-1":
+        w.act("scale_pods", {"replicas": s.spec - 1})
+    elif name == "pods+1":
+        w.act("scale_pods", {"replicas": s.spec + 1})
+    elif name == "pods->full":
+        w.act("scale_pods", {"replicas": full_pods(w)})
+    elif name == "nodes+1":
+        w.act("scale_nodes", {"delta": 1})
+    elif name == "nodes-1":
+        w.act("scale_nodes", {"delta": -1})
+
+
+def safe_to_remove_worker(w) -> bool:
+    """Safety: the server alone (4 pods) must hold max(projected demand, forecast peak) below the SLA."""
+    proj, f10 = Features.planned(w)
+    return predicted_p95([tw.NODE_MAX_PODS, 0], max(proj, f10, w.rps_1m())) <= SLA
+
+
+def mask_hybrid(w, rules_acted: bool) -> list[bool]:
+    s = w.sim
+    can = (not rules_acted and len(s.workers) >= 1 and s.workers_joining() == 0
+           and s.allowed("scale_nodes", {"delta": -1})[0] and safe_to_remove_worker(w))
+    return [True, can]
+
+
+class HybridRules:
+    """Rules v2 owns every scale-UP (and the cost-neutral cleanup of pods left beyond the Ready nodes),
+    plus a safety override: if the twin predicts p95 > SLA for the current Ready pods at the planned
+    demand, scale up (pods to full, else the worker). Worker removal is left to PPO."""
+
+    def __init__(self):
+        from agents.rules_v2 import RulesV2
+        self.r = RulesV2(load_rules_v2())
+
+    def __call__(self, w) -> bool:
+        s = w.sim
+        o = {"rps_1m": w.rps_1m(), "rps_5m": w.rps_5m(), "p95": w.p95, "forecast": w.forecast(), "spec": s.spec,
+             "workers": len(s.workers), "workers_ready": s.workers_ready(), "workers_joining": s.workers_joining(),
+             "demand_window": [], "in_cooldown": lambda a, prm: not s.allowed(a, prm)[0]}  # empty window: no rule removal
+        a, prm, _ = self.r.decide(o)
+        if a != "wait" and not (a == "scale_nodes" and prm.get("delta") == -1):
+            return w.act(a, prm) == "success"
+        proj, f10 = Features.planned(w)
+        if predicted_p95(s.pods_by_node(), max(proj, f10, w.rps_1m())) > SLA:
+            full = full_pods(w)
+            if s.spec < full and s.allowed("scale_pods", {"replicas": full})[0]:
+                return w.act("scale_pods", {"replicas": full}) == "success"
+            if len(s.workers) < s.max_workers and s.allowed("scale_nodes", {"delta": 1})[0]:
+                return w.act("scale_nodes", {"delta": 1}) == "success"
+        return False
+
+
+def inject_spikes(demand, rng, n_max=3):
+    """1-3 random spikes: +30-100 % of max(local demand, 80 req/s), rise 1-3 steps, hold 2-8 min."""
+    d = np.array(demand, float)
+    for _ in range(rng.integers(1, n_max + 1)):
+        st = int(rng.integers(5, max(6, len(d) - 20)))
+        rise, hold = int(rng.integers(1, 4)), int(rng.integers(4, 17))
+        h = rng.uniform(0.3, 1.0) * max(d[st], 80.0)
+        for j in range(2 * rise + hold):
+            i = st + j
+            if i >= len(d):
+                break
+            f = (j + 1) / (rise + 1) if j < rise else 1.0 if j < rise + hold else 1 - (j - rise - hold + 1) / (rise + 1)
+            d[i] += h * max(0.0, f)
+    return np.clip(d, 0, 450)
+
+
+def warp(x, f):
+    """Time warp: f > 1 = faster ramps (the day passes faster), f < 1 = slower."""
+    if x is None:
+        return None
+    x = np.asarray(x, float)
+    n = int((len(x) - 1) / f) + 1
+    return np.interp(np.arange(n) * f, np.arange(len(x)), x)
+
+
+class InfraEnvV2(gym.Env):
+    metadata = {"render_modes": []}
+
+    def __init__(self, eps, seed=0, hybrid=False, randomize=True):
+        super().__init__()
+        self.daily = [e for e in eps if e.get("prev") is not None]
+        self.eps = eps
+        self.rng = np.random.default_rng(seed)
+        self.hybrid, self.randomize = hybrid, randomize
+        self.stage = 1
+        self.observation_space = gym.spaces.Box(-np.inf, np.inf, (Features.n,), np.float32)
+        self.action_space = gym.spaces.Discrete(len(HYBRID_ACTIONS if hybrid else ACTIONS2))
+        self.tr0 = twin_v2()
+        self.w, self.f, self.rules, self.rules_acted = None, None, None, False
+
+    def set_stage(self, stage: int) -> None:
+        self.stage = stage
+
+    def _pre(self):
+        """Hybrid: the rules act first in each pass; PPO may act only if they did not."""
+        self.rules_acted = bool(self.rules(self.w)) if self.hybrid else False
+
+    def obs(self):
+        return np.array(self.f(self.w), np.float32)
+
+    def action_masks(self):
+        return np.array(mask_hybrid(self.w, self.rules_acted) if self.hybrid else mask_full(self.w), bool)
+
+    def reset(self, seed=None, options=None):
+        if seed is not None:
+            self.rng = np.random.default_rng(seed)
+        r = self.rng
+        pool = self.daily if self.stage == 0 else self.eps
+        ep = dict(pool[r.integers(len(pool))])
+        if self.randomize:
+            fw = r.uniform(0.8, 1.25)
+            ep["demand"], ep["prev"] = warp(ep["demand"], fw), warp(ep.get("prev"), fw)
+            if self.stage >= 1 and r.random() < 0.5:
+                ep["demand"] = inject_spikes(ep["demand"], r)
+            k, ds = r.uniform(0.8, 1.2), r.uniform(0.85, 1.15)
+            tr = {**self.tr0, "k_ramp": r.uniform(0, 4), "lag": r.uniform(0.5, 1.0), "conn_life_s": r.uniform(10, 40)}
+            node_s = r.uniform(30, 120)
+        else:
+            k, ds, tr, node_s = 1.0, 1.0, self.tr0, None
+        self.w = rl.World(ep, k, ds, cooldowns=True, transient=tr, node_s=node_s)
+        self.f = Features()
+        self.rules = HybridRules() if self.hybrid else None
+        self._pre()
+        return self.obs(), {}
+
+    def step(self, a):
+        w = self.w
+        spec0, workers0, ex0 = w.sim.spec, len(w.sim.workers), w.executed
+        mask = self.action_masks()
+        if mask[int(a)]:
+            if self.hybrid:
+                if HYBRID_ACTIONS[int(a)] == "nodes-1":
+                    w.act("scale_nodes", {"delta": -1})
+            else:
+                apply_full(w, int(a))
+        self.f.note(w, spec0, workers0)
+        r = w.advance()
+        reward = (-R_SLA * float(r["violation"]) - R_SEV * r["over"] - R_COST * r["cost_step"]
+                  - R_ACT * (w.executed - ex0) - R_POD * w.sim.spec)
+        if not w.done:
+            self._pre()
+        return self.obs(), reward, w.done, False, {}
+
+
+class PPOv2Policy:
+    """A trained MaskablePPO in the evaluation loop: deterministic, masked, observations normalised
+    with the training statistics."""
+    cooldowns = True
+
+    def __init__(self, path, hybrid=False, name=None):
+        from sb3_contrib import MaskablePPO
+        self.m = MaskablePPO.load(path, device="cpu")
+        st = json.loads(Path(str(path).replace(".zip", "_obsnorm.json")).read_text())
+        self.mean, self.var = np.array(st["mean"]), np.array(st["var"])
+        self.hybrid = hybrid
+        self.name = name or ("hybrid" if hybrid else "rl_ppo_v2")
+
+    def reset(self, w):
+        self.f = Features()
+        self.rules = HybridRules() if self.hybrid else None
+
+    def __call__(self, w):
+        spec0, workers0 = w.sim.spec, len(w.sim.workers)
+        acted = bool(self.rules(w)) if self.hybrid else False
+        o = np.clip((np.array(self.f(w)) - self.mean) / np.sqrt(self.var + 1e-8), -10, 10).astype(np.float32)
+        mask = np.array(mask_hybrid(w, acted) if self.hybrid else mask_full(w), bool)
+        a, _ = self.m.predict(o, action_masks=mask, deterministic=True)
+        a = int(a)
+        if mask[a]:
+            if self.hybrid:
+                if HYBRID_ACTIONS[a] == "nodes-1":
+                    w.act("scale_nodes", {"delta": -1})
+            else:
+                apply_full(w, a)
+        self.f.note(w, spec0, workers0)
+
+
+def make_env2(seed, hybrid):
+    def f():
+        return InfraEnvV2(rl.episodes("train"), seed=seed, hybrid=hybrid)
+    return f
+
+
+def train2(steps: int = 3_000_000, seeds=(0, 1, 2), hybrid=False, curriculum=0.25) -> None:
+    """MaskablePPO (sb3-contrib), 8 envs, VecNormalize on observations. Curriculum: the first
+    `curriculum` share of the steps uses daily-pattern days only, no injected spikes."""
+    import torch
+    from sb3_contrib import MaskablePPO
+    from stable_baselines3.common.callbacks import BaseCallback
+    from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize
+    torch.set_num_threads(1)
+    tag = "hybrid" if hybrid else "ppo_v2"
+    log = {}
+
+    class Stage(BaseCallback):
+        switched = False
+
+        def _on_step(self):
+            if not self.switched and self.num_timesteps >= curriculum * steps:
+                self.training_env.env_method("set_stage", 1)
+                self.switched = True
+                print(f"  curriculum: spikes from step {self.num_timesteps}", flush=True)
+            return True
+
+    for seed in seeds:
+        t0 = time.time()
+        venv = VecNormalize(SubprocVecEnv([make_env2(seed * 100 + i, hybrid) for i in range(8)]),
+                            norm_obs=True, norm_reward=False, clip_obs=10.0)
+        if curriculum > 0:
+            venv.env_method("set_stage", 0)
+        m = MaskablePPO("MlpPolicy", venv, n_steps=480, batch_size=960, n_epochs=10, gamma=0.99, gae_lambda=0.95,
+                        learning_rate=3e-4, ent_coef=0.01, seed=seed, device="cpu", verbose=0,
+                        policy_kwargs={"net_arch": [128, 128]})
+        m.learn(total_timesteps=steps, callback=Stage())
+        path = MODELS / f"rl_{tag}_seed{seed}.zip"
+        m.save(path)
+        Path(str(path).replace(".zip", "_obsnorm.json")).write_text(json.dumps(
+            {"mean": venv.obs_rms.mean.tolist(), "var": venv.obs_rms.var.tolist()}))
+        venv.close()
+        log[seed] = {"steps": steps, "minutes": round((time.time() - t0) / 60, 1)}
+        print(tag, "seed", seed, log[seed], flush=True)
+    (RESULTS / f"day6v2_train_{tag}.json").write_text(json.dumps(
+        {"algo": "MaskablePPO (sb3-contrib 2.9.2)", "steps_per_seed": steps, "seeds": log, "curriculum_share": curriculum,
+         "hyper": {"n_envs": 8, "n_steps": 480, "batch": 960, "epochs": 10, "gamma": 0.99, "lr": 3e-4,
+                   "ent_coef": 0.01, "net": [128, 128], "obs_norm": "VecNormalize"},
+         "reward": {"sla_step": R_SLA, "severity": R_SEV, "cost_per_usd": R_COST, "action": R_ACT, "pod": R_POD},
+         "randomisation": {"capacity_k": [0.8, 1.2], "demand_scale": [0.85, 1.15], "time_warp": [0.8, 1.25],
+                           "injected_spikes": "p=0.5 per episode after the curriculum stage, 1-3 spikes, +30-100 %, 2-8 min",
+                           "node_join_s": [30, 120], "k_ramp": [0, 4], "lag": [0.5, 1.0], "conn_life_s": [10, 40]}},
+        indent=1))
+
+
+def smoke2() -> None:
+    for hybrid in (False, True):
+        env = InfraEnvV2(rl.episodes("train"), seed=0, hybrid=hybrid)
+        env.reset()
+        t0, n = time.time(), 0
+        rng = np.random.default_rng(0)
+        for _ in range(3000):
+            a = rng.choice(np.flatnonzero(env.action_masks()))
+            _, _, done, _, _ = env.step(a)
+            n += 1
+            if done:
+                env.reset()
+        print("hybrid" if hybrid else "full", f"{n / (time.time() - t0):.0f} env steps/s (random masked actions)")
+
+
+# ============================ selection + comparison (validation only) ============================
+
+SELECTION_RULE = ("eligible: SLA-violation minutes on the validation episodes (twin v2) no worse than AWS-like's, "
+                  "both at k=1.0 and at k=0.8 (capacity -20 %); choose the lowest worker $ at k=1.0; tie -> fewer "
+                  "actions. If RL v2 / hybrid are not eligible or not the cheapest, that is reported as is.")
+GROUPS = {"daily": ["night3_day8", "night3_day9"], "spikes": ["night2_val"]}
+
+
+def reward_v2(r: dict) -> float:
+    return r["reward_v2"]
+
+
+def select2() -> None:
+    """Choose the seed of each RL v2 variant on validation: highest summed v2 reward at k=1.0 and 0.8."""
+    import shutil
+    tr = twin_v2()
+    out = {}
+    for tag, hybrid in (("ppo_v2", False), ("hybrid", True)):
+        f = RESULTS / f"day6v2_train_{tag}.json"
+        if not f.exists():
+            continue
+        seeds = json.loads(f.read_text())["seeds"]
+        res = {}
+        for sd in seeds:
+            path = MODELS / f"rl_{tag}_seed{sd}.zip"
+            tot = 0.0
+            for k in (1.0, 0.8):
+                for ep in rl.episodes("val"):
+                    tot += run(PPOv2Policy(path, hybrid), ep, k, tr)["reward_v2"]
+            res[f"seed{sd}"] = round(tot, 2)
+            print(tag, sd, res[f"seed{sd}"], flush=True)
+        best = max(res, key=res.get)
+        src = MODELS / f"rl_{tag}_{best}.zip"
+        shutil.copy(src, MODELS / f"rl_{tag}.zip")
+        shutil.copy(str(src).replace(".zip", "_obsnorm.json"), MODELS / f"rl_{tag}_obsnorm.json")
+        out[tag] = {"val_reward_v2_by_seed": res, "chosen": best}
+    out["rule"] = "highest summed validation reward (v2 weights) at k=1.0 and k=0.8, twin v2"
+    (RESULTS / "day6v2_select.json").write_text(json.dumps(out, indent=1))
+
+
+def all_policies() -> dict:
+    out = {"rules_v1": rl.RulesPolicy, "rules_v2": lambda: RulesV2Policy(load_rules_v2()),
+           "hpa": rl.HPAPolicy, "threshold": rl.ThresholdPolicy, "aws_tt": rl.AWSTargetTracking}
+    if (MODELS / "rl_ppo.zip").exists():
+        out["ppo_v1"] = lambda: rl.PPOPolicy(MODELS / "rl_ppo.zip")
+    if (MODELS / "rl_ppo_v2.zip").exists():
+        out["ppo_v2"] = lambda: PPOv2Policy(MODELS / "rl_ppo_v2.zip")
+    if (MODELS / "rl_hybrid.zip").exists():
+        out["hybrid"] = lambda: PPOv2Policy(MODELS / "rl_hybrid.zip", hybrid=True)
+    return out
+
+
+def table(eps, conditions, pols=None) -> dict:
+    """{policy: {condition: {group: totals, 'all': totals, 'episodes': {...}}}}"""
+    pols = pols or all_policies()
+    res = {}
+    for name, make in pols.items():
+        res[name] = {}
+        for cname, (k, tr) in conditions.items():
+            rows = {ep["name"]: run(make(), ep, k, tr) for ep in eps}
+            entry = {"all": totals(list(rows.values())), "episodes": rows}
+            for g, names in GROUPS.items():
+                sel = [rows[n] for n in names if n in rows]
+                if sel:
+                    entry[g] = totals(sel)
+            res[name][cname] = entry
+            print(f"{name:10s} {cname:14s} " + " | ".join(
+                f"{g}: {entry[g]['sla_violation_min']:5.1f} min ${entry[g]['worker_usd']:.3f} {int(entry[g]['actions']):3d} act"
+                for g in ("daily", "spikes", "all") if g in entry), flush=True)
+    return res
+
+
+def choose(res: dict, cond_nominal="twin_v2_k1.0", cond_stress="twin_v2_k0.8") -> dict:
+    ref = res["aws_tt"]
+    lim = (ref[cond_nominal]["all"]["sla_violation_min"], ref[cond_stress]["all"]["sla_violation_min"])
+    elig = [n for n, r in res.items()
+            if r[cond_nominal]["all"]["sla_violation_min"] <= lim[0] and r[cond_stress]["all"]["sla_violation_min"] <= lim[1]]
+    best = min(elig, key=lambda n: (res[n][cond_nominal]["all"]["worker_usd"], res[n][cond_nominal]["all"]["actions"]))
+    return {"rule": SELECTION_RULE, "aws_tt_limits_min": lim, "eligible": elig, "chosen": best}
+
+
+def compare() -> None:
+    tr = twin_v2()
+    eps = rl.episodes("val")
+    conds = {"twin_v2_k1.0": (1.0, tr), "twin_v2_k0.8": (0.8, tr), "twin_v1_k1.0": (1.0, None)}
+    res = table(eps, conds)
+    pick = choose(res)
+    print("eligible", pick["eligible"], "chosen", pick["chosen"])
+    # extra stress view (not used for the choice): the validation days with injected spikes, 5 fixed seeds
+    inj = []
+    for sd in range(5):
+        r = np.random.default_rng(1000 + sd)
+        for ep in eps:
+            if ep.get("prev") is not None:
+                inj.append({**ep, "name": f"{ep['name']}_inj{sd}", "demand": inject_spikes(ep["demand"], r)})
+    res_inj = table(inj, {"twin_v2_k1.0": (1.0, tr), "twin_v2_k0.8": (0.8, tr)})
+    (RESULTS / "day6v2_compare_val.json").write_text(json.dumps(
+        {"split": "validation", "episodes": [e["name"] for e in eps], "groups": GROUPS, "conditions":
+         {k: {"k": v[0], "twin": "v2" if v[1] else "v1"} for k, v in conds.items()},
+         "results": res, "selection": pick,
+         "injected_spike_view": {"note": "val daily days + 1-3 injected spikes, 5 fixed seeds; NOT used for the choice",
+                                 "results": {n: {c: v[c]["all"] for c in v} for n, v in res_inj.items()}}},
+        indent=1, default=float))
+
+
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
     cmd = sys.argv[1] if len(sys.argv) > 1 else "diagnose"
-    {"diagnose": diagnose, "tune_rules": tune_rules}[cmd]()
+    if cmd == "train":
+        train2(int(sys.argv[2]) if len(sys.argv) > 2 else 3_000_000,
+               tuple(range(int(sys.argv[3]))) if len(sys.argv) > 3 else (0, 1, 2),
+               hybrid=len(sys.argv) > 4 and sys.argv[4] == "hybrid")
+    else:
+        {"diagnose": diagnose, "tune_rules": tune_rules, "smoke": smoke2, "select": select2,
+         "compare": compare}[cmd]()

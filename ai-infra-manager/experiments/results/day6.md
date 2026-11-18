@@ -430,3 +430,86 @@ then the offline parser / records text.** Implemented as `LLM_PROVIDER=groq:qwen
 `LLM_FALLBACK_PROVIDER=gemini`; the deterministic safety check always runs first. Because qwen still got
 9 x 429 with the limiter at 8000 tokens/min, the limiter now budgets 6000. Caveat: 31 commands and 11 grounding
 checks are small samples; the differences between providers are 0-2 cases.
+
+## Step 3: RL v2 (`ml/rl2.py`: MaskablePPO, sb3-contrib 2.9.2) and the hybrid
+
+### Setup
+- **Twin v2**, trained on Night 3 train days 1-7 and Night 2 train windows. Domain randomisation per episode:
+  - capacity x U(0.8, 1.2) (±20 %) and demand x U(0.85, 1.15)
+  - time warp U(0.8, 1.25) for faster and slower ramps
+  - 1-3 injected spikes (+30-100 %, 2-8 min) in half of the episodes
+  - node join U(30, 120) s
+  - transient terms: k_ramp U(0, 4), lag U(0.5, 1), connection lifetime U(10, 40) s
+- **Reward per 30-s step:**
+  - -25 if p95 > SLA, and -25 x severity (how far above the SLA, capped at 2x)
+  - -100 x worker $
+  - -0.01 per action, -0.001 per pod
+  - So one SLA minute (-50) costs as much as ~5.4 worker-hours (-9.2 each).
+- **Observations (20), normalised with VecNormalize statistics:**
+  - demand and trend, conservative forecast peak, forecast usable
+  - headroom (Ready capacity minus planned demand), capacity, pods spec and Ready, worker / joining / join progress
+  - p95 and SLA flag, time of day, 4 cooldown flags, time since the last scale-down
+- **Action masking:** invalid actions (outside the guardrails, in cooldown, removing a joining worker) can never be chosen.
+- **Curriculum:** the first 25 % of the steps use daily-pattern days only, with no injected spikes.
+- **Training:** 3 seeds x 3M steps (2x Day 6), 8 envs, net 128x128; 23-30 min per seed on CPU.
+  The seed is chosen on validation reward (`day6v2_select.json`).
+- **PPO v2 (full control):** 6 actions (wait, pods -1/+1, pods to full, node +1/-1).
+- **Hybrid:**
+  - rules v2 + forecast own every scale-up;
+  - a safety override scales up when the planning twin predicts p95 > SLA;
+  - PPO owns worker removal only (wait / remove), masked off unless the server alone is predicted to hold
+    max(projected demand, forecast peak) under the SLA.
+  - Pod scale-down is not given to PPO: pods on paid nodes cost $0 here, so there is nothing to save.
+- **DQN:** not done (time).
+
+### Validation comparison (`day6v2_compare_val.json`; daily = Night 3 days 8-9, spikes = Night 2 20:00-22:00)
+
+SLA-violation minutes / worker $ / actions:
+
+| policy | daily, twin v2 | spikes, twin v2 | **all, twin v2 k=1.0** | **all, stress k=0.8** | all, twin v1 |
+|---|---|---|---|---|---|
+| rules v1 | 2.0 / 0.118 / 10 | 7.0 / 0.151 / 8 | 9.0 / 0.269 / 18 | 11.5 / 0.269 / 20 | 2.0 / 0.269 |
+| **rules v2** | 1.0 / 0.148 / 6 | 6.5 / 0.098 / 9 | **7.5 / 0.245 / 15** | **11.0 / 0.245 / 15** | 1.0 / 0.245 |
+| PPO v1 (Day 6) | 2.5 / 0.082 / 12 | 8.5 / 0.082 / 18 | 11.0 / 0.163 / 30 | 18.5 / 0.172 / 38 | 2.0 / 0.161 |
+| PPO v2 | 1.0 / 0.185 / 34 | 6.5 / 0.185 / 25 | 7.5 / 0.369 / 59 | 11.0 / 0.369 / 37 | 0.0 / 0.369 |
+| hybrid | 1.0 / 0.148 / 6 | 6.5 / 0.151 / 3 | 7.5 / 0.299 / 9 | 11.0 / 0.299 / 9 | 1.0 / 0.299 |
+| HPA-like | 2.0 / 0.185 / 18 | 10.0 / 0.185 / 13 | 12.0 / 0.369 / 31 | 15.0 / 0.369 / 31 | 6.0 / 0.369 |
+| threshold | 1.0 / 0.185 / 16 | 6.5 / 0.185 / 12 | 7.5 / 0.369 / 28 | 11.0 / 0.369 / 28 | 0.0 / 0.369 |
+| AWS-like | 1.0 / 0.137 / 6 | 6.5 / 0.132 / 11 | 7.5 / 0.268 / 17 | 11.0 / 0.268 / 17 | 1.0 / 0.268 |
+
+Extra stress view, not used for the choice: the validation daily days with injected spikes, 5 fixed seeds,
+twin v2, SLA-violation min (k=1.0 / k=0.8) and worker $ (k=1.0):
+
+| policy | min | $ |
+|---|---|---|
+| rules v2 | 12.0 / 25.0 | 0.742 |
+| AWS-like | 14.0 / 27.5 | 0.724 |
+| PPO v2 | 12.0 / 24.0 | 0.923 |
+| hybrid | 12.0 / 25.0 | 0.742 |
+| threshold | 12.0 / 24.0 | 0.923 |
+| rules v1 | 22.5 / 32.5 | 0.612 |
+| PPO v1 | 34.5 / 55.0 | 0.448 |
+| HPA-like | 23.0 / 61.5 | 0.923 |
+
+### Choice (rule fixed in advance in `ml/rl2.py` SELECTION_RULE)
+Rule: among policies with validation SLA-violation minutes no worse than AWS-like (7.5 at k=1.0 and 11.0 at k=0.8),
+pick the lowest worker $.
+- Eligible: rules v2, threshold, AWS-like, PPO v2, hybrid.
+- **Chosen for Day 7: rules v2** ($0.245, vs AWS-like $0.268, hybrid $0.299, PPO v2 / threshold $0.369).
+
+### Honest reading
+- **RL v2 is robust but not competitive on cost.**
+  - PPO v2 matches the best SLA numbers in every view, including the stress tests, but it keeps the
+    worker on all the time (same $ as the always-on baselines) and makes many actions (37-59).
+  - The hybrid's PPO learned never to remove the worker. Removal was allowed (by mask and safety) on 232 of
+    480 validation steps, and every seed gave it probability ~0.0000. All 3 hybrid seeds have identical
+    validation reward. So the hybrid equals "rules v2 without scale-down", which costs more than rules v2.
+- **Why:** with one SLA minute priced at ~5.4 worker-hours and a randomised world (capacity down to -20 %,
+  spikes, node joins up to 120 s), removing a $0.09/h worker saves ~0.08 reward per step and risks -25 per
+  violating step. "Never scale in" is the rational answer to that reward. The reward made it robust, and the
+  same reward made it expensive. A reward/penalty sweep chosen on validation would be the next experiment.
+- PPO v1 (Day 6) is still the cheapest. In twin v2 it has the most SLA minutes (11.0 / 18.5, 34.5 / 55.0 with
+  injected spikes), so it is not eligible.
+- **Recommendation for Day 7: rules v2 live**, with PPO v2 / hybrid only in shadow mode (log what they would do).
+  Twin numbers only; the sim-to-real gap (step 1: v2 still predicted 0 of a2's 5 breaches) applies to every
+  policy here.
