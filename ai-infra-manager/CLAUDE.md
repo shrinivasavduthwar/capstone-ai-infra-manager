@@ -294,9 +294,19 @@ Results: `experiments/results/day5_ml.md`. Models are git-ignored (`ml/models/*`
 - `RUN=night3test ./experiments/run_incluster.sh start trace --test` (10 min incl. a flash sale),
   then `RUN=night3 ... start trace`. Morning: `RUN=night3 ./experiments/finish_overload.sh`
   (collects, takes the full Locust log from S3, exports, `night3.sh undo`, ASG -> 0).
-- Planned evaluation: whole compressed days 8 train / 2 val / 2 test; LSTM (with time-of-day)
-  vs last value, moving average, linear trend, seasonal naive (same time one compressed day
-  earlier); choose on val only, test once.
+- **Result (ran 2026-11-17 22:23 to 11-18 10:23 UTC):** 2,881 samples, 8 pods throughout, p95
+  max 206 ms, 0 SLA violations, 0 restarts, served/offered 1.0008. Days 8 train / 2 val / 2 test,
+  chosen on val, test once (`ml/forecast_night3.py`). Test MAE: seasonal naive **5.70**, LSTM +
+  time of day + seasonal input 6.91 (best on val, 6.50 vs 7.44), last value 30.88, linear trend
+  45.84. Both seasonal models warned of 6/6 capacity crossings ~10 min ahead and every flash sale
+  9-10 min ahead; the non-seasonal baselines anticipated no flash sale. Details: day5_ml.md.
+- Locust `constant_throughput` pacing gave p95 ~0.4 s at 145 req/s (cause not identified);
+  WAIT_MODE=throughput now uses random-phase 0.8-1.2 s pacing (p95 135 ms, same as think time).
+- finish_overload.sh removes workers with `core.actions ... --teardown` (audited, scale-down
+  cooldown not applied, only `scale_nodes -1` of a named worker) and cleans stale Node objects with
+  `replace_node`; it no longer calls the ASG directly. On night3 the old raw
+  `update-auto-scaling-group --desired-capacity 0` fallback had terminated the web worker without
+  drain/audit and left its Node object (2 ghost web pods).
 
 ## Day 4 live tests (autonomous, 2026-11-17)
 

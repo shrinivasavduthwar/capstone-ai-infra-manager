@@ -1,0 +1,373 @@
+{
+ "chosen": {
+  "model": "lstm_tod_seasonal",
+  "seed": 23,
+  "epochs": 40,
+  "val_mae": 6.503
+ },
+ "candidates": [
+  {
+   "seasonal": false,
+   "seed": 7,
+   "epochs": 45,
+   "val_mae": 6.939
+  },
+  {
+   "seasonal": false,
+   "seed": 11,
+   "epochs": 42,
+   "val_mae": 7.086
+  },
+  {
+   "seasonal": false,
+   "seed": 23,
+   "epochs": 28,
+   "val_mae": 7.563
+  },
+  {
+   "seasonal": true,
+   "seed": 7,
+   "epochs": 40,
+   "val_mae": 6.818
+  },
+  {
+   "seasonal": true,
+   "seed": 11,
+   "epochs": 39,
+   "val_mae": 6.653
+  },
+  {
+   "seasonal": true,
+   "seed": 23,
+   "epochs": 40,
+   "val_mae": 6.503
+  }
+ ],
+ "train_seconds": 222.7,
+ "windows": {
+  "train": 1761,
+  "val": 441,
+  "test": 441
+ },
+ "served_vs_offered": {
+  "best_lag_steps": 2,
+  "mae": 1.64,
+  "mean_served": 118.87,
+  "mean_offered": 118.78,
+  "served_over_offered": 1.0008
+ },
+ "val": {
+  "last_value": {
+   "errors": {
+    "mae": 34.23,
+    "rmse": 48.15,
+    "mae_at_10min": 56.52
+   },
+   "early_warning": {
+    "2 pods": {
+     "precision": null,
+     "recall": 0.0,
+     "tp": 0,
+     "fp": 0,
+     "fn": 80,
+     "onsets": 2,
+     "onsets_warned": 0,
+     "mean_lead_s": null
+    },
+    "3 pods": {
+     "precision": null,
+     "recall": 0.0,
+     "tp": 0,
+     "fp": 0,
+     "fn": 160,
+     "onsets": 4,
+     "onsets_warned": 0,
+     "mean_lead_s": null
+    },
+    "4 pods": {
+     "precision": null,
+     "recall": 0.0,
+     "tp": 0,
+     "fp": 0,
+     "fn": 80,
+     "onsets": 2,
+     "onsets_warned": 0,
+     "mean_lead_s": null
+    },
+    "all thresholds": {
+     "precision": null,
+     "recall": 0.0,
+     "onsets": 8,
+     "onsets_warned": 0,
+     "mean_lead_s": null
+    }
+   },
+   "flash_sale": [
+    {
+     "day": 8,
+     "lead_s": null,
+     "forecast_peak_5min_before": 136.8,
+     "actual_peak": 250.5,
+     "value_5min_before": 136.8
+    },
+    {
+     "day": 9,
+     "lead_s": null,
+     "forecast_peak_5min_before": 124.5,
+     "actual_peak": 234.8,
+     "value_5min_before": 124.5
+    }
+   ]
+  },
+  "moving_average": {
+   "errors": {
+    "mae": 44.83,
+    "rmse": 56.8,
+    "mae_at_10min": 60.69
+   },
+   "early_warning": {
+    "2 pods": {
+     "precision": 0.0,
+     "recall": 0.0,
+     "tp": 0,
+     "fp": 13,
+     "fn": 80,
+     "onsets": 2,
+     "onsets_warned": 0,
+     "mean_lead_s": null
+    },
+    "3 pods": {
+     "precision": 0.405,
+     "recall": 0.094,
+     "tp": 15,
+     "fp": 22,
+     "fn": 145,
+     "onsets": 4,
+     "onsets_warned": 0,
+     "mean_lead_s": null
+    },
+    "4 pods": {
+     "precision": null,
+     "recall": 0.0,
+     "tp": 0,
+     "fp": 0,
+     "fn": 80,
+     "onsets": 2,
+     "onsets_warned": 0,
+     "mean_lead_s": null
+    },
+    "all thresholds": {
+     "precision": 0.3,
+     "recall": 0.047,
+     "onsets": 8,
+     "onsets_warned": 0,
+     "mean_lead_s": null
+    }
+   },
+   "flash_sale": [
+    {
+     "day": 8,
+     "lead_s": null,
+     "forecast_peak_5min_before": 135.0,
+     "actual_peak": 250.5,
+     "value_5min_before": 136.8
+    },
+    {
+     "day": 9,
+     "lead_s": null,
+     "forecast_peak_5min_before": 133.1,
+     "actual_peak": 234.8,
+     "value_5min_before": 124.5
+    }
+   ]
+  },
+  "linear_trend": {
+   "errors": {
+    "mae": 52.99,
+    "rmse": 69.54,
+    "mae_at_10min": 84.05
+   },
+   "early_warning": {
+    "2 pods": {
+     "precision": 0.84,
+     "recall": 0.263,
+     "tp": 21,
+     "fp": 4,
+     "fn": 59,
+     "onsets": 2,
+     "onsets_warned": 2,
+     "mean_lead_s": 157.5
+    },
+    "3 pods": {
+     "precision": 0.617,
+     "recall": 0.512,
+     "tp": 82,
+     "fp": 51,
+     "fn": 78,
+     "onsets": 4,
+     "onsets_warned": 2,
+     "mean_lead_s": 307.5
+    },
+    "4 pods": {
+     "precision": 0.237,
+     "recall": 0.275,
+     "tp": 22,
+     "fp": 71,
+     "fn": 58,
+     "onsets": 2,
+     "onsets_warned": 0,
+     "mean_lead_s": null
+    },
+    "all thresholds": {
+     "precision": 0.498,
+     "recall": 0.391,
+     "onsets": 8,
+     "onsets_warned": 4,
+     "mean_lead_s": 232.5
+    }
+   },
+   "flash_sale": [
+    {
+     "day": 8,
+     "lead_s": null,
+     "forecast_peak_5min_before": 206.7,
+     "actual_peak": 250.5,
+     "value_5min_before": 136.8
+    },
+    {
+     "day": 9,
+     "lead_s": null,
+     "forecast_peak_5min_before": 205.9,
+     "actual_peak": 234.8,
+     "value_5min_before": 124.5
+    }
+   ]
+  },
+  "seasonal_naive": {
+   "errors": {
+    "mae": 7.44,
+    "rmse": 9.83,
+    "mae_at_10min": 7.49
+   },
+   "early_warning": {
+    "2 pods": {
+     "precision": 0.975,
+     "recall": 0.975,
+     "tp": 78,
+     "fp": 2,
+     "fn": 2,
+     "onsets": 2,
+     "onsets_warned": 2,
+     "mean_lead_s": 585.0
+    },
+    "3 pods": {
+     "precision": 0.93,
+     "recall": 0.994,
+     "tp": 159,
+     "fp": 12,
+     "fn": 1,
+     "onsets": 4,
+     "onsets_warned": 4,
+     "mean_lead_s": 596.2
+    },
+    "4 pods": {
+     "precision": 0.963,
+     "recall": 0.988,
+     "tp": 79,
+     "fp": 3,
+     "fn": 1,
+     "onsets": 2,
+     "onsets_warned": 2,
+     "mean_lead_s": 592.5
+    },
+    "all thresholds": {
+     "precision": 0.949,
+     "recall": 0.988,
+     "onsets": 8,
+     "onsets_warned": 8,
+     "mean_lead_s": 592.5
+    }
+   },
+   "flash_sale": [
+    {
+     "day": 8,
+     "lead_s": 555,
+     "forecast_peak_5min_before": 230.2,
+     "actual_peak": 250.5,
+     "value_5min_before": 136.8
+    },
+    {
+     "day": 9,
+     "lead_s": 555,
+     "forecast_peak_5min_before": 250.5,
+     "actual_peak": 234.8,
+     "value_5min_before": 124.5
+    }
+   ]
+  },
+  "lstm_tod_seasonal": {
+   "errors": {
+    "mae": 6.5,
+    "rmse": 9.02,
+    "mae_at_10min": 8.46
+   },
+   "early_warning": {
+    "2 pods": {
+     "precision": 1.0,
+     "recall": 0.938,
+     "tp": 75,
+     "fp": 0,
+     "fn": 5,
+     "onsets": 2,
+     "onsets_warned": 2,
+     "mean_lead_s": 562.5
+    },
+    "3 pods": {
+     "precision": 0.935,
+     "recall": 0.994,
+     "tp": 159,
+     "fp": 11,
+     "fn": 1,
+     "onsets": 4,
+     "onsets_warned": 4,
+     "mean_lead_s": 596.2
+    },
+    "4 pods": {
+     "precision": 1.0,
+     "recall": 0.438,
+     "tp": 35,
+     "fp": 0,
+     "fn": 45,
+     "onsets": 2,
+     "onsets_warned": 2,
+     "mean_lead_s": 255.0
+    },
+    "all thresholds": {
+     "precision": 0.961,
+     "recall": 0.841,
+     "onsets": 8,
+     "onsets_warned": 8,
+     "mean_lead_s": 502.5
+    }
+   },
+   "flash_sale": [
+    {
+     "day": 8,
+     "lead_s": 540,
+     "forecast_peak_5min_before": 217.0,
+     "actual_peak": 250.5,
+     "value_5min_before": 136.8
+    },
+    {
+     "day": 9,
+     "lead_s": 555,
+     "forecast_peak_5min_before": 207.2,
+     "actual_peak": 234.8,
+     "value_5min_before": 124.5
+    }
+   ]
+  },
+  "_windows": 441
+ },
+ "selected_at": "2026-11-18T11:09:03+00:00"
+}

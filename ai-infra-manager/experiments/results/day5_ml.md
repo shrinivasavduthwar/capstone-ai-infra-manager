@@ -1,9 +1,96 @@
 # Day 5: demand forecasting and anomaly detection (2026-11-18)
 
 All numbers are measured on the saved data and models (`day5_forecast.json`,
-`day5_forecast_v1_direct.json`, `day5_forecast_extra.json`, `day5_anomaly.json`, `day5_live.jsonl`).
-Code: `ml/dataset.py`, `ml/forecast.py`, `ml/anomaly.py`. One CPU machine (WSL, 16 threads),
-PyTorch 2.15.0, scikit-learn 1.9.1.
+`day5_forecast_v1_direct.json`, `day5_forecast_extra.json`, `day5_anomaly.json`, `day5_live.jsonl`,
+`night3_forecast_select.json`, `night3_forecast_test.json`). Code: `ml/dataset.py`,
+`ml/forecast.py`, `ml/forecast_night3.py`, `ml/anomaly.py`. One CPU machine (WSL, 16 threads),
+PyTorch 2.15.0 (CPU wheel), scikit-learn 1.9.1.
+
+Two forecasting cases:
+1. **Night 3 - predictable demand** (real trace with daily seasonality, no saturation). Below.
+2. **Night 2 - random spikes, saturated server** (the first Day 5 evaluation). Further down.
+
+## Case 1: Night 3 - real daily traffic, no saturation (2026-11-17 22:23 to 11-18 10:23 UTC)
+
+**Workload.** Hourly page views of German Wikipedia (Wikimedia Pageviews API, CC0) for 12
+different real days (2026-11-02..13), each compressed to 60 min (one trace hour = 2.5 min), smooth
+seeded noise (3 %), plus a recurring 2.5-min "flash sale" (+90 req/s at 12:30 trace time every day).
+Offered load 17-302 req/s. Locust paced each user at 1 request/s (users = offered req/s) and
+logged the offered rate every 15 s. Web fixed at 8 pods (4 on the server, 4 on one web worker),
+Locust on its own tainted worker, cycler off, no agent. Source and build: `experiments/traces/`.
+
+**Measured run** (`collection_night3_report.md`): 2,881 samples (12.0 h, 0 gaps), replicas 8 the
+whole time, p95 max 206 ms (p50 131 ms), **0 SLA violations**, 0 restarts, 2,879 of 2,880 schedule
+steps logged (the last step is the end of the schedule). **Served vs offered:** mean 118.87 vs
+118.78 req/s (served/offered 1.0008), MAE 1.64 req/s after a 30 s lag (the 1-minute rate window):
+served load = offered load, so the forecast target is the real demand.
+
+A first 10-min test with Locust's `constant_throughput` pacing gave p95 0.36-0.47 s at ~145 req/s
+with the nodes 40 % busy; with random-phase pacing (0.8-1.2 s gaps) p95 was 135 ms at the same rate
+(A/B on 8 pods: think time 134 ms). The cause was not identified (not reproduced locally); the
+night used the jittered pacing.
+
+**Splits** (whole compressed days; a window belongs to the split of its 40 target steps, its 30-min
+input may reach back into earlier days): train days 0-7 (2026-11-02..09, 1,761 windows), validation
+days 8-9 (11-10, 11-11, 441 windows), test days 10-11 (11-12, 11-13, 441 windows).
+
+**Models.** last value, moving average (5 min), linear trend (10 min), **seasonal naive** (value one
+compressed day earlier for each future step), and LSTMs (2 x 64, residual: predict the change from
+now) with time of day (sin/cos of the position in the compressed day): `lstm_tod` (inputs request
+rate, CPU, p95, server CPU, time of day) and `lstm_tod_seasonal` (+ the seasonal values of the 40
+future steps given to the output layer). 3 seeds each. **Choice rule, fixed before training:**
+lowest validation MAE. Validation MAE: lstm_tod 6.94 / 7.09 / 7.56, lstm_tod_seasonal 6.82 / 6.65 /
+**6.50** -> chosen `lstm_tod_seasonal`, seed 23. The test set was evaluated once
+(`ml/forecast_night3.py test` refuses a second run).
+
+| model | val MAE | val RMSE | **test MAE** | **test RMSE** | test MAE at 10 min |
+|---|---|---|---|---|---|
+| last value | 34.23 | 48.15 | 30.88 | 43.88 | 52.01 |
+| moving average | 44.83 | 56.80 | 40.66 | 52.31 | 56.14 |
+| linear trend | 52.99 | 69.54 | 45.84 | 60.26 | 73.56 |
+| **seasonal naive** | 7.44 | 9.83 | **5.70** | **7.82** | **6.52** |
+| LSTM + time of day + seasonal input (chosen) | **6.50** | **9.02** | 6.91 | 9.90 | 11.15 |
+
+(req/s, all 40 steps; test demand averages ~119 req/s.)
+
+**Early warning** ("demand will exceed the capacity of N pods within 10 min", N = 2/3/4 pods =
+105.9 / 157.3 / 225.8 req/s measured; replicas were fixed at 8, so these are the thresholds an
+autoscaler would face). Evaluated at origins below the threshold; lead is capped at the 10-min horizon.
+
+| model | val P / R | val onsets warned (lead) | **test P / R** | **test onsets warned (lead)** |
+|---|---|---|---|---|
+| last value | - / 0.00 | 0/8 | - / 0.00 | 0/6 |
+| moving average | 0.30 / 0.05 | 0/8 | 0.15 / 0.03 | 0/6 |
+| linear trend | 0.50 / 0.39 | 4/8 (233 s) | 0.45 / 0.43 | 3/6 (155 s) |
+| seasonal naive | 0.95 / 0.99 | 8/8 (593 s) | 0.84 / 1.00 | 6/6 (600 s) |
+| LSTM (chosen) | 0.96 / 0.84 | 8/8 (503 s) | 0.83 / 1.00 | 6/6 (598 s) |
+
+On the test days demand never crossed the 4-pod threshold (maximum 225.0 at a flash sale vs 225.8),
+so every 4-pod alarm there is a false one: seasonal naive 42 (of its 46 false alarms on test),
+LSTM 18 (of 48), linear trend 66; this explains most of the drop from validation precision. Per threshold on test: 2 pods seasonal naive P 0.97 / R 1.00, LSTM
+1.00 / 0.99; 3 pods 0.99 / 1.00 vs 0.84 / 1.00.
+
+**Flash sale anticipated?** For each flash sale: the earliest time before its start from which the
+forecast continuously showed a rise of >= 45 req/s (half the +90) above the current demand.
+
+| model | val day 8 | val day 9 | test day 10 | test day 11 | forecast peak 5 min before (test d10 / d11; actual 225.0 / 221.2) |
+|---|---|---|---|---|---|
+| last value, moving average, linear trend | not anticipated | not | not | not | 125.8-202.0 (no rise of 45) |
+| seasonal naive | 555 s | 555 s | 555 s | 555 s | 234.8 / 225.0 |
+| LSTM (chosen) | 540 s | 555 s | 600 s | 585 s | 216.5 / 212.1 |
+
+**Conclusion (Night 3).** With predictable daily demand and served = offered load, forecasting works:
+the two seasonal models anticipated all 6 test capacity crossings ~10 min ahead (the full horizon)
+and every flash sale 9-10 min ahead, where last value / moving average anticipated none and the
+linear trend 3 of 6 crossings (155 s) and no flash sale. On test the **simple seasonal-naive
+baseline was the best model** (MAE 5.70 vs 6.91, at 10 min 6.52 vs 11.15); the LSTM had the
+lowest validation error but did not keep that edge on the test days, and it under-forecast the
+flash-sale peaks by ~9 req/s where seasonal naive over-forecast day 10 by ~10. The practical
+choice for the decision agent on this kind of demand is seasonal naive (or the LSTM only with the
+seasonal input). Limit: 12 compressed days; the "days" are replayed in 60 min each, so this tests
+the method, not real-time daily operation.
+
+## Case 2: Night 2 - random spikes, saturated server (the first Day 5 evaluation)
 
 ## Data
 

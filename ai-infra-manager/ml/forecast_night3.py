@@ -1,0 +1,303 @@
+"""Night 3 forecasting (trace replay, predictable demand): choose on validation, test ONCE.
+
+Data: ml/data/collection_night3.csv (15 s, 2,881 rows from trace_start). Row i = schedule step i:
+compressed day = i // 240, position in the day = (i % 240) / 240. The models forecast the
+MEASURED request rate (what the agents see); with WAIT_MODE=throughput served ~= offered (checked
+against Locust's target lines, below). The offered schedule is used for that check only.
+
+Splits (whole compressed days): train days 0-7 (2026-11-02..09), val days 8-9 (11-10, 11-11),
+test days 10-11 (11-12, 11-13). A window belongs to the split of its 40 target steps; its 120-step
+input may reach back into earlier days (past data only, no targets of another split).
+
+Models: last_value, moving_average (5 min), linear_trend (10 min), seasonal_naive (the value one
+compressed day = 240 steps earlier, for every future step), and two LSTM variants, both residual
+(predict the change from the current value), with time of day (sin/cos of the position):
+  lstm_tod           inputs per step: request_rate, cpu_cores, p95, server CPU, sin, cos
+  lstm_tod_seasonal  + the seasonal values for the 40 future steps fed to the output layer
+Each variant x 3 seeds; the variant and seed with the lowest VALIDATION request-rate MAE wins.
+
+Early warning: thresholds = measured server capacity for 2, 3, 4 pods (105.9, 157.3, 225.8 req/s;
+replicas were fixed at 8, so "current capacity" is never crossed). At origins below a threshold:
+alarm = forecast max over the next 10 min >= threshold; truth = actual max >= threshold.
+Flash sale (12:30 trace time = step 125 of each day, +90 req/s): at each origin in the 10 min before
+its start, does the forecast show a rise of >= 45 req/s (half the extra) above the current value
+inside the horizon? lead = how long before the start that first happens (and stays so until the start).
+
+    python -m ml.forecast_night3 select     # train + validation only; saves the chosen model
+    python -m ml.forecast_night3 test       # the chosen model + baselines on test, ONCE
+"""
+import json
+import sys
+import time
+from datetime import datetime, timezone
+
+import numpy as np
+import pandas as pd
+import torch
+from torch import nn
+
+from ml import dataset
+
+ROOT = dataset.ROOT
+CSV = ROOT / "ml" / "data" / "collection_night3.csv"
+TRACE = ROOT / "experiments" / "traces" / "night3_trace.json"
+SELECT_JSON = ROOT / "experiments" / "results" / "night3_forecast_select.json"
+TEST_JSON = ROOT / "experiments" / "results" / "night3_forecast_test.json"
+MODEL_PT = ROOT / "ml" / "models" / "forecast_night3.pt"
+DAY, N_IN, N_OUT = 240, 120, 40
+SPLIT_DAYS = {"train": range(0, 8), "val": range(8, 10), "test": range(10, 12)}
+BASE = ["request_rate", "cpu_cores", "p95_latency", "node_cpu_busy"]
+THRESHOLDS = {"2 pods": 105.89, "3 pods": 157.27, "4 pods": 225.79}
+FLASH_STEP, FLASH_RISE = 125, 45.0
+SEEDS = (7, 11, 23)
+
+
+def load() -> pd.DataFrame:
+    df = pd.read_csv(CSV).reset_index(drop=True)
+    num = df.select_dtypes("number").columns
+    df[num] = df[num].ffill().bfill()
+    df["p95_latency"] = df["p95_latency"].clip(upper=2.0)
+    df["step"] = np.arange(len(df))
+    df["day"] = df["step"] // DAY
+    pos = (df["step"] % DAY) / DAY
+    df["sin"], df["cos"] = np.sin(2 * np.pi * pos), np.cos(2 * np.pi * pos)
+    tr = json.loads(TRACE.read_text())
+    n = min(len(df), len(tr["target_rps"]))
+    df["offered"] = np.nan
+    df.loc[: n - 1, "offered"] = tr["target_rps"][:n]
+    return df
+
+
+def origins(df, split):
+    """Last input index t of each window whose targets t+1..t+40 are all in `split`'s days."""
+    days = set(SPLIT_DAYS[split])
+    out = []
+    for t in range(max(N_IN - 1, DAY + N_OUT - 1 if split != "train" else N_IN - 1), len(df) - N_OUT):
+        if all((t + h) // DAY in days for h in (1, N_OUT)):
+            out.append(t)
+    return np.array(out)
+
+
+FEATS = BASE + ["sin", "cos"]
+
+
+def windows(df, ts):
+    X = df[FEATS].to_numpy(np.float32)
+    y = df["request_rate"].to_numpy(np.float32)
+    xi = ts[:, None] - N_IN + 1 + np.arange(N_IN)
+    yi = ts[:, None] + 1 + np.arange(N_OUT)
+    seas = np.where(yi - DAY >= 0, y[np.clip(yi - DAY, 0, None)], y[ts][:, None])
+    return X[xi], y[yi], seas
+
+
+# ---------------- baselines ----------------
+
+def baselines(x, seas):
+    r = x[:, :, 0]
+    last = np.repeat(r[:, -1:], N_OUT, 1)
+    ma = np.repeat(r[:, -20:].mean(1, keepdims=True), N_OUT, 1)
+    t = np.arange(40, dtype=np.float32) - 19.5
+    slope = (r[:, -40:] * t).sum(1) / (t ** 2).sum()
+    lvl = r[:, -40:].mean(1) + slope * 19.5
+    lt = np.maximum(0, lvl[:, None] + slope[:, None] * np.arange(1, N_OUT + 1))
+    return {"last_value": last, "moving_average": ma, "linear_trend": lt, "seasonal_naive": seas}
+
+
+# ---------------- LSTM ----------------
+
+class Net(nn.Module):
+    def __init__(self, seasonal: bool, n_feat=len(FEATS), hidden=64):
+        super().__init__()
+        self.seasonal = seasonal
+        self.lstm = nn.LSTM(n_feat, hidden, num_layers=2, batch_first=True, dropout=0.2)
+        self.head = nn.Linear(hidden + (N_OUT if seasonal else 0), N_OUT)
+
+    def forward(self, x, s):
+        h = self.lstm(x)[0][:, -1]
+        return self.head(torch.cat([h, s], 1) if self.seasonal else h)
+
+
+def fit(df, seasonal, seed, epochs=60, patience=8):
+    torch.manual_seed(seed)
+    np.random.seed(seed)
+    xtr, ytr, str_ = windows(df, origins(df, "train"))
+    xva, yva, sva = windows(df, origins(df, "val"))
+    mu, sd = xtr.reshape(-1, xtr.shape[-1]).mean(0), xtr.reshape(-1, xtr.shape[-1]).std(0) + 1e-6
+    lt, lv = xtr[:, -1, 0:1], xva[:, -1, 0:1]
+    rs = float((ytr - lt).std()) + 1e-6
+    prep = lambda x, s, last: (torch.from_numpy((x - mu) / sd), torch.from_numpy((s - last) / rs))
+    Xtr, Str = prep(xtr, str_, lt)
+    Xva, Sva = prep(xva, sva, lv)
+    Ytr = torch.from_numpy((ytr - lt) / rs)
+    net = Net(seasonal)
+    opt = torch.optim.Adam(net.parameters(), lr=1e-3, weight_decay=1e-4)
+    best, state, bad = 1e18, None, 0
+    for ep in range(epochs):
+        net.train()
+        perm = torch.randperm(len(Xtr))
+        for i in range(0, len(perm), 64):
+            b = perm[i:i + 64]
+            opt.zero_grad()
+            loss = nn.functional.mse_loss(net(Xtr[b], Str[b]), Ytr[b])
+            loss.backward()
+            nn.utils.clip_grad_norm_(net.parameters(), 1.0)
+            opt.step()
+        net.eval()
+        with torch.no_grad():
+            pred = net(Xva, Sva).numpy() * rs + lv
+        mae = float(np.abs(pred - yva).mean())
+        if mae < best - 1e-3:
+            best, state, bad = mae, {k: v.clone() for k, v in net.state_dict().items()}, 0
+        else:
+            bad += 1
+            if bad >= patience:
+                break
+    net.load_state_dict(state)
+    return net, {"mu": mu.tolist(), "sd": sd.tolist(), "rs": rs, "seasonal": seasonal, "seed": seed,
+                 "epochs": ep + 1, "val_mae": round(best, 3)}
+
+
+def predict(net, meta, x, seas):
+    mu, sd, rs = np.array(meta["mu"], np.float32), np.array(meta["sd"], np.float32), meta["rs"]
+    last = x[:, -1, 0:1]
+    with torch.no_grad():
+        p = net(torch.from_numpy((x - mu) / sd), torch.from_numpy((seas - last) / rs)).numpy()
+    return np.maximum(0, p * rs + last)
+
+
+# ---------------- metrics ----------------
+
+def errors(p, y):
+    e = p - y
+    return {"mae": round(float(np.abs(e).mean()), 2), "rmse": round(float(np.sqrt((e ** 2).mean())), 2),
+            "mae_at_10min": round(float(np.abs(e[:, -1]).mean()), 2)}
+
+
+def early_warning(p, y, cur, ts):
+    out = {}
+    tot = {"tp": 0, "fp": 0, "fn": 0, "leads": [], "onsets": 0, "warned": 0}
+    for name, thr in THRESHOLDS.items():
+        below = cur < thr
+        truth, alarm = y.max(1) >= thr, p.max(1) >= thr
+        tp, fp, fn = int((alarm & truth & below).sum()), int((alarm & ~truth & below).sum()), int((~alarm & truth & below).sum())
+        # onsets: actual crosses the threshold after >= 2 min below it
+        series = np.concatenate([cur, y[-1, :]])          # actual values at origins (consecutive)
+        leads, onsets = [], 0
+        pos = {int(t): k for k, t in enumerate(ts)}
+        for k in range(8, len(cur)):
+            if cur[k] >= thr and (cur[k - 8:k] < thr).all() and ts[k] - ts[k - 8] == 8:
+                onsets += 1
+                first = next((j for j in range(max(0, k - N_OUT), k) if alarm[j] and below[j]
+                              and all(alarm[m] for m in range(j, k))), None)
+                if first is not None:
+                    leads.append((k - first) * 15)
+        out[name] = {"precision": round(tp / (tp + fp), 3) if tp + fp else None,
+                     "recall": round(tp / (tp + fn), 3) if tp + fn else None, "tp": tp, "fp": fp, "fn": fn,
+                     "onsets": onsets, "onsets_warned": len(leads),
+                     "mean_lead_s": round(float(np.mean(leads)), 1) if leads else None}
+        tot["tp"] += tp; tot["fp"] += fp; tot["fn"] += fn; tot["leads"] += leads
+        tot["onsets"] += onsets; tot["warned"] += len(leads)
+    out["all thresholds"] = {"precision": round(tot["tp"] / (tot["tp"] + tot["fp"]), 3) if tot["tp"] + tot["fp"] else None,
+                             "recall": round(tot["tp"] / (tot["tp"] + tot["fn"]), 3) if tot["tp"] + tot["fn"] else None,
+                             "onsets": tot["onsets"], "onsets_warned": tot["warned"],
+                             "mean_lead_s": round(float(np.mean(tot["leads"])), 1) if tot["leads"] else None}
+    return out
+
+
+def flash(p, y, cur, ts, split):
+    """Per flash sale in the split: lead time of the first (and then continuous) warning of a
+    >= 45 req/s rise, and forecast vs actual peak 5 min before the start."""
+    res = []
+    pos = {int(t): k for k, t in enumerate(ts)}
+    for d in SPLIT_DAYS[split]:
+        start = d * DAY + FLASH_STEP
+        ks = [pos.get(start - j) for j in range(N_OUT, 0, -1)]      # origins 40..1 steps before
+        rises = [bool(k is not None and p[k].max() - cur[k] >= FLASH_RISE) for k in ks]
+        lead = None
+        for i in range(len(rises)):
+            if all(rises[i:]):
+                lead = (N_OUT - i) * 15
+                break
+        k5 = pos.get(start - 20)
+        res.append({"day": d, "lead_s": lead,
+                    "forecast_peak_5min_before": round(float(p[k5].max()), 1) if k5 is not None else None,
+                    "actual_peak": round(float(y[k5].max()), 1) if k5 is not None else None,
+                    "value_5min_before": round(float(cur[k5]), 1) if k5 is not None else None})
+    return res
+
+
+def evaluate(df, split, models):
+    ts = origins(df, split)
+    x, y, seas = windows(df, ts)
+    cur = x[:, -1, 0]
+    preds = {**baselines(x, seas), **{k: f(x, seas) for k, f in models.items()}}
+    return {name: {"errors": errors(p, y), "early_warning": early_warning(p, y, cur, ts),
+                   "flash_sale": flash(p, y, cur, ts, split)} for name, p in preds.items()} | \
+           {"_windows": int(len(ts))}
+
+
+def served_vs_offered(df):
+    d = df.dropna(subset=["offered"])
+    lag = min(range(0, 9), key=lambda k: float(np.abs(d["request_rate"].iloc[k:].to_numpy() -
+                                                      d["offered"].iloc[:len(d) - k].to_numpy()).mean()))
+    m = d["request_rate"].iloc[lag:].to_numpy(), d["offered"].iloc[:len(d) - lag].to_numpy()
+    return {"best_lag_steps": lag, "mae": round(float(np.abs(m[0] - m[1]).mean()), 2),
+            "mean_served": round(float(m[0].mean()), 2), "mean_offered": round(float(m[1].mean()), 2),
+            "served_over_offered": round(float(m[0].sum() / m[1].sum()), 4)}
+
+
+def select():
+    df = load()
+    t0, runs = time.time(), []
+    best = None
+    for seasonal in (False, True):
+        for seed in SEEDS:
+            net, meta = fit(df, seasonal, seed)
+            runs.append({k: meta[k] for k in ("seasonal", "seed", "epochs", "val_mae")})
+            print(runs[-1], flush=True)
+            if best is None or meta["val_mae"] < best[1]["val_mae"]:
+                best = (net, meta)
+    net, meta = best
+    name = "lstm_tod_seasonal" if meta["seasonal"] else "lstm_tod"
+    val = evaluate(df, "val", {name: lambda x, s: predict(net, meta, x, s)})
+    MODEL_PT.parent.mkdir(parents=True, exist_ok=True)
+    torch.save({"state": net.state_dict(), "meta": meta}, MODEL_PT)
+    out = {"chosen": {"model": name, **{k: meta[k] for k in ("seed", "epochs", "val_mae")}},
+           "candidates": runs, "train_seconds": round(time.time() - t0, 1),
+           "windows": {s: int(len(origins(df, s))) for s in SPLIT_DAYS},
+           "served_vs_offered": served_vs_offered(df), "val": val,
+           "selected_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    SELECT_JSON.write_text(json.dumps(out, indent=1))
+    show("VALIDATION", val)
+    print("chosen:", out["chosen"], "| served vs offered:", out["served_vs_offered"])
+
+
+def test():
+    if TEST_JSON.exists():
+        sys.exit(f"{TEST_JSON} exists: the test set was already used once")
+    df = load()
+    ck = torch.load(MODEL_PT, weights_only=False)
+    net = Net(ck["meta"]["seasonal"])
+    net.load_state_dict(ck["state"])
+    net.eval()
+    name = json.loads(SELECT_JSON.read_text())["chosen"]["model"]
+    res = evaluate(df, "test", {name: lambda x, s: predict(net, ck["meta"], x, s)})
+    TEST_JSON.write_text(json.dumps({"model": name, "tested_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                     "test": res}, indent=1))
+    show("TEST", res)
+
+
+def show(title, res):
+    print(f"== {title} ({res['_windows']} windows)")
+    for name, r in res.items():
+        if name.startswith("_"):
+            continue
+        e, w = r["errors"], r["early_warning"]["all thresholds"]
+        fl = [f["lead_s"] for f in r["flash_sale"]]
+        print(f"{name:18s} MAE {e['mae']:6.2f} RMSE {e['rmse']:6.2f} @10min {e['mae_at_10min']:6.2f} | "
+              f"warn P {w['precision']} R {w['recall']} onsets {w['onsets_warned']}/{w['onsets']} lead {w['mean_lead_s']} | "
+              f"flash lead s {fl}")
+
+
+if __name__ == "__main__":
+    {"select": select, "test": test}[sys.argv[1] if len(sys.argv) > 1 else "select"]()
