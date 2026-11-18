@@ -279,6 +279,16 @@ Results: `experiments/results/day5_ml.md`. Models are git-ignored (`ml/models/*`
 - torch is the CPU-only wheel 2.15.0+cpu (reinstalled 2026-11-18: venv 5.7 GB -> 1.4 GB; Day 5 results
   unchanged). Install: `uv pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0`.
 
+## Day 6: digital twin (2026-11-18)
+
+Results: `experiments/results/day6.md`. `ml/twin.py`: `measure` (read-only: audit DB + Prometheus ->
+`day6_delays.json`, `day6_day4_pods.csv`), `fit` (queueing vs HistGradientBoosting, train/val/test
+fixed in the docstring; queueing chosen on val, test once -> `ml/models/twin.json`, git-ignored),
+`replay` (Day 4 actions, predicted vs measured), `demo`. Delays: pod Ready 4.3 s server / 7.4 s worker,
+node Ready 45 s after scale_nodes +1 (medians). Steady-state accurate (Night 3 test 3 ms MAE, Night 2
+SLA F1 0.86) but **optimistic during fast ramps** (a2: 0 of 5 SLA passes predicted). The decision agent
+adds a what-if reason line and `Decision.simulated`; the twin never changes the choice.
+
 ## Trace day allocation (German Wikipedia hourly pageviews, CC0) - keep these apart
 
 | use | real days | file | notes |

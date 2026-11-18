@@ -1,0 +1,1671 @@
+{
+ "a": {
+  "passes": 79,
+  "scores_all": {
+   "n": 79,
+   "p95_mae_ms": 212.0,
+   "p95_median_ae_ms": 20.7,
+   "sla_violations_true": 24,
+   "sla_violations_pred": 0,
+   "sla_accuracy": 0.6962,
+   "sla_precision": null,
+   "sla_recall": 0.0,
+   "sla_f1": null
+  },
+  "scores_ramp_35": {
+   "n": 35,
+   "p95_mae_ms": 463.4,
+   "p95_median_ae_ms": 444.1,
+   "sla_violations_true": 24,
+   "sla_violations_pred": 0,
+   "sla_accuracy": 0.3143,
+   "sla_precision": null,
+   "sla_recall": 0.0,
+   "sla_f1": null
+  },
+  "actions": [
+   {
+    "t": "15:57:24",
+    "action": "scale_pods",
+    "params": {
+     "replicas": 4
+    },
+    "i": 9,
+    "measured_p95_after": 0.4199,
+    "predicted_p95_after": 0.1837,
+    "measured_before": 0.2816,
+    "predicted_before": 0.2165,
+    "after_pass": "15:58:24"
+   },
+   {
+    "t": "15:59:54",
+    "action": "scale_nodes",
+    "params": {
+     "delta": 1
+    },
+    "i": 14,
+    "measured_p95_after": 0.6813,
+    "predicted_p95_after": 0.2372,
+    "measured_before": 0.4977,
+    "predicted_before": 0.2146,
+    "after_pass": "16:00:54"
+   },
+   {
+    "t": "16:01:54",
+    "action": "scale_pods",
+    "params": {
+     "replicas": 6
+    },
+    "i": 18,
+    "measured_p95_after": 0.8857,
+    "predicted_p95_after": 0.1755,
+    "measured_before": 0.7328,
+    "predicted_before": 0.2534,
+    "after_pass": "16:02:54"
+   },
+   {
+    "t": "16:04:23",
+    "action": "scale_pods",
+    "params": {
+     "replicas": 7
+    },
+    "i": 23,
+    "measured_p95_after": 0.9671,
+    "predicted_p95_after": 0.1783,
+    "measured_before": 0.9622,
+    "predicted_before": 0.1914,
+    "after_pass": "16:05:24"
+   },
+   {
+    "t": "16:06:23",
+    "action": "scale_pods",
+    "params": {
+     "replicas": 8
+    },
+    "i": 27,
+    "measured_p95_after": 1.1133,
+    "predicted_p95_after": 0.1769,
+    "measured_before": 1.1231,
+    "predicted_before": 0.1861,
+    "after_pass": "16:07:23"
+   },
+   {
+    "t": "16:19:52",
+    "action": "scale_pods",
+    "params": {
+     "replicas": 2
+    },
+    "i": 54,
+    "measured_p95_after": 0.1498,
+    "predicted_p95_after": 0.1355,
+    "measured_before": 0.113,
+    "predicted_before": 0.1099,
+    "after_pass": "16:20:53"
+   },
+   {
+    "t": "16:30:23",
+    "action": "scale_nodes",
+    "params": {
+     "delta": -1,
+     "instance_id": "i-0674a528e533b1aeb"
+    },
+    "i": 75,
+    "measured_p95_after": 0.1654,
+    "predicted_p95_after": 0.1347,
+    "measured_before": 0.1498,
+    "predicted_before": 0.1353,
+    "after_pass": "16:31:23"
+   }
+  ],
+  "timeline": [
+   {
+    "t": "15:53:01",
+    "demand": 1.1804,
+    "p95": 0.1291,
+    "pred": 0.1038,
+    "pods": 3,
+    "pods_ready_by_node": [
+     3,
+     0
+    ]
+   },
+   {
+    "t": "15:53:24",
+    "demand": 28.6625,
+    "p95": 0.128,
+    "pred": 0.1172,
+    "pods": 3,
+    "pods_ready_by_node": [
+     3,
+     0
+    ]
+   },
+   {
+    "t": "15:53:54",
+    "demand": 49.6667,
+    "p95": 0.1343,
+    "pred": 0.1302,
+    "pods": 3,
+    "pods_ready_by_node": [
+     3,
+     0
+    ]
+   },
+   {
+    "t": "15:54:24",
+    "demand": 60.9556,
+    "p95": 0.1438,
+    "pred": 0.1386,
+    "pods": 3,
+    "pods_ready_by_node": [
+     3,
+     0
+    ]
+   },
+   {
+    "t": "15:54:54",
+    "demand": 72.1985,
+    "p95": 0.1471,
+    "pred": 0.1482,
+    "pods": 3,
+    "pods_ready_by_node": [
+     3,
+     0
+    ]
+   },
+   {
+    "t": "15:55:24",
+    "demand": 83.2889,
+    "p95": 0.1682,
+    "pred": 0.1591,
+    "pods": 3,
+    "pods_ready_by_node": [
+     3,
+     0
+    ]
+   },
+   {
+    "t": "15:55:54",
+    "demand": 93.2667,
+    "p95": 0.1849,
+    "pred": 0.1705,
+    "pods": 3,
+    "pods_ready_by_node": [
+     3,
+     0
+    ]
+   },
+   {
+    "t": "15:56:24",
+    "demand": 103.4667,
+    "p95": 0.2243,
+    "pred": 0.1841,
+    "pods": 3,
+    "pods_ready_by_node": [
+     3,
+     0
+    ]
+   },
+   {
+    "t": "15:56:54",
+    "demand": 112.7111,
+    "p95": 0.2597,
+    "pred": 0.1985,
+    "pods": 3,
+    "pods_ready_by_node": [
+     3,
+     0
+    ]
+   },
+   {
+    "t": "15:57:24",
+    "demand": 122.4444,
+    "p95": 0.2816,
+    "pred": 0.2165,
+    "pods": 3,
+    "pods_ready_by_node": [
+     3,
+     0
+    ]
+   },
+   {
+    "t": "15:57:54",
+    "demand": 130.2943,
+    "p95": 0.364,
+    "pred": 0.1761,
+    "pods": 4,
+    "pods_ready_by_node": [
+     4,
+     0
+    ]
+   },
+   {
+    "t": "15:58:24",
+    "demand": 137.6582,
+    "p95": 0.4199,
+    "pred": 0.1837,
+    "pods": 4,
+    "pods_ready_by_node": [
+     4,
+     0
+    ]
+   },
+   {
+    "t": "15:58:54",
+    "demand": 147.5275,
+    "p95": 0.4165,
+    "pred": 0.1951,
+    "pods": 4,
+    "pods_ready_by_node": [
+     4,
+     0
+    ]
+   },
+   {
+    "t": "15:59:24",
+    "demand": 153.2222,
+    "p95": 0.4907,
+    "pred": 0.2023,
+    "pods": 4,
+    "pods_ready_by_node": [
+     4,
+     0
+    ]
+   },
+   {
+    "t": "15:59:54",
+    "demand": 162.0222,
+    "p95": 0.4977,
+    "pred": 0.2146,
+    "pods": 4,
+    "pods_ready_by_node": [
+     4,
+     0
+    ]
+   },
+   {
+    "t": "16:00:24",
+    "demand": 170.6727,
+    "p95": 0.5519,
+    "pred": 0.2284,
+    "pods": 4,
+    "pods_ready_by_node": [
+     4,
+     0
+    ]
+   },
+   {
+    "t": "16:00:54",
+    "demand": 175.6397,
+    "p95": 0.6813,
+    "pred": 0.2372,
+    "pods": 4,
+    "pods_ready_by_node": [
+     4,
+     0
+    ]
+   },
+   {
+    "t": "16:01:24",
+    "demand": 176.9336,
+    "p95": 0.7312,
+    "pred": 0.2396,
+    "pods": 4,
+    "pods_ready_by_node": [
+     4,
+     0
+    ]
+   },
+   {
+    "t": "16:01:54",
+    "demand": 183.887,
+    "p95": 0.7328,
+    "pred": 0.2534,
+    "pods": 4,
+    "pods_ready_by_node": [
+     4,
+     0
+    ]
+   },
+   {
+    "t": "16:02:24",
+    "demand": 185.2444,
+    "p95": 0.8694,
+    "pred": 0.1697,
+    "pods": 6,
+    "pods_ready_by_node": [
+     4,
+     2
+    ]
+   },
+   {
+    "t": "16:02:54",
+    "demand": 194.4333,
+    "p95": 0.8857,
+    "pred": 0.1755,
+    "pods": 6,
+    "pods_ready_by_node": [
+     4,
+     2
+    ]
+   },
+   {
+    "t": "16:03:24",
+    "demand": 202.4432,
+    "p95": 0.9078,
+    "pred": 0.1809,
+    "pods": 6,
+    "pods_ready_by_node": [
+     4,
+     2
+    ]
+   },
+   {
+    "t": "16:03:53",
+    "demand": 207.8378,
+    "p95": 0.9394,
+    "pred": 0.1847,
+    "pods": 6,
+    "pods_ready_by_node": [
+     4,
+     2
+    ]
+   },
+   {
+    "t": "16:04:23",
+    "demand": 216.683,
+    "p95": 0.9622,
+    "pred": 0.1914,
+    "pods": 6,
+    "pods_ready_by_node": [
+     4,
+     2
+    ]
+   },
+   {
+    "t": "16:04:53",
+    "demand": 222.4315,
+    "p95": 0.9795,
+    "pred": 0.1731,
+    "pods": 7,
+    "pods_ready_by_node": [
+     4,
+     3
+    ]
+   },
+   {
+    "t": "16:05:24",
+    "demand": 231.8228,
+    "p95": 0.9671,
+    "pred": 0.1783,
+    "pods": 7,
+    "pods_ready_by_node": [
+     4,
+     3
+    ]
+   },
+   {
+    "t": "16:05:53",
+    "demand": 238.9532,
+    "p95": 1.0106,
+    "pred": 0.1825,
+    "pods": 7,
+    "pods_ready_by_node": [
+     4,
+     3
+    ]
+   },
+   {
+    "t": "16:06:23",
+    "demand": 244.7391,
+    "p95": 1.1231,
+    "pred": 0.1861,
+    "pods": 7,
+    "pods_ready_by_node": [
+     4,
+     3
+    ]
+   },
+   {
+    "t": "16:06:53",
+    "demand": 251.1937,
+    "p95": 1.159,
+    "pred": 0.1716,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:07:23",
+    "demand": 262.1325,
+    "p95": 1.1133,
+    "pred": 0.1769,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:07:53",
+    "demand": 267.5435,
+    "p95": 1.1748,
+    "pred": 0.1796,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:08:24",
+    "demand": 272.0958,
+    "p95": 1.227,
+    "pred": 0.182,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:08:53",
+    "demand": 218.9996,
+    "p95": 1.3085,
+    "pred": 0.1579,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:09:23",
+    "demand": 66.5912,
+    "p95": 1.0003,
+    "pred": 0.1152,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:09:52",
+    "demand": 66.844,
+    "p95": 0.1209,
+    "pred": 0.1152,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:10:23",
+    "demand": 47.3585,
+    "p95": 0.1159,
+    "pred": 0.1115,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:10:53",
+    "demand": 38.7556,
+    "p95": 0.1105,
+    "pred": 0.1099,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:11:22",
+    "demand": 38.8222,
+    "p95": 0.113,
+    "pred": 0.1099,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:11:52",
+    "demand": 38.8019,
+    "p95": 0.1065,
+    "pred": 0.1099,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:12:22",
+    "demand": 38.7415,
+    "p95": 0.1022,
+    "pred": 0.1099,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:12:52",
+    "demand": 38.3556,
+    "p95": 0.1078,
+    "pred": 0.1098,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:13:23",
+    "demand": 38.2667,
+    "p95": 0.1106,
+    "pred": 0.1098,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:13:53",
+    "demand": 38.4898,
+    "p95": 0.1132,
+    "pred": 0.1098,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:14:23",
+    "demand": 38.6282,
+    "p95": 0.1069,
+    "pred": 0.1099,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:14:53",
+    "demand": 38.2222,
+    "p95": 0.114,
+    "pred": 0.1098,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:15:23",
+    "demand": 38.6889,
+    "p95": 0.1096,
+    "pred": 0.1099,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:15:53",
+    "demand": 38.4444,
+    "p95": 0.1045,
+    "pred": 0.1098,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:16:23",
+    "demand": 38.6,
+    "p95": 0.1096,
+    "pred": 0.1099,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:16:53",
+    "demand": 38.7333,
+    "p95": 0.1097,
+    "pred": 0.1099,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:17:22",
+    "demand": 38.9333,
+    "p95": 0.1078,
+    "pred": 0.1099,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:17:53",
+    "demand": 38.8889,
+    "p95": 0.1063,
+    "pred": 0.1099,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:18:23",
+    "demand": 38.5554,
+    "p95": 0.1128,
+    "pred": 0.1098,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:18:52",
+    "demand": 38.4444,
+    "p95": 0.1144,
+    "pred": 0.1098,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:19:23",
+    "demand": 39.0,
+    "p95": 0.1137,
+    "pred": 0.1099,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:19:52",
+    "demand": 38.6222,
+    "p95": 0.113,
+    "pred": 0.1099,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "16:20:23",
+    "demand": 39.8386,
+    "p95": 0.1338,
+    "pred": 0.1376,
+    "pods": 2,
+    "pods_ready_by_node": [
+     1,
+     1
+    ]
+   },
+   {
+    "t": "16:20:53",
+    "demand": 37.9556,
+    "p95": 0.1498,
+    "pred": 0.1355,
+    "pods": 2,
+    "pods_ready_by_node": [
+     1,
+     1
+    ]
+   },
+   {
+    "t": "16:21:22",
+    "demand": 37.7778,
+    "p95": 0.156,
+    "pred": 0.1353,
+    "pods": 2,
+    "pods_ready_by_node": [
+     1,
+     1
+    ]
+   },
+   {
+    "t": "16:21:52",
+    "demand": 37.9778,
+    "p95": 0.1497,
+    "pred": 0.1355,
+    "pods": 2,
+    "pods_ready_by_node": [
+     1,
+     1
+    ]
+   },
+   {
+    "t": "16:22:23",
+    "demand": 38.0889,
+    "p95": 0.1572,
+    "pred": 0.1356,
+    "pods": 2,
+    "pods_ready_by_node": [
+     1,
+     1
+    ]
+   },
+   {
+    "t": "16:22:53",
+    "demand": 38.2,
+    "p95": 0.1493,
+    "pred": 0.1357,
+    "pods": 2,
+    "pods_ready_by_node": [
+     1,
+     1
+    ]
+   },
+   {
+    "t": "16:23:23",
+    "demand": 38.3333,
+    "p95": 0.1599,
+    "pred": 0.1359,
+    "pods": 2,
+    "pods_ready_by_node": [
+     1,
+     1
+    ]
+   },
+   {
+    "t": "16:23:53",
+    "demand": 38.3556,
+    "p95": 0.1494,
+    "pred": 0.1359,
+    "pods": 2,
+    "pods_ready_by_node": [
+     1,
+     1
+    ]
+   },
+   {
+    "t": "16:24:23",
+    "demand": 38.0444,
+    "p95": 0.1518,
+    "pred": 0.1356,
+    "pods": 2,
+    "pods_ready_by_node": [
+     1,
+     1
+    ]
+   },
+   {
+    "t": "16:24:53",
+    "demand": 38.2889,
+    "p95": 0.1514,
+    "pred": 0.1359,
+    "pods": 2,
+    "pods_ready_by_node": [
+     1,
+     1
+    ]
+   },
+   {
+    "t": "16:25:23",
+    "demand": 38.3556,
+    "p95": 0.1647,
+    "pred": 0.1359,
+    "pods": 2,
+    "pods_ready_by_node": [
+     1,
+     1
+    ]
+   },
+   {
+    "t": "16:25:53",
+    "demand": 37.6222,
+    "p95": 0.1548,
+    "pred": 0.1351,
+    "pods": 2,
+    "pods_ready_by_node": [
+     1,
+     1
+    ]
+   },
+   {
+    "t": "16:26:23",
+    "demand": 37.8849,
+    "p95": 0.1594,
+    "pred": 0.1354,
+    "pods": 2,
+    "pods_ready_by_node": [
+     1,
+     1
+    ]
+   },
+   {
+    "t": "16:26:53",
+    "demand": 38.3111,
+    "p95": 0.15,
+    "pred": 0.1359,
+    "pods": 2,
+    "pods_ready_by_node": [
+     1,
+     1
+    ]
+   },
+   {
+    "t": "16:27:23",
+    "demand": 38.0667,
+    "p95": 0.16,
+    "pred": 0.1356,
+    "pods": 2,
+    "pods_ready_by_node": [
+     1,
+     1
+    ]
+   },
+   {
+    "t": "16:27:53",
+    "demand": 37.9111,
+    "p95": 0.1603,
+    "pred": 0.1354,
+    "pods": 2,
+    "pods_ready_by_node": [
+     1,
+     1
+    ]
+   },
+   {
+    "t": "16:28:23",
+    "demand": 38.0,
+    "p95": 0.1505,
+    "pred": 0.1355,
+    "pods": 2,
+    "pods_ready_by_node": [
+     1,
+     1
+    ]
+   },
+   {
+    "t": "16:28:53",
+    "demand": 38.5111,
+    "p95": 0.1548,
+    "pred": 0.1361,
+    "pods": 2,
+    "pods_ready_by_node": [
+     1,
+     1
+    ]
+   },
+   {
+    "t": "16:29:24",
+    "demand": 38.2,
+    "p95": 0.1629,
+    "pred": 0.1357,
+    "pods": 2,
+    "pods_ready_by_node": [
+     1,
+     1
+    ]
+   },
+   {
+    "t": "16:29:53",
+    "demand": 37.3111,
+    "p95": 0.1557,
+    "pred": 0.1347,
+    "pods": 2,
+    "pods_ready_by_node": [
+     1,
+     1
+    ]
+   },
+   {
+    "t": "16:30:23",
+    "demand": 37.7778,
+    "p95": 0.1498,
+    "pred": 0.1353,
+    "pods": 2,
+    "pods_ready_by_node": [
+     1,
+     1
+    ]
+   },
+   {
+    "t": "16:30:53",
+    "demand": 37.8,
+    "p95": 0.1639,
+    "pred": 0.1353,
+    "pods": 2,
+    "pods_ready_by_node": [
+     2,
+     0
+    ]
+   },
+   {
+    "t": "16:31:23",
+    "demand": 37.2889,
+    "p95": 0.1654,
+    "pred": 0.1347,
+    "pods": 2,
+    "pods_ready_by_node": [
+     2,
+     0
+    ]
+   },
+   {
+    "t": "16:31:52",
+    "demand": 37.4667,
+    "p95": 0.1559,
+    "pred": 0.1349,
+    "pods": 2,
+    "pods_ready_by_node": [
+     2,
+     0
+    ]
+   }
+  ]
+ },
+ "a2": {
+  "passes": 52,
+  "scores_all": {
+   "n": 52,
+   "p95_mae_ms": 45.8,
+   "p95_median_ae_ms": 29.4,
+   "sla_violations_true": 5,
+   "sla_violations_pred": 0,
+   "sla_accuracy": 0.9038,
+   "sla_precision": null,
+   "sla_recall": 0.0,
+   "sla_f1": null
+  },
+  "scores_ramp_35": {
+   "n": 35,
+   "p95_mae_ms": 65.9,
+   "p95_median_ae_ms": 62.8,
+   "sla_violations_true": 5,
+   "sla_violations_pred": 0,
+   "sla_accuracy": 0.8571,
+   "sla_precision": null,
+   "sla_recall": 0.0,
+   "sla_f1": null
+  },
+  "actions": [
+   {
+    "t": "20:30:18",
+    "action": "scale_pods",
+    "params": {
+     "replicas": 4
+    },
+    "i": 9,
+    "measured_p95_after": 0.2809,
+    "predicted_p95_after": 0.183,
+    "measured_before": 0.2972,
+    "predicted_before": 0.2114,
+    "after_pass": "20:31:18"
+   },
+   {
+    "t": "20:30:48",
+    "action": "scale_nodes",
+    "params": {
+     "delta": 1
+    },
+    "i": 10,
+    "measured_p95_after": 0.272,
+    "predicted_p95_after": 0.2008,
+    "measured_before": 0.334,
+    "predicted_before": 0.1696,
+    "after_pass": "20:31:48"
+   },
+   {
+    "t": "20:31:48",
+    "action": "scale_pods",
+    "params": {
+     "replicas": 5
+    },
+    "i": 12,
+    "measured_p95_after": 0.2496,
+    "predicted_p95_after": 0.184,
+    "measured_before": 0.272,
+    "predicted_before": 0.2008,
+    "after_pass": "20:32:48"
+   },
+   {
+    "t": "20:33:48",
+    "action": "scale_pods",
+    "params": {
+     "replicas": 6
+    },
+    "i": 16,
+    "measured_p95_after": 0.2853,
+    "predicted_p95_after": 0.19,
+    "measured_before": 0.2672,
+    "predicted_before": 0.2044,
+    "after_pass": "20:34:48"
+   },
+   {
+    "t": "20:35:18",
+    "action": "scale_pods",
+    "params": {
+     "replicas": 7
+    },
+    "i": 19,
+    "measured_p95_after": 0.2535,
+    "predicted_p95_after": 0.1887,
+    "measured_before": 0.2722,
+    "predicted_before": 0.1993,
+    "after_pass": "20:36:18"
+   },
+   {
+    "t": "20:36:18",
+    "action": "scale_pods",
+    "params": {
+     "replicas": 8
+    },
+    "i": 21,
+    "measured_p95_after": 0.2722,
+    "predicted_p95_after": 0.1822,
+    "measured_before": 0.2535,
+    "predicted_before": 0.1887,
+    "after_pass": "20:37:18"
+   }
+  ],
+  "timeline": [
+   {
+    "t": "20:25:52",
+    "demand": 0.8667,
+    "p95": 0.13,
+    "pred": 0.1037,
+    "pods": 3,
+    "pods_ready_by_node": [
+     3,
+     0
+    ]
+   },
+   {
+    "t": "20:26:19",
+    "demand": 25.584,
+    "p95": 0.1308,
+    "pred": 0.1155,
+    "pods": 3,
+    "pods_ready_by_node": [
+     3,
+     0
+    ]
+   },
+   {
+    "t": "20:26:49",
+    "demand": 46.3065,
+    "p95": 0.1319,
+    "pred": 0.1279,
+    "pods": 3,
+    "pods_ready_by_node": [
+     3,
+     0
+    ]
+   },
+   {
+    "t": "20:27:19",
+    "demand": 57.2881,
+    "p95": 0.141,
+    "pred": 0.1357,
+    "pods": 3,
+    "pods_ready_by_node": [
+     3,
+     0
+    ]
+   },
+   {
+    "t": "20:27:48",
+    "demand": 69.3556,
+    "p95": 0.1451,
+    "pred": 0.1456,
+    "pods": 3,
+    "pods_ready_by_node": [
+     3,
+     0
+    ]
+   },
+   {
+    "t": "20:28:18",
+    "demand": 80.1111,
+    "p95": 0.1785,
+    "pred": 0.1558,
+    "pods": 3,
+    "pods_ready_by_node": [
+     3,
+     0
+    ]
+   },
+   {
+    "t": "20:28:48",
+    "demand": 90.0444,
+    "p95": 0.1905,
+    "pred": 0.1666,
+    "pods": 3,
+    "pods_ready_by_node": [
+     3,
+     0
+    ]
+   },
+   {
+    "t": "20:29:18",
+    "demand": 102.3111,
+    "p95": 0.2373,
+    "pred": 0.1824,
+    "pods": 3,
+    "pods_ready_by_node": [
+     3,
+     0
+    ]
+   },
+   {
+    "t": "20:29:48",
+    "demand": 111.3537,
+    "p95": 0.2258,
+    "pred": 0.1962,
+    "pods": 3,
+    "pods_ready_by_node": [
+     3,
+     0
+    ]
+   },
+   {
+    "t": "20:30:18",
+    "demand": 119.8444,
+    "p95": 0.2972,
+    "pred": 0.2114,
+    "pods": 3,
+    "pods_ready_by_node": [
+     3,
+     0
+    ]
+   },
+   {
+    "t": "20:30:48",
+    "demand": 123.3778,
+    "p95": 0.334,
+    "pred": 0.1696,
+    "pods": 4,
+    "pods_ready_by_node": [
+     4,
+     0
+    ]
+   },
+   {
+    "t": "20:31:18",
+    "demand": 137.0005,
+    "p95": 0.2809,
+    "pred": 0.183,
+    "pods": 4,
+    "pods_ready_by_node": [
+     4,
+     0
+    ]
+   },
+   {
+    "t": "20:31:48",
+    "demand": 152.0635,
+    "p95": 0.272,
+    "pred": 0.2008,
+    "pods": 4,
+    "pods_ready_by_node": [
+     4,
+     0
+    ]
+   },
+   {
+    "t": "20:32:18",
+    "demand": 162.1413,
+    "p95": 0.2678,
+    "pred": 0.1756,
+    "pods": 5,
+    "pods_ready_by_node": [
+     4,
+     1
+    ]
+   },
+   {
+    "t": "20:32:48",
+    "demand": 172.3764,
+    "p95": 0.2496,
+    "pred": 0.184,
+    "pods": 5,
+    "pods_ready_by_node": [
+     4,
+     1
+    ]
+   },
+   {
+    "t": "20:33:18",
+    "demand": 187.3912,
+    "p95": 0.2434,
+    "pred": 0.198,
+    "pods": 5,
+    "pods_ready_by_node": [
+     4,
+     1
+    ]
+   },
+   {
+    "t": "20:33:48",
+    "demand": 193.4683,
+    "p95": 0.2672,
+    "pred": 0.2044,
+    "pods": 5,
+    "pods_ready_by_node": [
+     4,
+     1
+    ]
+   },
+   {
+    "t": "20:34:18",
+    "demand": 203.2889,
+    "p95": 0.334,
+    "pred": 0.1815,
+    "pods": 6,
+    "pods_ready_by_node": [
+     4,
+     2
+    ]
+   },
+   {
+    "t": "20:34:48",
+    "demand": 214.8494,
+    "p95": 0.2853,
+    "pred": 0.19,
+    "pods": 6,
+    "pods_ready_by_node": [
+     4,
+     2
+    ]
+   },
+   {
+    "t": "20:35:18",
+    "demand": 226.334,
+    "p95": 0.2722,
+    "pred": 0.1993,
+    "pods": 6,
+    "pods_ready_by_node": [
+     4,
+     2
+    ]
+   },
+   {
+    "t": "20:35:48",
+    "demand": 238.8888,
+    "p95": 0.2986,
+    "pred": 0.1825,
+    "pods": 7,
+    "pods_ready_by_node": [
+     4,
+     3
+    ]
+   },
+   {
+    "t": "20:36:18",
+    "demand": 248.7981,
+    "p95": 0.2535,
+    "pred": 0.1887,
+    "pods": 7,
+    "pods_ready_by_node": [
+     4,
+     3
+    ]
+   },
+   {
+    "t": "20:36:48",
+    "demand": 265.9457,
+    "p95": 0.2643,
+    "pred": 0.1788,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:37:18",
+    "demand": 272.5265,
+    "p95": 0.2722,
+    "pred": 0.1822,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:37:48",
+    "demand": 282.7241,
+    "p95": 0.2398,
+    "pred": 0.1878,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:38:18",
+    "demand": 296.3043,
+    "p95": 0.252,
+    "pred": 0.1958,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:38:48",
+    "demand": 310.3753,
+    "p95": 0.2341,
+    "pred": 0.2049,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:39:19",
+    "demand": 315.6772,
+    "p95": 0.2493,
+    "pred": 0.2086,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:39:49",
+    "demand": 329.6211,
+    "p95": 0.2715,
+    "pred": 0.2189,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:40:19",
+    "demand": 332.7693,
+    "p95": 0.2677,
+    "pred": 0.2214,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:40:48",
+    "demand": 346.7393,
+    "p95": 0.297,
+    "pred": 0.2331,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:41:19",
+    "demand": 349.4061,
+    "p95": 0.3133,
+    "pred": 0.2355,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:41:49",
+    "demand": 343.8336,
+    "p95": 0.3373,
+    "pred": 0.2305,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:42:18",
+    "demand": 150.6178,
+    "p95": 0.3659,
+    "pred": 0.1351,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:42:49",
+    "demand": 63.2222,
+    "p95": 0.1196,
+    "pred": 0.1145,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:43:19",
+    "demand": 47.7333,
+    "p95": 0.1219,
+    "pred": 0.1115,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:43:48",
+    "demand": 38.7556,
+    "p95": 0.1078,
+    "pred": 0.1099,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:44:19",
+    "demand": 39.6889,
+    "p95": 0.1068,
+    "pred": 0.11,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:44:49",
+    "demand": 39.3778,
+    "p95": 0.1088,
+    "pred": 0.11,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:45:20",
+    "demand": 38.0,
+    "p95": 0.1153,
+    "pred": 0.1097,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:45:49",
+    "demand": 38.4444,
+    "p95": 0.1141,
+    "pred": 0.1098,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:46:19",
+    "demand": 37.9556,
+    "p95": 0.0996,
+    "pred": 0.1097,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:46:49",
+    "demand": 39.4003,
+    "p95": 0.1013,
+    "pred": 0.11,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:47:19",
+    "demand": 38.6222,
+    "p95": 0.111,
+    "pred": 0.1099,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:47:50",
+    "demand": 38.0444,
+    "p95": 0.116,
+    "pred": 0.1097,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:48:19",
+    "demand": 40.4444,
+    "p95": 0.1129,
+    "pred": 0.1102,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:48:49",
+    "demand": 38.7333,
+    "p95": 0.1093,
+    "pred": 0.1099,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:49:19",
+    "demand": 38.0,
+    "p95": 0.1031,
+    "pred": 0.1097,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:49:49",
+    "demand": 39.0222,
+    "p95": 0.1077,
+    "pred": 0.1099,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:50:19",
+    "demand": 38.1778,
+    "p95": 0.11,
+    "pred": 0.1098,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:50:49",
+    "demand": 38.5333,
+    "p95": 0.1117,
+    "pred": 0.1098,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   },
+   {
+    "t": "20:51:19",
+    "demand": 38.6226,
+    "p95": 0.1172,
+    "pred": 0.1099,
+    "pods": 8,
+    "pods_ready_by_node": [
+     4,
+     4
+    ]
+   }
+  ]
+ }
+}

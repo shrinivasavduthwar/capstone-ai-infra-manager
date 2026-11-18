@@ -44,7 +44,7 @@ def test_normal_load_waits_with_numbers():
     assert d.action == "wait" and d.policy == "rules" and d.mode == "recommend"
     t = text(d)
     assert "demand 35.0 req/s" in t and "needs 1" in t and "p95 120 ms" in t
-    assert "forecast: no data" in t and "digital twin: not available until Day 6" in t
+    assert "forecast: no data" in t and "digital twin" in t
 
 
 # ---------- forecast (Day 5) and anomaly evidence ----------

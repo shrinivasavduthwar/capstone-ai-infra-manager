@@ -1,0 +1,155 @@
+{
+ "measured_at": "2026-11-18T16:56:08Z",
+ "source": "audit DB actions (success, not dry-run) + Prometheus kube-state-metrics",
+ "pods": [
+  {
+   "action_id": 3,
+   "action_utc": "2026-11-14T19:12:44Z",
+   "pod": "web-56d74b86c6-h94lm",
+   "node": "server",
+   "action_to_ready_s": 12.2,
+   "created_to_ready_s": 3.0
+  },
+  {
+   "action_id": 5,
+   "action_utc": "2026-11-14T19:15:40Z",
+   "pod": "web-56d74b86c6-5rk6v",
+   "node": "server",
+   "action_to_ready_s": 3.6,
+   "created_to_ready_s": 3.0
+  },
+  {
+   "action_id": 57,
+   "action_utc": "2026-11-17T15:57:32Z",
+   "pod": "web-57f8d8c4b7-n8zr4",
+   "node": "server",
+   "action_to_ready_s": 4.3,
+   "created_to_ready_s": 3.0
+  },
+  {
+   "action_id": 65,
+   "action_utc": "2026-11-17T16:02:02Z",
+   "pod": "web-57f8d8c4b7-jq5sx",
+   "node": "worker",
+   "action_to_ready_s": 8.2,
+   "created_to_ready_s": 8.0
+  },
+  {
+   "action_id": 65,
+   "action_utc": "2026-11-17T16:02:02Z",
+   "pod": "web-57f8d8c4b7-rdfm2",
+   "node": "worker",
+   "action_to_ready_s": 8.2,
+   "created_to_ready_s": 8.0
+  },
+  {
+   "action_id": 70,
+   "action_utc": "2026-11-17T16:04:28Z",
+   "pod": "web-57f8d8c4b7-95qj7",
+   "node": "worker",
+   "action_to_ready_s": 3.1,
+   "created_to_ready_s": 3.0
+  },
+  {
+   "action_id": 74,
+   "action_utc": "2026-11-17T16:06:29Z",
+   "pod": "web-57f8d8c4b7-thqbt",
+   "node": "worker",
+   "action_to_ready_s": 7.9,
+   "created_to_ready_s": 8.0
+  },
+  {
+   "action_id": 83,
+   "action_utc": "2026-11-17T17:09:02Z",
+   "pod": "web-56989f56cf-gqknx",
+   "node": "server",
+   "action_to_ready_s": 7.2,
+   "created_to_ready_s": 7.0
+  },
+  {
+   "action_id": 100,
+   "action_utc": "2026-11-17T17:18:04Z",
+   "pod": "web-56989f56cf-j8j8n",
+   "node": "worker",
+   "action_to_ready_s": 7.4,
+   "created_to_ready_s": 7.0
+  },
+  {
+   "action_id": 173,
+   "action_utc": "2026-11-17T20:30:21Z",
+   "pod": "web-56989f56cf-4f7hh",
+   "node": "server",
+   "action_to_ready_s": 3.2,
+   "created_to_ready_s": 3.0
+  },
+  {
+   "action_id": 175,
+   "action_utc": "2026-11-17T20:31:52Z",
+   "pod": "web-56989f56cf-h4xlk",
+   "node": "worker",
+   "action_to_ready_s": 6.7,
+   "created_to_ready_s": 7.0
+  },
+  {
+   "action_id": 176,
+   "action_utc": "2026-11-17T20:33:53Z",
+   "pod": "web-56989f56cf-kvh7x",
+   "node": "worker",
+   "action_to_ready_s": 2.6,
+   "created_to_ready_s": 3.0
+  },
+  {
+   "action_id": 178,
+   "action_utc": "2026-11-17T20:35:23Z",
+   "pod": "web-56989f56cf-n68gh",
+   "node": "worker",
+   "action_to_ready_s": 7.4,
+   "created_to_ready_s": 8.0
+  },
+  {
+   "action_id": 179,
+   "action_utc": "2026-11-17T20:36:29Z",
+   "pod": "web-56989f56cf-9kcd2",
+   "node": "worker",
+   "action_to_ready_s": 7.4,
+   "created_to_ready_s": 8.0
+  }
+ ],
+ "nodes": [
+  {
+   "action_id": 62,
+   "action_utc": "2026-11-17T16:00:01Z",
+   "node": "i-0674a528e533b1aeb",
+   "action_to_node_created_s": 34.7,
+   "action_to_node_ready_s": 40.0,
+   "action_to_first_web_pod_ready_s": 129.7,
+   "note": "the agent adds web pods on the pass after the node is Ready"
+  },
+  {
+   "action_id": 174,
+   "action_utc": "2026-11-17T20:30:52Z",
+   "node": "i-0db99f700f052be7a",
+   "action_to_node_created_s": 32.2,
+   "action_to_node_ready_s": 50.0,
+   "action_to_first_web_pod_ready_s": 66.2,
+   "note": "the agent adds web pods on the pass after the node is Ready"
+  }
+ ],
+ "summary": {
+  "pod_ready_server_s": {
+   "n": 5,
+   "median": 4.3,
+   "max": 12.2
+  },
+  "pod_ready_worker_s": {
+   "n": 9,
+   "median": 7.4,
+   "max": 8.2
+  },
+  "node_ready_s": {
+   "n": 2,
+   "median": 45.0,
+   "max": 50.0
+  }
+ }
+}

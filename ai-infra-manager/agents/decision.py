@@ -1,7 +1,8 @@
 """Decision agent: one action per loop pass, with reasons built from real numbers.
 
 Policy "rules" (Day 4). "rl" and "hybrid" are hooks for Day 7: until then they fall back to
-the rules and say so. Forecast (Day 5) and digital twin (Day 6) are None and reported as such.
+the rules and say so. The digital twin (Day 6, ml/twin.py) adds a what-if line to the reasons
+(chosen action vs wait over the next 5 min) and fills Decision.simulated; it never changes the choice.
 It never imports core.actions; the loop executes the Decision through core.actions.execute.
 
     agent = DecisionAgent()
@@ -150,6 +151,7 @@ class DecisionAgent:
             return out
         latency_load = p95 is not None and p95 >= warn and rps >= 0.5 * spec * per_pod
         target = max(need, spec + 1 if latency_load else 0)
+        out["target"] = target
         wants = (f"{target} pods (demand alone needs {need}; +1 because p95 is at/above the warning level "
                  "under real load)" if target > need else f"{target} pods")
         if target <= spec:
@@ -330,7 +332,8 @@ class DecisionAgent:
         anomaly = self.anomaly_line(inp)
         if anomaly:
             reasons.append(anomaly)
-        reasons.append("digital twin: not available until Day 6")
+        twin_line, simulated = self.twin_what_if(chosen, cands, inp)
+        reasons.append(twin_line)
         if policy_note:
             reasons.append(policy_note)
         if chosen["action"] in ("scale_pods", "scale_nodes"):
@@ -338,12 +341,44 @@ class DecisionAgent:
             self.history = [h for h in self.history if now - h["ts"] < timedelta(hours=1)]
             if up:
                 self.pending_up = None
-        decision = Decision(action=chosen["action"], params=chosen["params"], reasons=reasons, simulated=None,
+        decision = Decision(action=chosen["action"], params=chosen["params"], reasons=reasons, simulated=simulated,
                             policy="rules", mode=self.mode, ts=now)
         details = {"chosen_source": chosen["source"], "veto": veto, "chosen_key": self.key(chosen),
                    "considered": [{"source": c["source"], "action": c["action"], "params": c.get("params", {}),
                                    "confidence": c.get("confidence"), "why_not": c.get("why_not")} for c in cands]}
         return decision, details
+
+    # ---------------- digital twin what-if (Day 6) ----------------
+
+    def twin_what_if(self, chosen: dict, cands: list[dict], inp: dict) -> tuple[str, dict | None]:
+        """Predict p95 / SLA risk / cost for the chosen action and for waiting (or, when the choice is
+        wait, for the capacity model's proposal) over the next 5 min. Demand path: the forecast when
+        usable, else current demand held constant. Evidence only."""
+        if chosen["action"] not in ("scale_pods", "scale_nodes", "wait"):
+            return f"digital twin: not applicable to {chosen['action']} (it models capacity, not failures)", None
+        try:
+            from ml import twin
+            d, s = inp["demand"], inp["state"]
+            state = {"rps": d.get("rps_1m"), "replicas_spec": s.get("replicas_spec"),
+                     "workers_ready": 0 if self.capacity(s)["pinned_to_server"] else (s.get("workers_ready") or 0),
+                     "workers_joining": s.get("workers_joining") or 0, "max_workers": settings.max_nodes}
+            fc = self.forecast_of(inp)
+            path = fc["rps"][1::2][:10] if fc and fc.get("usable") and fc.get("rps") else None
+            up = next((c for c in cands if c.get("source") == "capacity model"), {})
+            options = [{"action": "wait"}]
+            other = chosen if chosen["action"] != "wait" else up
+            if other.get("action") in ("scale_pods", "scale_nodes"):
+                opt = {"action": other["action"], "params": other.get("params") or {}}
+                if opt["action"] == "scale_nodes" and opt["params"].get("delta") == 1 and up.get("target"):
+                    opt["then_replicas"] = min(settings.max_pods, up["target"])
+                options.append(opt)
+            sims = [twin.simulate(state, o, 300, path, prices=inp.get("prices")) for o in options]
+            if any(x is None for x in sims):
+                return "digital twin: not fitted or no demand data (python -m ml.twin measure && fit)", None
+            line = twin.what_if_line(sims) + (" [demand: forecast]" if path else " [demand: current, held]")
+            return line + "; steady-state model, optimistic under fast ramps (day6.md)", {"what_if": sims}
+        except Exception as e:  # evidence only: never block a decision
+            return f"digital twin: error {type(e).__name__}: {e}", None
 
     def apply_veto(self, chosen: dict, inp: dict) -> dict | None:
         spec = inp["state"].get("replicas_spec") or 0
