@@ -1,0 +1,46 @@
+{"event": "trace_plan", "source": "Wikimedia Analytics Pageviews API, de.wikipedia, all-access, agent=user, hourly", "licence": "CC0 1.0 (Wikimedia pageview data)", "days": ["2026-10-13", "2026-10-14", "2026-10-15", "2026-10-16", "2026-10-17", "2026-10-18", "2026-10-19", "2026-10-20", "2026-10-21", "2026-10-22", "2026-10-23", "2026-10-24"], "day_minutes": 60, "steps": 2880, "trace_start": 1795006860.0, "flash": {"at_trace_hour": 12.5, "extra_rps": 90.0, "ramp_s": 30, "hold_s": 90, "starts_at_s_in_day": 1875.0000000000002}, "time": "2026-11-18T13:27:17.424784+00:00"}
+{"event": "target", "step": 105, "day": 0, "pos": 0.4375, "rps": 147.11, "flash": false, "time": "2026-11-18T13:27:17.424845+00:00"}
+{"event": "target", "step": 106, "day": 0, "pos": 0.4417, "rps": 146.23, "flash": false, "time": "2026-11-18T13:27:30.433268+00:00"}
+{"event": "target", "step": 107, "day": 0, "pos": 0.4458, "rps": 147.57, "flash": false, "time": "2026-11-18T13:27:45.440060+00:00"}
+{"event": "target", "step": 108, "day": 0, "pos": 0.45, "rps": 145.27, "flash": false, "time": "2026-11-18T13:28:00.457269+00:00"}
+{"event": "target", "step": 109, "day": 0, "pos": 0.4542, "rps": 148.54, "flash": false, "time": "2026-11-18T13:28:15.467523+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 8484, "failures": 0, "errors": {}, "time": "2026-11-18T13:28:17.469448+00:00"}
+{"event": "target", "step": 110, "day": 0, "pos": 0.4583, "rps": 149.2, "flash": false, "time": "2026-11-18T13:28:30.476384+00:00"}
+{"event": "target", "step": 111, "day": 0, "pos": 0.4625, "rps": 150.04, "flash": false, "time": "2026-11-18T13:28:45.486797+00:00"}
+{"event": "target", "step": 112, "day": 0, "pos": 0.4667, "rps": 151.65, "flash": false, "time": "2026-11-18T13:29:00.495586+00:00"}
+{"event": "target", "step": 113, "day": 0, "pos": 0.4708, "rps": 151.95, "flash": false, "time": "2026-11-18T13:29:15.504947+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 9020, "failures": 0, "errors": {}, "time": "2026-11-18T13:29:17.506444+00:00"}
+{"event": "target", "step": 114, "day": 0, "pos": 0.475, "rps": 151.73, "flash": false, "time": "2026-11-18T13:29:30.512245+00:00"}
+{"event": "target", "step": 115, "day": 0, "pos": 0.4792, "rps": 154.3, "flash": false, "time": "2026-11-18T13:29:45.520665+00:00"}
+{"event": "target", "step": 116, "day": 0, "pos": 0.4833, "rps": 154.5, "flash": false, "time": "2026-11-18T13:30:00.528822+00:00"}
+{"event": "target", "step": 117, "day": 0, "pos": 0.4875, "rps": 152.66, "flash": false, "time": "2026-11-18T13:30:15.537730+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 9202, "failures": 0, "errors": {}, "time": "2026-11-18T13:30:17.538134+00:00"}
+{"event": "target", "step": 118, "day": 0, "pos": 0.4917, "rps": 153.69, "flash": false, "time": "2026-11-18T13:30:30.546033+00:00"}
+{"event": "target", "step": 119, "day": 0, "pos": 0.4958, "rps": 150.39, "flash": false, "time": "2026-11-18T13:30:45.553120+00:00"}
+{"event": "target", "step": 120, "day": 0, "pos": 0.5, "rps": 154.08, "flash": false, "time": "2026-11-18T13:31:00.561203+00:00"}
+{"event": "target", "step": 121, "day": 0, "pos": 0.5042, "rps": 153.8, "flash": false, "time": "2026-11-18T13:31:15.570574+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 9200, "failures": 0, "errors": {}, "time": "2026-11-18T13:31:17.571289+00:00"}
+{"event": "target", "step": 122, "day": 0, "pos": 0.5083, "rps": 153.99, "flash": false, "time": "2026-11-18T13:31:30.578371+00:00"}
+{"event": "target", "step": 123, "day": 0, "pos": 0.5125, "rps": 158.58, "flash": false, "time": "2026-11-18T13:31:45.584764+00:00"}
+{"event": "target", "step": 124, "day": 0, "pos": 0.5167, "rps": 162.53, "flash": false, "time": "2026-11-18T13:32:00.593336+00:00"}
+{"event": "target", "step": 125, "day": 0, "pos": 0.5208, "rps": 162.04, "flash": false, "time": "2026-11-18T13:32:15.602845+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 9549, "failures": 0, "errors": {}, "time": "2026-11-18T13:32:17.603521+00:00"}
+{"event": "target", "step": 126, "day": 0, "pos": 0.525, "rps": 210.44, "flash": true, "time": "2026-11-18T13:32:30.608991+00:00"}
+{"event": "target", "step": 127, "day": 0, "pos": 0.5292, "rps": 260.48, "flash": true, "time": "2026-11-18T13:32:45.618310+00:00"}
+{"event": "target", "step": 128, "day": 0, "pos": 0.5333, "rps": 264.41, "flash": true, "time": "2026-11-18T13:33:00.627431+00:00"}
+{"event": "target", "step": 129, "day": 0, "pos": 0.5375, "rps": 262.2, "flash": true, "time": "2026-11-18T13:33:15.637082+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 14506, "failures": 0, "errors": {}, "time": "2026-11-18T13:33:17.637464+00:00"}
+{"event": "target", "step": 130, "day": 0, "pos": 0.5417, "rps": 261.06, "flash": true, "time": "2026-11-18T13:33:30.645228+00:00"}
+{"event": "target", "step": 131, "day": 0, "pos": 0.5458, "rps": 263.51, "flash": true, "time": "2026-11-18T13:33:45.653152+00:00"}
+{"event": "target", "step": 132, "day": 0, "pos": 0.55, "rps": 262.66, "flash": true, "time": "2026-11-18T13:34:00.669124+00:00"}
+{"event": "target", "step": 133, "day": 0, "pos": 0.5542, "rps": 263.41, "flash": true, "time": "2026-11-18T13:34:15.678489+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 15767, "failures": 0, "errors": {}, "time": "2026-11-18T13:34:17.679162+00:00"}
+{"event": "target", "step": 134, "day": 0, "pos": 0.5583, "rps": 215.13, "flash": true, "time": "2026-11-18T13:34:30.685610+00:00"}
+{"event": "target", "step": 135, "day": 0, "pos": 0.5625, "rps": 163.22, "flash": false, "time": "2026-11-18T13:34:45.691955+00:00"}
+{"event": "target", "step": 136, "day": 0, "pos": 0.5667, "rps": 160.61, "flash": false, "time": "2026-11-18T13:35:00.700508+00:00"}
+{"event": "target", "step": 137, "day": 0, "pos": 0.5708, "rps": 154.59, "flash": false, "time": "2026-11-18T13:35:15.709078+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 11009, "failures": 0, "errors": {}, "time": "2026-11-18T13:35:17.710906+00:00"}
+{"event": "stop_at_reached", "stop_at": 1795008930.0, "time": "2026-11-18T13:35:30.718179+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 2514, "failures": 0, "errors": {}, "time": "2026-11-18T13:36:17.762248+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 0, "failures": 0, "errors": {}, "time": "2026-11-18T13:37:17.825605+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 0, "failures": 0, "errors": {}, "time": "2026-11-18T13:38:17.893119+00:00"}

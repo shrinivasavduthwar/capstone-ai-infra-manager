@@ -26,3 +26,7 @@ time_utc,event,note
 2026-11-18T10:23:24Z,halt,overload run night3 ended (from orchestrator log)
 2026-11-18T10:53:45Z,night3_undo,web spread, Locust pin, load-generator taint and label removed
 2026-11-18T10:53:58Z,unisolate,temporary nodeSelectors removed
+2026-11-18T13:25:41Z,night3_setup,ASG desired -> 2 (load generator + web worker)
+2026-11-18T13:26:43Z,night3_setup,load generator i-04770c4a1c6c02260 (tainted), web worker i-0e602562c756b5c5c, web spread per node, cycler 0
+2026-11-18T13:26:55Z,start,orchestrator trace TEST run night4test (traces/night4_trace.json, 10 min from day 0 11:00 trace time incl. the flash sale, STOP_AT after 7 min)
+2026-11-18T13:39:19Z,start,orchestrator trace run night4: traces/night4_trace.json: Wikimedia de.wikipedia 12 days x 60 min, web 8 fixed, cycler off (in-cluster, hard stop 13 h)
