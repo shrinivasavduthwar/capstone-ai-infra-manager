@@ -1,0 +1,12 @@
+{
+ "variant": "hybrid",
+ "worker_hours_per_sla_min": 25.0,
+ "sla_step_weight": 115.362,
+ "seed": 1,
+ "steps": 1000000,
+ "n_envs": 4,
+ "n_steps": 960,
+ "batch": 960,
+ "curriculum_share": 0.25,
+ "minutes": 13.5
+}

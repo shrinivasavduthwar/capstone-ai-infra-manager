@@ -8,8 +8,9 @@ history); days 1-11 are scored.
      (last value, moving average, linear trend, seasonal naive) on the MEASURED Night 4 request
      rate, with the Night 3 metrics (MAE/RMSE, early warning P/R/lead, flash sales anticipated)
   2. scaling policies in the twin on the Night 4 OFFERED trace: every policy, including the
-     ones chosen on validation (rules v2, PPO v2, hybrid, and the live pick from
-     day6v2_compare_val.json), and the baselines; twin v2 at k = 1.0 and 0.8, twin v1 at k = 1.0
+     ones chosen on validation (rules v2, PPO v2, hybrid, the live pick from
+     day6v2_compare_val.json and the SLA-penalty sweep's pick from day6v2_sweep_val.json,
+     e.g. hybrid_p1), and the baselines; twin v2 at k = 1.0 and 0.8, twin v1 at k = 1.0
   3. the Day 6 v1 plan (`python -m ml.rl eval night4`: rules / HPA / threshold / AWS-like / PPO v1,
      twin v1) -> day6_rl_eval_night4.json
 
@@ -54,9 +55,13 @@ def policies(check: bool) -> dict:
     res = rl2.table(eps, conds)
     sel = RESULTS / "day6v2_compare_val.json"
     chosen = json.loads(sel.read_text())["selection"] if sel.exists() else None
+    sw = RESULTS / "day6v2_sweep_val.json"
+    sweep = json.loads(sw.read_text())["selection"] if sw.exists() else None
+    winner = rl2.sweep_winner()
     return {"episodes": [e["name"] for e in eps], "conditions": {k: {"k": v[0], "twin": "v2" if v[1] else "v1"}
                                                                  for k, v in conds.items()},
-            "chosen_on_validation": chosen, "results": res}
+            "chosen_on_validation": chosen, "chosen_on_validation_sweep": sweep,
+            "sweep_model": str(winner[1].name) if winner else None, "results": res}
 
 
 def main() -> None:

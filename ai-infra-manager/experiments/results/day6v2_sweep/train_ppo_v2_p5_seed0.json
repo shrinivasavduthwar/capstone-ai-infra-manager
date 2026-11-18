@@ -1,0 +1,12 @@
+{
+ "variant": "ppo_v2",
+ "worker_hours_per_sla_min": 5.0,
+ "sla_step_weight": 23.072,
+ "seed": 0,
+ "steps": 1000000,
+ "n_envs": 4,
+ "n_steps": 960,
+ "batch": 960,
+ "curriculum_share": 0.25,
+ "minutes": 12.8
+}

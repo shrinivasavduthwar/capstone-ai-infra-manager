@@ -310,6 +310,10 @@ number must be in the records) or fall back to the records' own text. `python -m
   **Chosen for Day 7 by the fixed rule** (val: same SLA minutes as AWS-like, worker $ 0.245 vs 0.268).
 - RL v2 (`ml/rl2.py`, MaskablePPO, sb3-contrib): PPO v2 and hybrid are as robust as AWS-like in the twin but
   never scale in (worker always on) -> not cheaper. Use them in shadow mode only.
+- SLA-penalty sweep (`python -m ml.rl2 sweep_train|sweep_eval`, X = 1/2/5/10/25 worker-hours per SLA minute,
+  2 seeds, 1M steps): the fixed rule picked **hybrid X=1 seed 0** on validation ($0.239 vs rules v2 $0.245, same
+  SLA minutes; the other seed $0.289). `rl2.all_policies()` adds it from `day6v2_sweep_val.json`, so Night 4
+  compares it with rules v2. Rules v2 stays the live default unless hybrid_p1 also wins on Night 4.
 - Groq models for the key: gpt-oss-120b / 20b, qwen3.8-27b (llama-3.3-70b is not available).
   8000 tokens/min free tier; limiter budgets 6000.
 - **Night 4 final held-out evaluation (run ONCE, after Night 4 is finished and collected):**

@@ -62,7 +62,8 @@ def run(policy, ep: dict, k: float = 1.0, transient=None, record: bool = False, 
             trace.append({"t": s.t, "demand": r["demand"], "p95": r["p95"], "violation": r["violation"],
                           "spec": s.spec, "ready": s.pods_by_node(), "workers": len(s.workers),
                           "joining": s.workers_joining(), "since_down_s": s.t - last_down})
-    out = {**w.summary(), "reward": round(float(reward), 2), "reward_v2": round(float(reward2), 2)}
+    out = {**w.summary(), "reward": round(float(reward), 2), "reward_v2": round(float(reward2), 2),
+           "severity": round(float(w.sev), 4)}
     if record:
         out["trace"] = trace
     return out
@@ -371,8 +372,9 @@ def warp(x, f):
 class InfraEnvV2(gym.Env):
     metadata = {"render_modes": []}
 
-    def __init__(self, eps, seed=0, hybrid=False, randomize=True):
+    def __init__(self, eps, seed=0, hybrid=False, randomize=True, sla_w: float = R_SLA):
         super().__init__()
+        self.sla_w = sla_w
         self.daily = [e for e in eps if e.get("prev") is not None]
         self.eps = eps
         self.rng = np.random.default_rng(seed)
@@ -430,7 +432,7 @@ class InfraEnvV2(gym.Env):
                 apply_full(w, int(a))
         self.f.note(w, spec0, workers0)
         r = w.advance()
-        reward = (-R_SLA * float(r["violation"]) - R_SEV * r["over"] - R_COST * r["cost_step"]
+        reward = (-self.sla_w * float(r["violation"]) - self.sla_w * r["over"] - R_COST * r["cost_step"]
                   - R_ACT * (w.executed - ex0) - R_POD * w.sim.spec)
         if not w.done:
             self._pre()
@@ -470,9 +472,9 @@ class PPOv2Policy:
         self.f.note(w, spec0, workers0)
 
 
-def make_env2(seed, hybrid):
+def make_env2(seed, hybrid, sla_w=R_SLA):
     def f():
-        return InfraEnvV2(rl.episodes("train"), seed=seed, hybrid=hybrid)
+        return InfraEnvV2(rl.episodes("train"), seed=seed, hybrid=hybrid, sla_w=sla_w)
     return f
 
 
@@ -589,7 +591,26 @@ def all_policies() -> dict:
         out["ppo_v2"] = lambda: PPOv2Policy(MODELS / "rl_ppo_v2.zip")
     if (MODELS / "rl_hybrid.zip").exists():
         out["hybrid"] = lambda: PPOv2Policy(MODELS / "rl_hybrid.zip", hybrid=True)
+    sw = sweep_winner()
+    if sw:
+        name, path, hyb = sw
+        out[name] = lambda: PPOv2Policy(path, hybrid=hyb)
     return out
+
+
+def sweep_winner():
+    """The SLA-penalty sweep's pick on validation (day6v2_sweep_val.json), if it is an RL variant:
+    (name, model path of its chosen seed, hybrid?) or None."""
+    f = RESULTS / "day6v2_sweep_val.json"
+    if not f.exists():
+        return None
+    d = json.loads(f.read_text())
+    name = d["selection"]["chosen"]
+    if name not in d["seeds"]:
+        return None                      # rules_v2 / aws_tt won: nothing to add
+    variant, x = name.rsplit("_p", 1)
+    path = MODELS / f"rl_{variant}_p{x}_seed{d['seeds'][name]['chosen_seed']}.zip"
+    return (name, path, variant == "hybrid") if path.exists() else None
 
 
 def table(eps, conditions, pols=None) -> dict:
@@ -645,10 +666,167 @@ def compare() -> None:
         indent=1, default=float))
 
 
+# ============================ SLA-penalty sweep ============================
+
+SWEEP_X = [1, 2, 5, 10, 25]              # worker-hours per SLA-violation minute
+SWEEP_DIR = RESULTS / "day6v2_sweep"
+WORKER_USD_H = 0.09229                   # Pricing API cache (instance + IPv4 + EBS), as in the twin
+
+
+def sla_weight(x: float) -> float:
+    """Per-step SLA penalty so that one violation minute (2 steps) costs x worker-hours."""
+    return x * R_COST * WORKER_USD_H / 2
+
+
+def sweep_train(variant: str, x: float, seed: int, steps: int, n_envs: int = 4, curriculum: float = 0.25) -> None:
+    """One sweep run (variant 'hybrid' or 'ppo_v2'), same env/hyper-parameters as train2 except the SLA weight."""
+    import torch
+    from sb3_contrib import MaskablePPO
+    from stable_baselines3.common.callbacks import BaseCallback
+    from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize
+    torch.set_num_threads(1)
+    hybrid = variant == "hybrid"
+    w = sla_weight(x)
+    t0 = time.time()
+
+    class Stage(BaseCallback):
+        switched = False
+
+        def _on_step(self):
+            if not self.switched and self.num_timesteps >= curriculum * steps:
+                self.training_env.env_method("set_stage", 1)
+                self.switched = True
+            return True
+
+    venv = VecNormalize(SubprocVecEnv([make_env2(seed * 100 + i, hybrid, w) for i in range(n_envs)]),
+                        norm_obs=True, norm_reward=False, clip_obs=10.0)
+    venv.env_method("set_stage", 0)
+    m = MaskablePPO("MlpPolicy", venv, n_steps=960, batch_size=960, n_epochs=10, gamma=0.99, gae_lambda=0.95,
+                    learning_rate=3e-4, ent_coef=0.01, seed=seed, device="cpu", verbose=0,
+                    policy_kwargs={"net_arch": [128, 128]})
+    m.learn(total_timesteps=steps, callback=Stage())
+    path = MODELS / f"rl_{variant}_p{x:g}_seed{seed}.zip"
+    m.save(path)
+    Path(str(path).replace(".zip", "_obsnorm.json")).write_text(json.dumps(
+        {"mean": venv.obs_rms.mean.tolist(), "var": venv.obs_rms.var.tolist()}))
+    venv.close()
+    SWEEP_DIR.mkdir(exist_ok=True)
+    (SWEEP_DIR / f"train_{variant}_p{x:g}_seed{seed}.json").write_text(json.dumps(
+        {"variant": variant, "worker_hours_per_sla_min": x, "sla_step_weight": round(w, 3), "seed": seed,
+         "steps": steps, "n_envs": n_envs, "n_steps": 960, "batch": 960, "curriculum_share": curriculum,
+         "minutes": round((time.time() - t0) / 60, 1)}, indent=1))
+    print(variant, x, seed, "done", round((time.time() - t0) / 60, 1), "min", flush=True)
+
+
+def penalty_reward(t: dict, x: float) -> float:
+    """Reward of an evaluated total under the sweep weights for penalty x."""
+    w = sla_weight(x)
+    return -(w * t["sla_violation_min"] * 2 + w * t["severity"] + R_COST * t["worker_usd"]
+             + R_ACT * t["actions"] + R_POD * t["pod_hours"] * 3600 / STEP)
+
+
+def sweep_eval() -> None:
+    """Validation only. Per (variant, penalty) the seed with the higher summed reward (that penalty's
+    weights, k=1.0 + k=0.8) is kept; then the fixed rule (SELECTION_RULE) over every policy."""
+    tr = twin_v2()
+    eps = rl.episodes("val")
+    conds = {"twin_v2_k1.0": (1.0, tr), "twin_v2_k0.8": (0.8, tr)}
+
+    def tot(rows):
+        t = totals(rows)
+        t["severity"] = round(float(sum(r["severity"] for r in rows)), 4)
+        return t
+
+    def evaluate_one(make):
+        out = {}
+        for c, (k, trv) in conds.items():
+            rows = {ep["name"]: run(make(), ep, k, trv) for ep in eps}
+            out[c] = {"all": tot(list(rows.values())),
+                      **{g: tot([rows[n] for n in names]) for g, names in GROUPS.items()}}
+        return out
+
+    res, seeds = {}, {}
+    res["rules_v2"] = evaluate_one(lambda: RulesV2Policy(load_rules_v2()))
+    res["aws_tt"] = evaluate_one(rl.AWSTargetTracking)
+    for variant in ("hybrid", "ppo_v2"):
+        for x in SWEEP_X:
+            cand = {}
+            for sd in (0, 1):
+                path = MODELS / f"rl_{variant}_p{x:g}_seed{sd}.zip"
+                if path.exists():
+                    cand[sd] = evaluate_one(lambda: PPOv2Policy(path, hybrid=(variant == "hybrid")))
+            if not cand:
+                continue
+            score = {sd: sum(penalty_reward(r[c]["all"], x) for c in conds) for sd, r in cand.items()}
+            best = max(score, key=score.get)
+            name = f"{variant}_p{x:g}"
+            res[name] = cand[best]
+            seeds[name] = {"val_reward_by_seed": {str(k): round(v, 2) for k, v in score.items()}, "chosen_seed": best,
+                           "per_seed": {str(k): {c: v[c]["all"] for c in conds} for k, v in cand.items()}}
+            a = cand[best]
+            print(f"{name:13s} seed {best}  k1.0 {a['twin_v2_k1.0']['all']['sla_violation_min']:5.1f} min "
+                  f"${a['twin_v2_k1.0']['all']['worker_usd']:.3f} | k0.8 {a['twin_v2_k0.8']['all']['sla_violation_min']:5.1f} "
+                  f"min | daily {a['twin_v2_k1.0']['daily']['sla_violation_min']} spikes "
+                  f"{a['twin_v2_k1.0']['spikes']['sla_violation_min']} | actions {a['twin_v2_k1.0']['all']['actions']:.0f}",
+                  flush=True)
+    for n in ("rules_v2", "aws_tt"):
+        a = res[n]
+        print(f"{n:13s}         k1.0 {a['twin_v2_k1.0']['all']['sla_violation_min']:5.1f} min "
+              f"${a['twin_v2_k1.0']['all']['worker_usd']:.3f} | k0.8 {a['twin_v2_k0.8']['all']['sla_violation_min']:5.1f} min")
+    pick = choose(res)
+    print("eligible", pick["eligible"], "-> chosen", pick["chosen"])
+    out = {"split": "validation", "episodes": [e["name"] for e in eps], "groups": GROUPS,
+           "penalties_worker_hours_per_sla_min": SWEEP_X,
+           "sla_step_weight": {str(x): round(sla_weight(x), 3) for x in SWEEP_X},
+           "seed_choice": "per (variant, penalty): higher summed val reward under that penalty (k=1.0 + k=0.8)",
+           "seeds": seeds, "results": res, "selection": pick}
+    (RESULTS / "day6v2_sweep_val.json").write_text(json.dumps(out, indent=1, default=float))
+    sweep_plot(res)
+
+
+def sweep_plot(res: dict) -> None:
+    """Cost vs SLA-violation scatter (SVG, no plotting library): 3 panels daily / spikes / stress."""
+    panels = [("daily days (k=1.0)", "twin_v2_k1.0", "daily"), ("random-spike days (k=1.0)", "twin_v2_k1.0", "spikes"),
+              ("stress: capacity -20 % (all val)", "twin_v2_k0.8", "all")]
+    W, H, pad = 330, 300, 48
+    color = {"hybrid": "#2a6fdb", "ppo_v2": "#d9534f", "rules_v2": "#2e8b57", "aws_tt": "#555555"}
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{3 * W}" height="{H + 40}" font-family="sans-serif" '
+             f'font-size="10"><rect width="100%" height="100%" fill="white"/>']
+    for i, (title, cond, grp) in enumerate(panels):
+        x0 = i * W
+        pts = [(n, r[cond][grp]["worker_usd"], r[cond][grp]["sla_violation_min"]) for n, r in res.items()]
+        xmax = max(p[1] for p in pts) * 1.15 or 1
+        ymax = max(p[2] for p in pts) * 1.15 or 1
+        sx = lambda v: x0 + pad + v / xmax * (W - pad - 15)
+        sy = lambda v: H - pad + 20 - v / ymax * (H - pad - 25)
+        parts.append(f'<text x="{x0 + W / 2}" y="16" text-anchor="middle" font-size="12">{title}</text>')
+        parts.append(f'<line x1="{x0 + pad}" y1="{H - pad + 20}" x2="{x0 + W - 15}" y2="{H - pad + 20}" stroke="black"/>')
+        parts.append(f'<line x1="{x0 + pad}" y1="{H - pad + 20}" x2="{x0 + pad}" y2="25" stroke="black"/>')
+        parts.append(f'<text x="{x0 + W / 2}" y="{H + 5}" text-anchor="middle">worker $ (validation)</text>')
+        parts.append(f'<text x="{x0 + 12}" y="{H / 2}" transform="rotate(-90 {x0 + 12} {H / 2})" '
+                     f'text-anchor="middle">SLA-violation minutes</text>')
+        for v in (0, xmax / 2.3, xmax / 1.15):
+            parts.append(f'<text x="{sx(v)}" y="{H - pad + 33}" text-anchor="middle">{v:.2f}</text>')
+        for v in (0, ymax / 2.3, ymax / 1.15):
+            parts.append(f'<text x="{x0 + pad - 4}" y="{sy(v) + 3}" text-anchor="end">{v:.1f}</text>')
+        for n, cx, cy in pts:
+            fam = "hybrid" if n.startswith("hybrid") else "ppo_v2" if n.startswith("ppo_v2") else n
+            lab = n.split("_p")[-1] if "_p" in n and fam in ("hybrid", "ppo_v2") else n
+            parts.append(f'<circle cx="{sx(cx):.1f}" cy="{sy(cy):.1f}" r="4" fill="{color.get(fam, "#999")}"/>')
+            parts.append(f'<text x="{sx(cx) + 5:.1f}" y="{sy(cy) - 4:.1f}" fill="{color.get(fam, "#999")}">{lab}</text>')
+    parts.append(f'<text x="10" y="{H + 30}">blue = hybrid, red = PPO v2 (label = worker-hours per SLA minute); '
+                 f'green = rules v2; grey = AWS-like. Twin v2, validation episodes only.</text></svg>')
+    (RESULTS / "day6v2_sweep_val.svg").write_text("\n".join(parts))
+
+
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
     cmd = sys.argv[1] if len(sys.argv) > 1 else "diagnose"
-    if cmd == "train":
+    if cmd == "sweep_train":
+        sweep_train(sys.argv[2], float(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5]))
+    elif cmd == "sweep_eval":
+        sweep_eval()
+    elif cmd == "train":
         train2(int(sys.argv[2]) if len(sys.argv) > 2 else 3_000_000,
                tuple(range(int(sys.argv[3]))) if len(sys.argv) > 3 else (0, 1, 2),
                hybrid=len(sys.argv) > 4 and sys.argv[4] == "hybrid")

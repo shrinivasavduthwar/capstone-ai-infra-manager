@@ -537,3 +537,89 @@ wsl bash -lc "cd /mnt/d/capstone/ai-infra-manager && RUN=night4 ./experiments/ru
 wsl bash -lc "cd /mnt/d/capstone/ai-infra-manager && RUN=night4 ./experiments/finish_overload.sh"
 wsl bash -lc "cd /mnt/d/capstone/ai-infra-manager && .venv/bin/python -m ml.night4_eval"
 ```
+
+## Step 6: SLA-penalty sweep for RL v2 and the hybrid (`python -m ml.rl2 sweep_train|sweep_eval`; `day6v2_sweep_val.json`, `day6v2_sweep_val.svg`, `day6v2_sweep/`)
+
+Why: with R_SLA = 25 per step (+ severity), one SLA minute cost about 5.4 worker-hours plus severity. That made "never remove the worker"
+optimal (step 3). The sweep retrains both RL variants with the SLA weight set so that **one SLA-violation minute
+costs X worker-hours**, for X = 1, 2, 5, 10, 25:
+- Per-step weight = X × R_COST × $0.09229/h ÷ 2 steps per minute: 4.61, 9.23, 23.07, 46.15, 115.36.
+- The same weight applies to severity.
+- Everything else is the same as step 3: env, masks, domain randomisation, curriculum, 4 envs, 128×128 net.
+
+Training details:
+- 1M steps per run (step 3 used more), so the 20 runs (2 variants × 5 penalties × 2 seeds) finished before Night 4 ended.
+- 4 runs in parallel; each run took 10.7-15.8 min; 22:15-23:24 UTC in total.
+- Hybrid = rules v2 + forecast own the scale-up, and the safety override stays on. PPO only decides "wait" or
+  "remove a worker".
+
+Seed choice and validation set:
+- Per (variant, X), the seed with the higher validation reward under that X's weights (summed over k = 1.0 and 0.8) was kept.
+- Validation only, twin v2. Daily = Night 3 days 8-9; spikes = Night 2 20:00-22:00; stress = all validation at k = 0.8.
+
+### Validation results (SLA-violation min / worker $ / actions)
+
+| policy (seed) | daily, k=1.0 | spikes, k=1.0 | stress k=0.8 (all val) | all val, k=1.0 |
+|---|---|---|---|---|
+| **rules v2** (reference) | 1.0 / $0.148 / 6 | 6.5 / $0.098 / 9 | 11.0 / $0.245 | 7.5 / $0.245 / 15 |
+| **AWS-like** (reference) | 1.0 / $0.137 / 6 | 6.5 / $0.132 / 11 | 11.0 / $0.268 | 7.5 / $0.268 / 17 |
+| hybrid X=1 (0) | 1.0 / $0.138 / 8 | 6.5 / $0.101 / 7 | 11.0 / $0.240 | **7.5 / $0.239 / 15** |
+| hybrid X=2 (1) | 1.0 / $0.143 / 8 | 6.5 / $0.151 / 3 | 11.0 / $0.295 | 7.5 / $0.295 / 11 |
+| hybrid X=5 (0) | 1.0 / $0.148 / 6 | 6.5 / $0.151 / 3 | 11.0 / $0.299 | 7.5 / $0.299 / 9 |
+| hybrid X=10 (0) | 1.0 / $0.148 / 6 | 6.5 / $0.151 / 3 | 11.0 / $0.299 | 7.5 / $0.299 / 9 |
+| hybrid X=25 (0) | 1.0 / $0.148 / 6 | 6.5 / $0.151 / 3 | 11.0 / $0.299 | 7.5 / $0.299 / 9 |
+| PPO v2 X=1 (0) | 1.0 / $0.143 / 30 | 6.5 / $0.155 / 36 | 11.0 / $0.298 | 7.5 / $0.298 / 66 |
+| PPO v2 X=2 (1) | 2.0 / $0.183 / 52 | 6.5 / $0.185 / 49 | 11.0 / $0.368 | 8.5 / $0.368 / 101 |
+| PPO v2 X=5 (0) | 1.0 / $0.185 / 42 | 6.5 / $0.185 / 42 | 11.0 / $0.369 | 7.5 / $0.369 / 84 |
+| PPO v2 X=10 (0) | 1.0 / $0.185 / 27 | 6.5 / $0.185 / 36 | 11.0 / $0.369 | 7.5 / $0.369 / 63 |
+| PPO v2 X=25 (0) | 1.0 / $0.185 / 18 | 6.5 / $0.185 / 23 | 11.0 / $0.369 | 7.5 / $0.369 / 41 |
+
+Stress at k=0.8, split by group: every policy has daily 2.0 min and spikes 9.0 min.
+
+Both seeds, all validation (k=1.0 SLA min / k=0.8 SLA min / worker $ at k=1.0):
+
+| variant | X=1 | X=2 | X=5 | X=10 | X=25 |
+|---|---|---|---|---|---|
+| hybrid seed 0 | 7.5/11.0/$0.239 | 7.5/11.0/$0.299 | 7.5/11.0/$0.299 | 7.5/11.0/$0.299 | 7.5/11.0/$0.299 |
+| hybrid seed 1 | 7.5/11.0/$0.289 | 7.5/11.0/$0.295 | 7.5/11.0/$0.299 | 7.5/11.0/$0.299 | 7.5/11.0/$0.299 |
+| PPO v2 seed 0 | 7.5/11.0/$0.298 | 8.5/11.0/$0.367 | 7.5/11.0/$0.369 | 7.5/11.0/$0.369 | 7.5/11.0/$0.369 |
+| PPO v2 seed 1 | 8.0/11.5/$0.282 | 8.5/11.0/$0.368 | 8.5/11.0/$0.369 | 7.5/11.0/$0.369 | 8.5/11.0/$0.369 |
+
+The plot (`day6v2_sweep_val.svg`) shows cost vs SLA minutes in three panels: daily, spikes and stress. It
+includes every penalty plus rules v2 and AWS-like.
+
+### Choice (same fixed rule: lowest worker $ at k=1.0 among policies with SLA minutes ≤ AWS-like at k=1.0 and k=0.8)
+
+- AWS-like limits: 7.5 min (k=1.0) and 11.0 min (k=0.8).
+- Not eligible: PPO v2 X=2 (8.5 min).
+- Eligible: everything else.
+- **Chosen: hybrid X=1 (seed 0), $0.239 vs rules v2 $0.245 (−2.4 %) and AWS-like $0.268 (−11 %).**
+  It has the same SLA minutes in every group and condition, and the same 15 actions as rules v2.
+
+Under the rule, hybrid_p1 is added to `ml/night4_eval.py`:
+- `rl2.all_policies()` adds the sweep winner (with its chosen seed's model) from `day6v2_sweep_val.json`.
+- The output records the sweep selection and the model file.
+- `python -m ml.night4_eval --check` passed. Its hybrid_p1 / rules v2 / AWS-like rows match the table above.
+- `night4_eval.py` was **not** run on Night 4.
+
+### Honest reading
+
+- **What changed:**
+  - Below ~2 worker-hours per SLA minute, the hybrid's PPO starts removing the worker on quiet stretches.
+  - Daily days: $0.138 vs rules v2 $0.148.
+  - Spike day: it pays slightly more ($0.101 vs $0.098).
+  - At X ≥ 5 (step 3 was ≈ 5.4) the hybrid again keeps the worker ($0.299, same as step 3).
+- **The margin is small and depends on the seed:**
+  - The win is $0.006 over 3 validation episodes.
+  - The other X=1 seed costs $0.289, more than rules v2.
+  - Night 4 is the test of whether this holds on unseen days. Rules v2 stays in the comparison there.
+- **No SLA trade-off appeared at all:** every eligible policy has exactly 7.5 / 11.0 min. Validation has only
+  3 episodes, and most violation minutes come from the Night 2 spike (6.5 min), which no policy avoids. So the
+  sweep mostly moves cost, not SLA.
+- **Pure PPO v2 never beat the rules on cost at any penalty.** Its cheapest eligible run is $0.298 (X=1), and it
+  takes 4-6× more actions.
+- **Recommendation for Day 7:**
+  - Rules v2 live is still the safe default.
+  - Hybrid X=1 is the validation pick for the Night 4 comparison and for shadow mode.
+  - Promote it live only if it also wins on Night 4.
+  - Twin numbers only; the sim-to-real gap from step 1 applies.

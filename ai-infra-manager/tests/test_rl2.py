@@ -60,3 +60,27 @@ def test_hybrid_never_removes_worker_when_server_alone_would_breach(v2):
     w.hist.extend([400.0] * 10)                     # far above what 4 server pods hold
     assert not rl2.safe_to_remove_worker(w)
     assert not rl2.mask_hybrid(w, rules_acted=False)[1]
+
+
+def test_sweep_penalty_mapping():
+    # x worker-hours per SLA minute: 2 violating steps cost as much as x hours of one worker
+    for x in rl2.SWEEP_X:
+        assert 2 * rl2.sla_weight(x) == pytest.approx(x * rl2.R_COST * rl2.WORKER_USD_H)
+    t = {"sla_violation_min": 1.0, "severity": 0.0, "worker_usd": 0.0, "actions": 0, "pod_hours": 0.0}
+    assert rl2.penalty_reward(t, 10) == pytest.approx(-10 * rl2.R_COST * rl2.WORKER_USD_H)
+
+
+def test_sweep_winner_only_for_rl_picks(tmp_path, monkeypatch):
+    import json
+    monkeypatch.setattr(rl2, "RESULTS", tmp_path)
+    monkeypatch.setattr(rl2, "MODELS", tmp_path)
+    assert rl2.sweep_winner() is None                         # no sweep result
+    f = tmp_path / "day6v2_sweep_val.json"
+    seeds = {"hybrid_p1": {"chosen_seed": 1}}
+    f.write_text(json.dumps({"selection": {"chosen": "rules_v2"}, "seeds": seeds}))
+    assert rl2.sweep_winner() is None                         # rules won: nothing added
+    f.write_text(json.dumps({"selection": {"chosen": "hybrid_p1"}, "seeds": seeds}))
+    assert rl2.sweep_winner() is None                         # model file missing
+    (tmp_path / "rl_hybrid_p1_seed1.zip").write_bytes(b"")
+    name, path, hyb = rl2.sweep_winner()
+    assert (name, path.name, hyb) == ("hybrid_p1", "rl_hybrid_p1_seed1.zip", True)
