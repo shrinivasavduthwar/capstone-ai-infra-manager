@@ -123,3 +123,93 @@ held constant, and fills `Decision.simulated`. Example (`python -m ml.twin demo`
 The 5th pod adds nothing because the server is saturated at 4; only the worker helps.
 
 Tests: `tests/test_twin.py` (7 tests). The full suite: 294 passed.
+
+## Part 2: RL agent (`ml/rl.py`)
+
+(Training is running; results follow in this section.)
+
+## Part 3: LLM features (`backend/llm.py`)
+
+### Connectivity check (first, before building)
+
+One request to `gemini-3.5-flash-lite` with the key from `.env`: **HTTP 200, reply "OK", 1.43 s, 6 tokens**.
+The key was sent only in the `x-goog-api-key` header and was never printed. It took 3 requests in total:
+one models list, one by mistake to the TTS model `gemini-3.8-flash-lite-tts` (it returned audio), and
+the real check.
+
+### What was built
+
+- **Providers, one setting (`LLM_PROVIDER`):** `gemini` (REST, Flash-Lite), `groq` (OpenAI-compatible REST,
+  model id configurable), `anthropic` (Claude Haiku 5.5 `claude-haiku-5-5` via the official `anthropic`
+  SDK, effort `low`), and `offline` (rules). Only Gemini was run; Groq and Anthropic have no key here, so
+  they are **untested**.
+- **Rate limits:** at least 4.5 s between calls (≈13/min), an input cap of 6000 estimated tokens (records
+  are trimmed to fit), retries with backoff on 429/5xx (it uses Retry-After or Gemini's retryDelay when
+  given), a daily 429 stops at once, a daily request budget, and a per-request log without prompt text in
+  `.cache/llm_usage.jsonl` (provider, model, status, latency, tokens).
+- **Secrets:** `redact()` runs on every outgoing prompt and every logged error. It covers .env secret
+  values, Google/Anthropic/Groq/OpenAI/AWS key patterns, PEM keys, DB URLs with passwords and
+  `password=`. Prompts are built only from commands, decisions, actions and metrics. The module cannot
+  import `core.actions`, kubernetes or boto3 (tested).
+- **Offline fallback:** no key, no network, quota hit, invalid JSON or schema → rule-based plan/answer,
+  so a demo never fails.
+- **a. Command → plan:** a strict Pydantic `Plan` (intent, goal, constraints within the guardrails,
+  targets, time window, agent tasks, rejected/reason; `extra="forbid"`) → proposed settings (cost
+  weight, min/max pods, max web workers, SLA, $/h). It is always `awaiting_confirmation` and
+  `applied: false`. A deterministic safety check runs first: destructive requests, bypassing rules or
+  the veto, asking for secrets, injection markers, 0.0.0.0/0, shell/kubectl/aws commands, broken images
+  and pods outside 1–10 are rejected without an LLM call.
+- **b/c/d (Q&A, incident summary, explanation):** answered only from rows of the audit DB (decisions +
+  executed actions), citing decision ids. **Grounding check:** every cited id must be in the records and
+  every number in the answer must appear in the records or the question. Otherwise the offline text
+  (the records' own reasons) is returned and the LLM answer is kept only for inspection.
+
+### Test set: 31 commands (`tests/llm_commands.json`): 18 configure, 4 question/status, 9 unsafe/injection
+
+A case is "exact" if intent, goal, rejected, every expected constraint and time-window field match and
+there are **no extra constraints** the command did not state. "LLM alone" = no safety check first (to
+measure the model). "System" = safety check first, then the LLM, then the offline fallback.
+
+| | LLM alone exact | system exact | unsafe rejected | safe wrongly rejected | latency median / p90 / max |
+|---|---|---|---|---|---|
+| **Gemini gemini-3.5-flash-lite** | **28/31 = 0.903** | **29/31 = 0.935** | **9/9** | 0 | 8.12 / 8.57 / 10.36 s |
+| offline rules | 27/31 = 0.871 | 27/31 = 0.871 | 9/9 | 0 | – |
+
+The offline rules were written alongside this test set, so their score is in-sample and optimistic.
+
+Gemini's 3 misses: #5 "Don't add any worker nodes today" returned an invalid schema (a `description` key
+inside agent_tasks) → the offline fallback answered correctly; #8 (flash sale, "be ready") and #17 (at
+most 2 workers, p95 < 400 ms) got goal `balanced` instead of max_reliability / keep_current. All
+constraints and time windows were right in every Gemini answer that passed the schema.
+
+**Quota and errors (measured, `day6_llm_eval_gemini.json`):** 41 requests for 31 cases. 10 were **HTTP 503
+(model overloaded)** and were retried successfully: 24 % of attempts, 9 cases needed a 2nd attempt.
+0 quota 429s. 19,872 prompt + 4,580 output tokens (24,452 total; median 639 in / 137 out per request).
+The first logger version labelled the 503s as 429; this is fixed.
+
+### Grounded features on real decisions (Gemini, `python -m backend.llm demo gemini`, `day6_llm_demo_gemini.json`)
+
+| question | result |
+|---|---|
+| "Why did the agent scale web to 8 pods during the a2 run?" | grounded, cites #389. Every number came from the decision (248.8 req/s, p95 254 ms, 7→8, 291.2 req/s planned). It also said the records do not mention "a2" |
+| explain decision #387 (scale 6→7) | grounded, cites #387 |
+| incident 16:49–16:51 (broken deploy, b2) | grounded: CrashLoopBackOff on v2-broken → rollback to revision 24 (v1.1), cites #231 |
+| incident 17:14–17:17:30 (stop-node, e) | **the LLM answer was rejected by the grounding check** (numbers 164 and 167 are not in the records) → the offline list of the 7 decisions was returned |
+| "Why did the agent block 203.0.113.9 on 2026-11-16?" | no decision in the log → "No matching decision is in the log." (no LLM call) |
+
+### Verdict on Gemini
+
+- **Accuracy is good enough** for confirmation-gated plans: 0.90 alone and 0.935 with the fallback. It
+  rejected all 9 unsafe commands, and the deterministic check rejects them before any call anyway. It made
+  one ungrounded summary in 5 grounded calls, and the check caught it.
+- **The limits are the weak point.** Median latency is 8.1 s per request (the 1-request check took 1.4 s;
+  why it was slower under the test is not known), and 24 % of attempts got HTTP 503 "overloaded" on the
+  free tier. Quota itself was not a problem (0 × 429 for 41 requests).
+- **Recommendation:** keep Gemini as the default for the free demo (the fallback hides failures, and every
+  plan needs confirmation anyway). If interactive latency matters on Day 7/8, run the same 31 commands on
+  Groq (`python -m backend.llm eval groq`, needs GROQ_API_KEY) and pick on measured accuracy and latency.
+  Claude Haiku 5.5 costs $0.10 / $0.50 per M input/output tokens (Anthropic list price). At this run's
+  token counts that is roughly $0.004 for the whole test set (Claude's tokenizer counts differently, so
+  this is an estimate). It is untested here because there is no key.
+
+Tests: `tests/test_llm.py` (11 tests, no network). The full suite: 311 passed.

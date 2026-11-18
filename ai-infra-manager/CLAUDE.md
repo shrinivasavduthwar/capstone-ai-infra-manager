@@ -288,6 +288,11 @@ fixed in the docstring; queueing chosen on val, test once -> `ml/models/twin.jso
 node Ready 45 s after scale_nodes +1 (medians). Steady-state accurate (Night 3 test 3 ms MAE, Night 2
 SLA F1 0.86) but **optimistic during fast ramps** (a2: 0 of 5 SLA passes predicted). The decision agent
 adds a what-if reason line and `Decision.simulated`; the twin never changes the choice.
+`backend/llm.py` (read-only LLM features): provider by `LLM_PROVIDER` (gemini default
+`gemini-3.5-flash-lite`, groq, anthropic `claude-haiku-5-5`, offline). Keys only from .env, never printed;
+`redact()` on every prompt/log; pacing 4.5 s, backoff on 429/5xx, usage log `.cache/llm_usage.jsonl`.
+Plans need confirmation and are never applied; Q&A / summaries pass a grounding check (cited ids and every
+number must be in the records) or fall back to the records' own text. `python -m backend.llm check|eval|demo`.
 
 ## Trace day allocation (German Wikipedia hourly pageviews, CC0) - keep these apart
 
