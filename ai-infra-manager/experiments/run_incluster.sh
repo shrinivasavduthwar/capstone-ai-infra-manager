@@ -5,7 +5,7 @@
 #                                   night: mixed_night2 for 11 h, hard stop 12 h
 #                                   --test: 10 min, Locust/cycler STOP_AT after 7 min
 #   RUN=night3 ./experiments/run_incluster.sh start trace [--test]
-#                                   trace: replay experiments/traces/night3_trace.json for 12 h
+#                                   trace: replay $TRACE (default traces/night3_trace.json; Night 4: TRACE=traces/night4_trace.json) for 12 h
 #                                   (WEB_REPLICAS fixed, cycler off), hard stop 13 h
 #                                   --test: 10 min from just before day 1's flash sale, STOP_AT after 7 min
 #                                   (run ./experiments/night3.sh setup first)
@@ -30,7 +30,7 @@ case "${1:-}" in
     done
     # the Night 3 replay schedule travels with the locustfile (mounted at /mnt/locust/trace.json)
     kubectl -n loadgen create configmap locustfile --from-file=locustfile.py \
-      --from-file=trace.json=traces/night3_trace.json --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+      --from-file=trace.json="${TRACE:-traces/night3_trace.json}" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
     # Write-only pre-signed S3 URLs (6 h) for exactly these objects; no AWS keys in the cluster.
     (cd .. && .venv/bin/python - "$RUN" "$URL_HOURS") > /tmp/orchestrator-urls.json <<'PY'
 import json, sys, boto3
@@ -54,12 +54,12 @@ PY
             -e 's/name: STOP_GRACE_MINUTES, value: "10"/name: STOP_GRACE_MINUTES, value: "-3"/' \
             -e 's/name: SAVE_EVERY_MINUTES, value: "30"/name: SAVE_EVERY_MINUTES, value: "3"/' \
             orchestrator.yaml | kubectl apply -f -
-        record start "orchestrator trace TEST run $RUN (10 min from day 1 11:00 trace time incl. the flash sale, STOP_AT after 7 min)"
+        record start "orchestrator trace TEST run $RUN (${TRACE:-traces/night3_trace.json}, 10 min from day 0 11:00 trace time incl. the flash sale, STOP_AT after 7 min)"
       else
         sed -e 's/value: "capacity,overload"/value: "trace"/' \
             -e 's/activeDeadlineSeconds: 18000/activeDeadlineSeconds: 46800/' \
             orchestrator.yaml | kubectl apply -f -
-        record start "orchestrator trace run $RUN: Wikimedia de.wikipedia 12 days x 60 min, web 8 fixed, cycler off (in-cluster, hard stop 13 h)"
+        record start "orchestrator trace run $RUN: ${TRACE:-traces/night3_trace.json}: Wikimedia de.wikipedia 12 days x 60 min, web 8 fixed, cycler off (in-cluster, hard stop 13 h)"
       fi
     elif [[ $MODE == night ]]; then
       if $TEST; then

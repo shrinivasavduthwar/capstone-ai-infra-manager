@@ -1,4 +1,6 @@
-"""Build the Night 3 replay schedule from a real public traffic trace (offline, deterministic).
+"""Build a replay schedule (Night 3, Night 4) from a real public traffic trace (offline, deterministic).
+Night 4 (preset night4): the same rules on 12 UNSEEN days, 2026-10-13..24 (see PRESETS).
+
 
 Source: Wikimedia Analytics Pageviews API, hourly aggregate page views of German Wikipedia
 (de.wikipedia, all-access, agent=user), 2026-11-02 00:00 to 2026-11-15 23:00 UTC, downloaded
@@ -20,7 +22,8 @@ minutes (one trace hour = 2.5 real minutes), sampled every 15 s:
 The output (night3_trace.json) is the ground-truth OFFERED load: Locust replays it, the
 evaluation uses it, the agents never see it.
 
-    python experiments/traces/build_night3_trace.py      -> experiments/traces/night3_trace.json
+    python experiments/traces/build_trace.py night3   -> experiments/traces/night3_trace.json
+    python experiments/traces/build_trace.py night4   -> experiments/traces/night4_trace.json
 """
 import json
 from datetime import datetime, timedelta
@@ -30,22 +33,35 @@ import numpy as np
 from scipy.interpolate import PchipInterpolator
 
 HERE = Path(__file__).parent
-RAW = HERE / "wikimedia_de_hourly_2026-11-02_2026-11-15.json"
-OUT = HERE / "night3_trace.json"
-FIRST_DAY, DAYS = "2026-11-02", 12
+API = "https://wikimedia.org/api/rest_v1/metrics/pageviews/aggregate/de.wikipedia/all-access/user/hourly/"
+# One preset per night. first_hour_utc = the UTC hour where compressed day 0 starts. The day frame
+# is Night 3's: UTC hours of CET days (local = UTC+1). October is CEST (local = UTC+2), so its
+# days start one UTC hour earlier (23:00 the evening before): the local daily curve then sits at
+# the same compressed time (checked: every day peaks at frame hour 20, trough at 3).
+PRESETS = {
+    "night3": {"raw": "wikimedia_de_hourly_2026-11-02_2026-11-15.json", "out": "night3_trace.json",
+               "first_hour_utc": "2026-11-02T00", "frame_shift_h": 0, "seed": 3, "downloaded": "2026-11-18",
+               "url": API + "2026110200/2026111523"},
+    "night4": {"raw": "wikimedia_de_hourly_2026-10-12T23_2026-10-24T22.json", "out": "night4_trace.json",
+               "first_hour_utc": "2026-10-12T23", "frame_shift_h": 1, "seed": 4, "downloaded": "2026-11-18",
+               "url": API + "2026101223/2026102422"},
+}
+DAYS = 12
 DAY_MINUTES = 60
 STEP_S = 15
 BASE_PEAK = 270.0
 FLASH_AT_HOUR, FLASH_EXTRA = 12.5, 90.0          # 12:30 trace time
 MAX_TOTAL = 290.0                               # base + flash never above this (before noise)
 FLASH_RAMP_S, FLASH_HOLD_S = 30, 90
-NOISE_SD, NOISE_PHI, SEED = 0.03, 0.9, 3
+NOISE_SD, NOISE_PHI = 0.03, 0.9           # noise seed: per preset
 MIN_RPS = 3.0
 
 
-def main():
+def main(name="night3"):
+    p = PRESETS[name]
+    RAW, OUT, SEED = HERE / p["raw"], HERE / p["out"], p["seed"]
     items = json.loads(RAW.read_text())["items"]
-    t0 = datetime.strptime(FIRST_DAY, "%Y-%m-%d")
+    t0 = datetime.strptime(p["first_hour_utc"], "%Y-%m-%dT%H")
     hours = {datetime.strptime(i["timestamp"], "%Y%m%d%H"): i["views"] for i in items}
     # hourly values at mid-hour, one extra hour on each side for the interpolation edges
     xs, ys = [], []
@@ -78,13 +94,13 @@ def main():
     for k in range(1, n):
         noise[k] = NOISE_PHI * noise[k - 1] + eps[k]
     target = np.maximum(MIN_RPS, (base + flash) * (1 + noise))
-    days = [(t0 + timedelta(days=d)).strftime("%Y-%m-%d") for d in range(DAYS)]
+    days = [(t0 + timedelta(hours=p["frame_shift_h"], days=d)).strftime("%Y-%m-%d") for d in range(DAYS)]
     out = {"source": "Wikimedia Analytics Pageviews API, de.wikipedia, all-access, agent=user, hourly",
-           "source_url": "https://wikimedia.org/api/rest_v1/metrics/pageviews/aggregate/de.wikipedia/"
-                         "all-access/user/hourly/2026110200/2026111523",
-           "licence": "CC0 1.0 (Wikimedia pageview data)", "downloaded": "2026-11-18",
+           "source_url": p["url"],
+           "licence": "CC0 1.0 (Wikimedia pageview data)", "downloaded": p["downloaded"],
            "days": days, "day_minutes": DAY_MINUTES, "step_s": STEP_S, "base_peak_rps": BASE_PEAK,
            "views_per_rps": round(1 / scale, 2),
+           **({"first_hour_utc": p["first_hour_utc"], "frame_shift_h": p["frame_shift_h"]} if name != "night3" else {}),
            "flash": {"at_trace_hour": FLASH_AT_HOUR, "extra_rps": FLASH_EXTRA, "ramp_s": FLASH_RAMP_S,
                      "hold_s": FLASH_HOLD_S, "starts_at_s_in_day": start},
            "noise": {"sd": NOISE_SD, "phi": NOISE_PHI, "seed": SEED}, "min_rps": MIN_RPS,
@@ -103,4 +119,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    main(sys.argv[1] if len(sys.argv) > 1 else "night3")

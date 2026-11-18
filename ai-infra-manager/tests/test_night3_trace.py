@@ -1,24 +1,35 @@
-"""The Night 3 replay schedule (experiments/traces/night3_trace.json): real data, whole compressed
-days, a flash sale at the same position every day, offered load within the planned limits."""
+"""The replay schedules (experiments/traces/night3_trace.json, night4_trace.json): real data,
+whole compressed days, a flash sale at the same position every day, offered load within the
+planned limits, and the day allocation (Night 3 / Night 4 / reserved for Day 8) kept apart."""
 import json
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-TRACE = Path(__file__).parents[1] / "experiments" / "traces" / "night3_trace.json"
-RAW = Path(__file__).parents[1] / "experiments" / "traces" / "wikimedia_de_hourly_2026-11-02_2026-11-15.json"
+TRACES = Path(__file__).parents[1] / "experiments" / "traces"
+RAW3 = TRACES / "wikimedia_de_hourly_2026-11-02_2026-11-15.json"
+RAW4 = TRACES / "wikimedia_de_hourly_2026-10-12T23_2026-10-24T22.json"
+DAY8_RESERVED = {"2026-11-14", "2026-11-15", "2026-11-16", "2026-11-17"}
 
 
-@pytest.fixture(scope="module")
-def tr():
-    return json.loads(TRACE.read_text())
+def load(name):
+    return json.loads((TRACES / f"{name}_trace.json").read_text())
+
+
+@pytest.fixture(scope="module", params=["night3", "night4"])
+def tr(request):
+    return load(request.param)
 
 
 def test_source_and_licence_recorded(tr):
     assert "wikimedia.org/api/rest_v1/metrics/pageviews" in tr["source_url"] and tr["licence"].startswith("CC0")
-    items = json.loads(RAW.read_text())["items"]
-    assert len(items) == 14 * 24 and items[0]["timestamp"] == "2026110200"
+
+
+def test_raw_files_complete():
+    assert len(json.loads(RAW3.read_text())["items"]) == 14 * 24
+    items4 = json.loads(RAW4.read_text())["items"]
+    assert len(items4) == 12 * 24 and items4[0]["timestamp"] == "2026101223"
 
 
 def test_whole_days_of_different_real_dates(tr):
@@ -41,7 +52,20 @@ def test_offered_load_limits(tr):
     assert (base.argmax(1) > 180).all()       # every real day peaks in the evening (after 18:00 trace time)
 
 
-def test_splits_by_whole_days(tr):
-    days = tr["days"]
+def test_same_rules_and_day_frame_in_both_nights():
+    a, b = load("night3"), load("night4")
+    assert a["flash"] == b["flash"] and a["day_minutes"] == b["day_minutes"] and a["step_s"] == b["step_s"]
+    pa = np.array(a["base_rps"]).reshape(12, 240).argmax(1)
+    pb = np.array(b["base_rps"]).reshape(12, 240).argmax(1)
+    assert abs(np.median(pa) - np.median(pb)) <= 5           # daily peak at the same compressed time (DST-aligned)
+
+
+def test_day_allocation_is_disjoint():
+    n3, n4 = set(load("night3")["days"]), set(load("night4")["days"])
+    assert not n3 & n4 and not (n3 | n4) & DAY8_RESERVED      # Night 4 unseen; Day 8 days untouched
+
+
+def test_night3_splits_by_whole_days():
+    days = load("night3")["days"]
     train, val, test = days[:8], days[8:10], days[10:]
     assert len(train) / len(days) == pytest.approx(0.67, abs=0.01) and not set(train) & set(test)

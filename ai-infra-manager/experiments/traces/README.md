@@ -10,7 +10,13 @@
 - **Why this window:** after the end of daylight saving time (2026-10-25), so the daily curve in UTC
   does not shift by an hour. Every day peaks at 20:00 UTC (21:00 local), trough at 02-03 UTC,
   peak/trough about 9-12x.
-- **Replay:** `build_night3_trace.py` -> `night3_trace.json`: the 12 different real days
+- **Night 4 (unseen days):** `wikimedia_de_hourly_2026-10-12T23_2026-10-24T22.json` (288 hours,
+  no gaps; `.../hourly/2026101223/2026102422`, CC0, downloaded 2026-11-18) -> `night4_trace.json`,
+  days 2026-10-13..24. October is CEST (UTC+2), so each day starts at 23:00 UTC the evening
+  before: every day then peaks at frame hour 20 and bottoms at 3, as the November days do.
+  Same rules as Night 3, noise seed 4: offered 19.5-282.4 req/s, daily means 116-139, 5.37 M
+  requests. **Reserved for Day 8: 2026-11-14..17** (see CLAUDE.md "Trace day allocation").
+- **Replay:** `build_trace.py night3|night4` -> `night3_trace.json` / `night4_trace.json`: the 12 different real days
   2026-11-02..11-13, each compressed to 60 min (1 trace hour = 2.5 real minutes), PCHIP-interpolated,
   scaled (one factor) so the largest base is <= 270 req/s and base + flash sale <= 290 req/s, a
   "flash sale" of +90 req/s at 12:30 trace time every day (30 s up, 90 s hold, 30 s down), smooth

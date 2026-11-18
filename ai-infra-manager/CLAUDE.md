@@ -279,6 +279,27 @@ Results: `experiments/results/day5_ml.md`. Models are git-ignored (`ml/models/*`
 - torch is the CPU-only wheel 2.15.0+cpu (reinstalled 2026-11-18: venv 5.7 GB -> 1.4 GB; Day 5 results
   unchanged). Install: `uv pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0`.
 
+## Trace day allocation (German Wikipedia hourly pageviews, CC0) - keep these apart
+
+| use | real days | file | notes |
+|---|---|---|---|
+| Night 3 (train 8 / val 2 / test 2) | 2026-11-02 .. 11-13 | `night3_trace.json` | CET, frame = UTC hours |
+| Night 4 (frozen evaluation, never trained or tuned on) | 2026-10-13 .. 10-24 | `night4_trace.json` | CEST: days start 23:00 UTC the day before (frame shift +1 h) so the local curve matches |
+| **Reserved for Day 8 (do not use earlier)** | **2026-11-14 .. 11-17** (and later) | 11-14/15 are in Night 3's raw file but were never replayed | |
+| Not used | 2026-10-25 .. 11-01 | - | daylight-saving change on 10-25 |
+
+Builder: `experiments/traces/build_trace.py night3|night4` (same compression, flash-sale and scaling
+rules; noise seed 3 / 4). `tests/test_night3_trace.py` checks the sets are disjoint and the Day 8
+days are untouched.
+
+## Night 4: frozen-model evaluation on unseen days (planned 2026-11-18)
+
+Same setup and commands as Night 3, with `TRACE=traces/night4_trace.json` and `RUN=night4`
+(`night4test` for the 10-min test). No agent runs; offered load is for evaluation only.
+**Evaluation (once, next day):** the FROZEN live Night 3 LSTM, seasonal naive and the baselines,
+no retraining or tuning; compressed day 0 is warm-up only (seasonal input), days 1-11 are scored
+with the Night 3 metrics (MAE/RMSE, early warning P/R/lead, flash sales anticipated).
+
 ## Night 3: trace replay without saturation (planned 2026-11-18)
 
 - Workload: real Wikimedia de.wikipedia hourly pageviews (CC0), 12 different days compressed to
