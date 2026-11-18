@@ -130,13 +130,17 @@ class ScaledQueueing(tw.Queueing):
 class World:
     """Twin + demand + the view every policy gets (what the live loop would see)."""
 
-    def __init__(self, ep: dict, k: float = 1.0, dscale: float = 1.0, cooldowns: bool = True, twin=None):
+    def __init__(self, ep: dict, k: float = 1.0, dscale: float = 1.0, cooldowns: bool = True, twin=None,
+                 transient: dict | None = None, node_s: float | None = None):
         base = twin or tw.load()
         model = ScaledQueueing(base[0], k)
-        self.twin = (model, base[1], base[2], base[3])
+        delays = base[3] if node_s is None else {**base[3], "node_s": node_s}
+        self.twin = (model, base[1], base[2], delays)
         self.demand = np.asarray(ep["demand"], float) * dscale
         self.prev = None if ep.get("prev") is None else np.asarray(ep["prev"], float) * dscale
-        self.sim = tw.TwinSim(pods_server=3, workers=0, max_workers=1, cooldowns=cooldowns, twin=self.twin)
+        self.sim = tw.TwinSim(pods_server=3, workers=0, max_workers=1, cooldowns=cooldowns, twin=self.twin,
+                              transient=transient)
+        self.sim.seed_demand(float(self.demand[0]))
         self.i = 0
         self.hist = deque([self.demand[0]] * 10, maxlen=10)
         self.p95 = float(self.sim.p95_at(self.demand[0]))

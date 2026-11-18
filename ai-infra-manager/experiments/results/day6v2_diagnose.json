@@ -1,0 +1,266 @@
+{
+ "rules@k=1.0": {
+  "totals": {
+   "violation_min": 33.0,
+   "worker_usd": 0.892,
+   "pod_hours": 80.91,
+   "actions": 82
+  },
+  "violation_min_by_cause": {
+   "worker Ready but its pods not (all) there": 13.0,
+   "at the plannable maximum (8 pods) / transient": 12.0,
+   "worker requested, not Ready yet (node timing)": 3.0,
+   "server not full (free pods unused), no worker": 2.5,
+   "server full, no worker requested (node timing)": 2.5
+  },
+  "worker_ready_lead_s_before_demand_exceeds_server": [
+   540,
+   540,
+   540,
+   540,
+   450,
+   900,
+   990,
+   2460,
+   -60,
+   210,
+   540,
+   600,
+   -60
+  ],
+  "avg_pods": 5.39
+ },
+ "rules@k=0.8": {
+  "totals": {
+   "violation_min": 41.5,
+   "worker_usd": 0.956,
+   "pod_hours": 82.28,
+   "actions": 86
+  },
+  "violation_min_by_cause": {
+   "at the plannable maximum (8 pods) / transient": 20.0,
+   "worker Ready but its pods not (all) there": 13.5,
+   "worker requested, not Ready yet (node timing)": 2.5,
+   "within 10 min after a scale-down": 2.0,
+   "server full, no worker requested (node timing)": 2.0,
+   "server not full (free pods unused), no worker": 1.5
+  },
+  "worker_ready_lead_s_before_demand_exceeds_server": [
+   540,
+   540,
+   540,
+   540,
+   180,
+   690,
+   990,
+   2430,
+   -60,
+   180,
+   540,
+   600,
+   -60
+  ],
+  "avg_pods": 5.49
+ },
+ "aws_tt@k=1.0": {
+  "totals": {
+   "violation_min": 19.0,
+   "worker_usd": 1.014,
+   "pod_hours": 102.46,
+   "actions": 76
+  },
+  "violation_min_by_cause": {
+   "at the plannable maximum (8 pods) / transient": 17.5,
+   "server full, no worker requested (node timing)": 0.5,
+   "worker requested, not Ready yet (node timing)": 0.5,
+   "worker Ready but its pods not (all) there": 0.5
+  },
+  "worker_ready_lead_s_before_demand_exceeds_server": [
+   930,
+   930,
+   930,
+   900,
+   1770,
+   1860,
+   960,
+   3090,
+   870,
+   210,
+   960,
+   900,
+   -30
+  ],
+  "avg_pods": 6.83
+ },
+ "aws_tt@k=0.8": {
+  "totals": {
+   "violation_min": 29.0,
+   "worker_usd": 1.014,
+   "pod_hours": 102.46,
+   "actions": 76
+  },
+  "violation_min_by_cause": {
+   "at the plannable maximum (8 pods) / transient": 26.5,
+   "worker requested, not Ready yet (node timing)": 1.0,
+   "worker Ready but its pods not (all) there": 1.0,
+   "server full, no worker requested (node timing)": 0.5
+  },
+  "worker_ready_lead_s_before_demand_exceeds_server": [
+   930,
+   930,
+   930,
+   900,
+   1500,
+   1650,
+   960,
+   3060,
+   840,
+   180,
+   960,
+   900,
+   -30
+  ],
+  "avg_pods": 6.83
+ },
+ "hpa@k=1.0": {
+  "totals": {
+   "violation_min": 38.0,
+   "worker_usd": 1.385,
+   "pod_hours": 138.83,
+   "actions": 133
+  },
+  "violation_min_by_cause": {
+   "worker Ready but its pods not (all) there": 26.0,
+   "at the plannable maximum (8 pods) / transient": 10.0,
+   "within 10 min after a scale-down": 1.5,
+   "worker requested, not Ready yet (node timing)": 0.5
+  },
+  "worker_ready_lead_s_before_demand_exceeds_server": [
+   1860,
+   1860,
+   1860,
+   1860,
+   1770,
+   1860,
+   1860,
+   3090,
+   1290,
+   210,
+   1860,
+   1860,
+   1260
+  ],
+  "avg_pods": 9.26
+ },
+ "hpa@k=0.8": {
+  "totals": {
+   "violation_min": 54.5,
+   "worker_usd": 1.385,
+   "pod_hours": 138.83,
+   "actions": 133
+  },
+  "violation_min_by_cause": {
+   "worker Ready but its pods not (all) there": 33.5,
+   "at the plannable maximum (8 pods) / transient": 18.5,
+   "within 10 min after a scale-down": 2.0,
+   "worker requested, not Ready yet (node timing)": 0.5
+  },
+  "worker_ready_lead_s_before_demand_exceeds_server": [
+   1860,
+   1860,
+   1860,
+   1860,
+   1500,
+   1650,
+   1860,
+   3060,
+   1260,
+   180,
+   1860,
+   1860,
+   1260
+  ],
+  "avg_pods": 9.26
+ },
+ "threshold@k=1.0": {
+  "totals": {
+   "violation_min": 19.0,
+   "worker_usd": 1.385,
+   "pod_hours": 134.32,
+   "actions": 122
+  },
+  "violation_min_by_cause": {
+   "at the plannable maximum (8 pods) / transient": 17.5,
+   "worker Ready but its pods not (all) there": 1.5
+  },
+  "worker_ready_lead_s_before_demand_exceeds_server": [
+   1860,
+   1860,
+   1860,
+   1860,
+   1770,
+   1860,
+   1860,
+   3090,
+   1290,
+   210,
+   1860,
+   1860,
+   1260
+  ],
+  "avg_pods": 8.95
+ },
+ "threshold@k=0.8": {
+  "totals": {
+   "violation_min": 30.0,
+   "worker_usd": 1.385,
+   "pod_hours": 134.32,
+   "actions": 122
+  },
+  "violation_min_by_cause": {
+   "at the plannable maximum (8 pods) / transient": 27.0,
+   "worker Ready but its pods not (all) there": 2.5,
+   "worker requested, not Ready yet (node timing)": 0.5
+  },
+  "worker_ready_lead_s_before_demand_exceeds_server": [
+   1860,
+   1860,
+   1860,
+   1860,
+   1500,
+   1650,
+   1860,
+   3060,
+   1260,
+   180,
+   1860,
+   1860,
+   1260
+  ],
+  "avg_pods": 8.95
+ },
+ "episodes": [
+  "night3_day1",
+  "night3_day2",
+  "night3_day3",
+  "night3_day4",
+  "night3_day5",
+  "night3_day6",
+  "night3_day7",
+  "night2_train_0",
+  "night2_train_60",
+  "night2_train_120",
+  "night2_train_180",
+  "night3_day8",
+  "night3_day9",
+  "night2_val"
+ ],
+ "twin": {
+  "version": "v2",
+  "k_ramp": 3,
+  "lag": 1.0,
+  "warm_cap": 1.0,
+  "warm_s": 30,
+  "conn_life_s": 20.0
+ }
+}

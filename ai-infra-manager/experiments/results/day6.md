@@ -343,3 +343,42 @@ Reading:
   the ramp strength is uncertain, RL v2 randomises k_ramp. v1 is kept unchanged
   (`ml/models/twin.json`), and the decision agent's what-if lines still use v1. v2 is
   `ml/models/twin_v2.json` (`TwinSim(transient=...)`).
+
+## Step 2: rules v2 (`agents/rules_v2.py`; `python -m ml.rl2 diagnose`, `tune_rules`)
+
+### Why AWS-like target tracking beat our rules (twin v2, 14 train + val episodes: Night 3 days 1-9, 4 Night 2 train windows, Night 2 val; `day6v2_diagnose.json`)
+
+Every step above the SLA is labelled with its first matching cause (k = 1.0):
+
+| policy | SLA-violation min | worker $ | avg pods | main causes (min) | worker Ready before demand exceeds the server (median) |
+|---|---|---|---|---|---|
+| rules v1 | 33.0 | 0.892 | 5.39 | worker Ready but its pods not there 13.0; at the 8-pod maximum 12.0; node timing 5.5; server pods unused 2.5 | 540 s |
+| AWS-like | 19.0 | 1.014 | 6.83 | at the 8-pod maximum 17.5; everything else 1.5 | 930 s |
+| HPA-like | 38.0 | 1.385 | 9.26 | worker pods not there 26.0; maximum 10.0 | (worker always on) |
+| threshold | 19.0 | 1.385 | 8.95 | maximum 17.5 | (worker always on) |
+
+So it is **headroom and pods following the node**, then **node timing**. AWS-like runs 4 pods on every Ready
+node at once (pods on the always-on server cost $0 here; pods on a worker we already pay for, too),
+and it requests the worker earlier (median 930 s before the server's capacity is exceeded vs 540 s).
+Rules v1 sized the pods at 70 % of the per-pod capacity and stepped them up behind a Ready worker.
+Scale-down timing was a minor cause (0-2 min).
+
+### Rules v2 (what changed)
+1. Server pods are free, so the server always keeps 4 pods. On a Ready worker, pods follow at once ("full"), or as many as the demand needs ("need").
+2. Earlier node request: when max(demand projected over 120 s, conservative forecast peak in the next 10 min) is above `node_up_frac` of the server's planned capacity (4 x 52 req/s).
+3. Slower scale-down: remove the worker only after `down_window_min` minutes below `down_frac` of the server's capacity, and only if the forecast agrees for the next 20 min.
+4. Safety: if p95 is above the SLA and the Ready nodes can run more pods, scale pods up at once.
+
+### Tuning on validation only (48 settings, twin v2, k = 1.0 and 0.8; `day6v2_rules_tune.json`)
+Rule fixed in advance: lowest worker cost among settings whose summed SLA-violation minutes are <= AWS-like's
+(18.5 min); 16 of 48 qualified. **Chosen: pods "full", node_up_frac 0.6, down window 10 min, down_frac 0.5.**
+
+| validation (twin v2) | viol. min k=1.0 | viol. min k=0.8 | worker $ | actions |
+|---|---|---|---|---|
+| rules v1 | 9.0 | 11.5 | 0.269 | 18 |
+| **rules v2** | **7.5** | **11.0** | **0.245** | 15 |
+| AWS-like | 7.5 | 11.0 | 0.268 | 17 |
+
+Rules v2 matches AWS-like on SLA minutes and is 9 % cheaper in worker $ on validation. The remaining
+minutes are almost all on Night 2 spikes at the 8-pod maximum (one web worker is the guardrail), where
+no timing change helps. The validation set is small (2 daily days + 2 h of spikes), so the margin is small too.
