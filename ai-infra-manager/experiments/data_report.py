@@ -7,6 +7,7 @@
 
 import csv
 import json
+import os
 import statistics
 import sys
 from collections import Counter, defaultdict
@@ -159,15 +160,28 @@ def main(csv_path, locust_log, collection_log):
                f"(sum of counter increases; highest summed counter {max(rs):.0f})")
 
     # Flags.
-    flags = [f"no `{s}` segment" for s in SHAPES if not counts[s]]
-    flags += [f"replica count {n} never used" for n in range(2, 7) if str(float(n)) not in reps]
-    complete_spikes = [i for i, s in enumerate(segs) if s["shape"] in ("spike", "spikes") and i + 1 < len(segs)]
-    if not complete_spikes:
-        flags.append("no complete spike segment")
+    if targets:
+        # Trace replay (Night 3): fixed replicas, no saturation wanted, every schedule step logged.
+        flags = []
+        used = sorted(k for k in reps if reps[k])
+        if len(used) > 1:
+            flags.append(f"replica count changed during a fixed-replica run: {used}")
+        if sla:
+            flags.append(f"{sla} samples with p95 > 300 ms: served load may be below offered there")
+        steps = {t.get("step") for t in targets}
+        expected = int(os.getenv("TRACE_STEPS", "2880"))
+        if len(steps) < expected:
+            flags.append(f"{expected - len(steps)} of {expected} schedule steps have no target line")
+    else:
+        flags = [f"no `{s}` segment" for s in SHAPES if not counts[s]]
+        flags += [f"replica count {n} never used" for n in range(2, 7) if str(float(n)) not in reps]
+        complete_spikes = [i for i, s in enumerate(segs) if s["shape"] in ("spike", "spikes") and i + 1 < len(segs)]
+        if not complete_spikes:
+            flags.append("no complete spike segment")
+        if sla == 0:
+            flags.append("no SLA violations at all: the twin never sees latency above 300 ms")
     if new_restarts:
         flags.append(f"{new_restarts:.0f} container restarts: check termination reasons before using this data")
-    if sla == 0:
-        flags.append("no SLA violations at all: the twin never sees latency above 300 ms")
     out += ["", "## Flags", ""] + ([f"- {f}" for f in flags] or ["- none"])
     print("\n".join(out))
 

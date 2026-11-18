@@ -236,6 +236,45 @@ def test_asymmetric_cooldowns(past, ago, action, params, ok, monkeypatch, fake_w
         assert result.message.startswith("cooldown (")
 
 
+# ---------- teardown (finish_overload.sh only) ----------
+
+TWO = {**STATE, "asg_desired": 2, "asg_instances": ["i-a", "i-b"], "loadgen_nodes": []}
+
+
+def test_teardown_removes_the_second_worker_inside_the_scale_down_cooldown(monkeypatch, fake_world):
+    # night3 finish: the 2nd scale_nodes -1, 15 s after the 1st, was refused (nodes_down, 240 s)
+    monkeypatch.setattr(actions, "get_state", lambda action=None: dict(TWO))
+    add_past_action(fake_world["factory"], 15, action="scale_nodes")
+    assert run("scale_nodes", {"delta": -1, "instance_id": "i-b"}).status == "rejected"
+    r = run("scale_nodes", {"delta": -1, "instance_id": "i-b"}, requested_by="teardown")
+    assert r.status == "success" and r.message.startswith("teardown (cooldown not applied)")
+    with fake_world["factory"]() as s:
+        assert s.query(Action).order_by(Action.id.desc()).first().requested_by == "teardown"   # audited
+
+
+@pytest.mark.parametrize("action,params", [("scale_nodes", {"delta": -1}),          # no named worker
+                                           ("scale_nodes", {"delta": 1}),
+                                           ("scale_pods", {"replicas": 2}),
+                                           ("rollback", {})])
+def test_teardown_only_removes_a_named_worker(action, params, monkeypatch, fake_world):
+    monkeypatch.setattr(actions, "get_state", lambda action=None: dict(TWO))
+    r = run(action, params, requested_by="teardown")
+    assert r.status == "rejected" and fake_world["calls"] == []
+
+
+def test_teardown_keeps_the_guardrails(monkeypatch, fake_world):
+    monkeypatch.setattr(actions, "get_state", lambda action=None: {**TWO, "loadgen_nodes": ["i-b"]})
+    r = run("scale_nodes", {"delta": -1, "instance_id": "i-b"}, requested_by="teardown")
+    assert r.status == "rejected" and "load-generator" in r.message      # label not removed yet
+    r = run("scale_nodes", {"delta": -1, "instance_id": "i-0server"}, requested_by="teardown")
+    assert r.status == "rejected" and "not an instance" in r.message
+
+
+def test_cli_teardown_flag():
+    assert actions._parse_cli(["scale_nodes", "delta=-1", "instance_id=i-b", "--teardown"]) == \
+        ("scale_nodes", {"delta": -1, "instance_id": "i-b"}, {"requested_by": "teardown"})
+
+
 def test_wait_ignores_cooldown(fake_world):
     add_past_action(fake_world["factory"], 10)
     assert run("wait").status == "success"

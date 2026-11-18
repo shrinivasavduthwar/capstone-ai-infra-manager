@@ -53,13 +53,29 @@ kubectl -n loadgen set env deploy/replica-cycler STOP_AT- >/dev/null
 ./experiments/overload.sh unisolate
 
 log "6. Scale the worker ASG to 0 (drain + terminate + audit via core/actions.py)"
+# --teardown: audited like every action, but the scale-down cooldown (anti-flapping under live
+# load) is not applied, so the second worker is not refused 15 s after the first (night3).
+# No raw AWS fallback: night3's `update-auto-scaling-group --desired-capacity 0` terminated a
+# worker without drain or audit and left its Node object behind.
+asg_ids=$(aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names capstone-workers \
+  --query 'AutoScalingGroups[0].Instances[].InstanceId' --output text)
 for w in $(kubectl get nodes -l capstone/role=worker -o jsonpath='{.items[*].metadata.name}'); do
-  .venv/bin/python -m core.actions scale_nodes delta=-1 instance_id="$w" | jq -c '{status, action_id, message}'
+  if grep -qw "$w" <<< "$asg_ids"; then
+    .venv/bin/python -m core.actions scale_nodes delta=-1 instance_id="$w" --teardown | jq -c '{status, action_id, message}'
+  else   # already gone from the ASG: only the stale Node object is left
+    .venv/bin/python -m core.actions replace_node instance_id="$w" | jq -c '{status, action_id, message}'
+  fi
 done
-aws autoscaling update-auto-scaling-group --auto-scaling-group-name capstone-workers --desired-capacity 0 2>/dev/null || true
+desired=$(aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names capstone-workers \
+  --query 'AutoScalingGroups[0].DesiredCapacity' --output text)
+[[ "$desired" == "0" ]] || echo "WARNING: ASG desired is $desired, not 0: check the actions above (no automatic fallback)"
 
 log "7. Verify"
-sleep 30
+for _ in $(seq 1 24); do         # terminating instances still count as ASG members for a while
+  n=$(aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names capstone-workers \
+      --query 'length(AutoScalingGroups[0].Instances)' --output text)
+  [[ "$n" == "0" ]] && break; sleep 10
+done
 aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names capstone-workers \
   --query 'AutoScalingGroups[0].{desired:DesiredCapacity,instances:length(Instances)}' --output json
 echo "worker volumes left: $(aws ec2 describe-volumes --filters Name=tag:Name,Values=capstone-worker --query 'length(Volumes)' --output text)"

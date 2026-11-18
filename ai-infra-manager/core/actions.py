@@ -14,6 +14,7 @@ Verification after 60 s and rollback-if-worse come with the agent loop (Day 4).
 CLI (for tests/demos):
   python -m core.actions scale_pods replicas=4 [--dry-run] [--as agent] [--mode autonomous]
   python -m core.actions scale_nodes delta=-1 [instance_id=i-...] --dry-run
+  python -m core.actions scale_nodes delta=-1 instance_id=i-... --teardown   (end of an experiment; no cooldown)
   python -m core.actions replace_node instance_id=i-... --dry-run
   python -m core.actions block_ip ip=198.51.100.77 ttl_minutes=30 --dry-run
   python -m core.actions state
@@ -150,6 +151,15 @@ def check_block_ip(params: dict, state: dict, now: datetime | None = None) -> No
         raise Rejected(f"{ip} is already blocked until {active[str(ip)]}")
     if len(active) >= settings.block_ip_max_entries:
         raise Rejected(f"blocklist full: {len(active)} active entries (max {settings.block_ip_max_entries})")
+
+
+def check_teardown(action: str, params: dict) -> None:
+    """requested_by="teardown" (only finish_overload.sh uses it, via `--teardown`): removing the
+    experiment's workers at the end of a run, one after another. It skips the scale-down cooldown
+    (which exists to stop flapping under live load) but nothing else: guardrails, the
+    load-generator guard, drain, audit to Postgres and S3. Only scale_nodes -1 of a named worker."""
+    if action != "scale_nodes" or params.get("delta") != -1 or "instance_id" not in params:
+        raise Rejected("teardown only removes a named worker: scale_nodes delta=-1 instance_id=i-...")
 
 
 def mode_allows(requested_by: str, mode: str) -> bool:
@@ -349,12 +359,13 @@ def do_scale_nodes(params, state):
 def do_replace_node(params, state):
     node = params["instance_id"]
     if node not in state["asg_instances"]:
-        # The ASG already terminated and replaced it; only the stale Node object is left.
+        # The ASG already terminated it (and replaced it, unless desired was lowered); only the
+        # stale Node object is left.
         # Deleting it lets Kubernetes remove the ghost pods so the Deployment recreates them.
         if _node_ready(node) is None:
             return f"{node}: already replaced by the ASG and no Node object left; nothing to do"
         core_api().delete_node(node)
-        return f"{node}: already terminated and replaced by the ASG; stale Node object deleted"
+        return f"{node}: already terminated by the ASG; stale Node object deleted"
     return _remove_worker(node, decrement=False)
 
 
@@ -416,11 +427,14 @@ def execute(action: str, params: dict | None = None, requested_by: str = "human"
             state = get_state(action)
             row.before = state
             check_guardrails(action, params, state)
+            teardown = requested_by == "teardown"
+            if teardown:
+                check_teardown(action, params)
             if not mode_allows(requested_by, mode):
                 row.status = "recommended"
                 row.message = f"mode '{mode}': stored as a recommendation, not executed"
             else:
-                wait_s, kind, total = (0.0, "", 0) if skip_cooldown else \
+                wait_s, kind, total = (0.0, "", 0) if (skip_cooldown or teardown) else \
                     cooldown_for(action, params, state, session, now)
                 if wait_s > 0:
                     raise Rejected(f"cooldown ({kind}): {wait_s:.0f} s left of {total} s")
@@ -430,6 +444,8 @@ def execute(action: str, params: dict | None = None, requested_by: str = "human"
                 else:
                     row.message = OPERATIONS[action](params, state)
                     row.status = "success"
+                if teardown:
+                    row.message = "teardown (cooldown not applied): " + row.message
                     row.after = get_state()
         except Rejected as e:
             row.status, row.message = "rejected", str(e)
@@ -454,6 +470,8 @@ def _parse_cli(argv):
     for i, arg in enumerate(argv[1:], start=1):
         if arg == "--dry-run":
             kwargs["dry_run"] = True
+        elif arg == "--teardown":                      # finish_overload.sh only (see check_teardown)
+            kwargs["requested_by"] = "teardown"
         elif arg in ("--as", "--mode"):
             continue
         elif argv[i - 1] == "--as":

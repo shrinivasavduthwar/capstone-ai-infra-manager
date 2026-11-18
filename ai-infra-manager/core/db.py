@@ -90,7 +90,7 @@ class Action(Base):
     decision_id: Mapped[int | None] = mapped_column(ForeignKey("decisions.id"))
     action: Mapped[str] = mapped_column(String(20))
     params: Mapped[dict] = mapped_column(JSON, default=dict)
-    requested_by: Mapped[str] = mapped_column(String(20))         # human | agent | verifier
+    requested_by: Mapped[str] = mapped_column(String(20))         # human | agent | verifier | teardown
     mode: Mapped[str] = mapped_column(String(12))
     dry_run: Mapped[bool] = mapped_column(Boolean, default=False)
     status: Mapped[str] = mapped_column(String(12), index=True)

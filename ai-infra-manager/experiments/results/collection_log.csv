@@ -23,3 +23,6 @@ time_utc,event,note
 2026-11-17T21:40:55Z,start,orchestrator trace TEST run night3test (10 min from day 1 11:00 trace time incl. the flash sale, STOP_AT after 7 min)
 2026-11-17T22:09:44Z,start,orchestrator trace TEST run night3test2 (10 min from day 1 11:00 trace time incl. the flash sale, STOP_AT after 7 min)
 2026-11-17T22:21:52Z,start,orchestrator trace run night3: Wikimedia de.wikipedia 12 days x 60 min, web 8 fixed, cycler off (in-cluster, hard stop 13 h)
+2026-11-18T10:23:24Z,halt,overload run night3 ended (from orchestrator log)
+2026-11-18T10:53:45Z,night3_undo,web spread, Locust pin, load-generator taint and label removed
+2026-11-18T10:53:58Z,unisolate,temporary nodeSelectors removed

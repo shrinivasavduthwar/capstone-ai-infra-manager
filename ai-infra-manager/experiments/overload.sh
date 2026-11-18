@@ -23,11 +23,15 @@ COMMANDS_ISOLATE=(
   "kubectl -n loadgen patch deploy locust --type strategic -p '$LOCUST_RES'"
   "kubectl -n loadgen patch deploy replica-cycler --type merge -p '$PIN_WORKER'"
 )
+# Remove a nodeSelector only if there is one: a missing one counts as already removed
+# (the json "remove" op fails on a missing path).
+unpin() { [[ -n "$(kubectl -n "$1" get deploy "$2" -o jsonpath='{.spec.template.spec.nodeSelector}')" ]] \
+            && kubectl -n "$1" patch deploy "$2" --type json -p "$UNPIN" || echo "$1/$2: no nodeSelector (already removed)"; }
 COMMANDS_UNISOLATE=(
   "kubectl -n loadgen scale deploy/locust deploy/replica-cycler --replicas=0"
-  "kubectl -n demo patch deploy web --type json -p '$UNPIN'"
-  "kubectl -n loadgen patch deploy locust --type json -p '$UNPIN'"
-  "kubectl -n loadgen patch deploy replica-cycler --type json -p '$UNPIN'"
+  "unpin demo web"
+  "unpin loadgen locust"
+  "unpin loadgen replica-cycler"
   "kubectl apply -f loadgen.yaml   # resets Locust env/resources and the cycler settings"
   "kubectl -n loadgen scale deploy/locust deploy/replica-cycler --replicas=0"
   "../../target-app/faults.sh reset   # web v1.1 x3"
