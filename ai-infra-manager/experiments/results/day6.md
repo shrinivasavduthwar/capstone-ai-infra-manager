@@ -126,7 +126,87 @@ Tests: `tests/test_twin.py` (7 tests). The full suite: 294 passed.
 
 ## Part 2: RL agent (`ml/rl.py`)
 
-(Training is running; results follow in this section.)
+### Setup (details in the `ml/rl.py` docstring)
+
+- **Environment** (Gymnasium) built on the twin: one step = 30 s (one loop pass), one episode = one
+  compressed day (120 steps). It uses the twin's delays (pod 4.3/7.4 s, node 45 s), guardrails (pods
+  1–10, 1 web worker; the other ASG slot is the load generator, as live) and our cooldowns (pods up
+  45 s, down 240 s, node +1 120 s). A refused action does nothing.
+- **Demand:** offered load. Train = Night 3 trace days 1–7 (day 0 only as seasonal history) + 60-min
+  windows of Night 2 (< 20:00, random spikes). Val = Night 3 days 8–9 + Night 2 20:00–22:00. Test = Night
+  3 days 10–11 + Night 2 22:00–04:24 (run once, after every choice was fixed). **Night 4 days 1–11: the
+  final held-out evaluation, not run yet** (it waits until Night 4 has finished:
+  `python -m ml.rl eval night4`). The Day 8 days are not read (asserted).
+- **State (15):** demand 1-min, trend, conservative seasonal-naive forecast peak and a usable flag (none
+  on Night 2), pods, workers ready/joining, last p95, time of day, 4 cooldown flags, planned capacity.
+  **Actions (6):** wait, pods −1, pods +1, pods → target, nodes +1, nodes −1.
+- **Reward per step:** −1 per step above the SLA (−0.5 more scaled by how far above), −100 × worker $
+  (1 worker-hour = 9.2), −0.002 per pod, −0.05 per executed action, −0.1 per refused action. These
+  weights are design choices: they decide the cost/SLA trade-off.
+- **Robustness:** per episode, per-pod capacity × U(0.75, 1.05) and demand × U(0.85, 1.15), because the
+  twin is optimistic on ramps. Every policy is evaluated with the fitted twin (k = 1.0) and with
+  capacity × 0.8 (k = 0.8, pessimistic).
+- **PPO** (Stable-Baselines3 2.9.2, CPU, MLP 64×64, 8 envs, 1.5 M steps per seed, ~5.5–5.8 min per seed):
+  3 seeds, chosen on validation reward (k = 1.0 + 0.8): seed 0 −73.0, seed 1 −82.0, seed 2 −84.9 → seed 0.
+- **Baselines in the same twin:**
+  - rules = the real `DecisionAgent` + the cost agent's scale-down rules + seasonal-naive forecast.
+  - hpa = HPA formula, CPU target 70 % of request, 2–10 pods, 300 s scale-down stabilisation, worker
+    always on.
+  - threshold = +1 pod > 80 % CPU, −1 < 40 %, worker always on.
+  - aws_tt = target tracking on web-node CPU 60 %, 300 s warm-up/scale-in, 4 pods per Ready node.
+  - CPU in the twin = a linear fit on Night 3. The worker's node CPU uses the server's fit (an
+    assumption).
+
+### Results (twin only; totals over each split; `day6_rl_eval_val.json`, `day6_rl_eval_test.json`)
+
+Validation (Night 3 days 8–9 + Night 2 val, 480 steps = 4 h):
+
+| policy | SLA violation min (k=1.0 / 0.8) | worker $ | actions (refused) | pod-hours | reward (k=1.0) |
+|---|---|---|---|---|---|
+| rules | 2.0 / 5.0 | 0.269 | 14 (1) | 21.3 | −38.7 |
+| hpa | 6.0 / 9.5 | 0.369 | 31 (0) | 36.9 | −61.0 |
+| threshold | 0.0 / 4.5 | 0.369 | 28 (0) | 36.0 | −47.0 |
+| aws_tt | 1.0 / 4.5 | 0.268 | 17 (0) | 27.3 | −37.2 |
+| **rl_ppo** | 2.0 / **8.0** | **0.161** | 27 (1) | 23.1 | **−28.9** |
+
+**Test, run once** (Night 3 days 10–11 + Night 2 22:00–04:24, 1009 steps = 8.4 h):
+
+| policy | SLA violation min (k=1.0 / 0.8) | worker $ (k=1.0) | actions (refused) | pod-hours | reward (k=1.0) |
+|---|---|---|---|---|---|
+| rules | 3.0 / 8.0 | 0.625 | 43 (21) | 40.8 | −84.7 |
+| hpa | 0.0 / 0.0 | 0.776 | 64 (0) | 78.6 | −99.7 |
+| threshold | 0.0 / 0.0 | 0.776 | 38 (0) | 80.3 | −98.8 |
+| aws_tt | 0.0 / 0.0 | 0.596 | 41 (0) | 58.7 | −75.8 |
+| **rl_ppo** | **10.0 / 27.0** | **0.335** | 42 (18) | 57.6 | −75.7 |
+
+Per trace type (test, k = 1.0): on the **Night 3 days** (predictable, with a forecast) PPO and the rules
+both had **0 min** above the SLA. PPO used $0.039 of worker per day against the rules' $0.0585 (−33 %).
+On the **Night 2 random spikes** PPO had 10.0 min above the SLA against the rules' 3.0, with half the
+worker cost ($0.257 vs $0.508).
+
+### Honest reading
+
+- **PPO did not beat the rules overall.** It learned to save worker cost: −46 % on test against the rules
+  and the lowest $ of all policies. On predictable trace days it does this without SLA violations. On
+  random spikes it adds the worker too late: 3.3× the rules' violation time on test, and **27 min at
+  capacity × 0.8**. Its total test reward ties aws_tt (−75.7 vs −75.8), so on this reward it is not
+  better. With these weights it trades SLA for cost more than an operator would likely accept.
+- HPA, threshold and aws_tt had 0 test violations because their worker runs all the time (hpa,
+  threshold) or follows node CPU early (aws_tt). They cost the most worker $ and 1.4–2× the rules'
+  pod-hours. On validation, hpa had 6 min of violations. In the twin, more than 4 pods on one node still
+  get an even share of the traffic but add no capacity, so HPA's large pod counts overload a node
+  (Kubernetes does not rebalance).
+- The rules had 21–23 refused actions on Night 2 test (cooldowns during repeated spikes), which is the
+  live behaviour of `core/cooldown.py`.
+- **Sim-to-real gap:** all of this is inside the twin. The twin is accurate in steady state but optimistic
+  on fast ramps (Part 1: a2 0/5 violations predicted), which is exactly where PPO is weakest. The k = 0.8
+  column shows that PPO degrades the most when capacity is lower than the twin thinks. Night 2's demand
+  is served load (closed-loop), so its spikes are a lower bound of what users offered.
+- **Day 7 suggestion (not decided here):** do not run pure PPO live. Options are "hybrid" (rules for
+  scale-up and the SLA; PPO only for scale-down/cost decisions) or a retrained PPO with a higher SLA
+  weight. Either way it must be checked on Night 4 (once) and then live.
+
+Tests: `tests/test_rl.py` (7 tests). The full suite: 318 passed.
 
 ## Part 3: LLM features (`backend/llm.py`)
 

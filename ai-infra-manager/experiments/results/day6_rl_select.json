@@ -1,0 +1,9 @@
+{
+ "val_reward_by_seed": {
+  "rl_ppo_seed0": -73.04,
+  "rl_ppo_seed1": -81.95,
+  "rl_ppo_seed2": -84.9
+ },
+ "chosen": "rl_ppo_seed0",
+ "rule": "highest summed val reward at k=1.0 and 0.8"
+}

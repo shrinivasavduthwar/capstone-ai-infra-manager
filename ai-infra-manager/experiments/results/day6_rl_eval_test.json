@@ -1,0 +1,462 @@
+{
+ "rules@k=1.0": {
+  "total": {
+   "sla_violation_min": 3.0,
+   "worker_usd": 0.625,
+   "actions": 43,
+   "refused": 21,
+   "pod_hours": 40.77,
+   "reward": -84.66,
+   "steps": 1009
+  },
+  "episodes": {
+   "night3_day10": {
+    "steps": 120,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.0585,
+    "worker_hours": 0.633,
+    "actions": 3,
+    "refused": 0,
+    "pod_hours": 5.67,
+    "reward": -7.36
+   },
+   "night3_day11": {
+    "steps": 120,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.0585,
+    "worker_hours": 0.633,
+    "actions": 4,
+    "refused": 0,
+    "pod_hours": 5.48,
+    "reward": -7.36
+   },
+   "night2_test": {
+    "steps": 769,
+    "sla_violation_min": 3.0,
+    "sla_violation_pct": 0.78,
+    "worker_usd": 0.5084,
+    "worker_hours": 5.508,
+    "actions": 36,
+    "refused": 21,
+    "pod_hours": 29.62,
+    "reward": -69.94
+   }
+  }
+ },
+ "rules@k=0.8": {
+  "total": {
+   "sla_violation_min": 8.0,
+   "worker_usd": 0.625,
+   "actions": 44,
+   "refused": 23,
+   "pod_hours": 40.84,
+   "reward": -97.33,
+   "steps": 1009
+  },
+  "episodes": {
+   "night3_day10": {
+    "steps": 120,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.0585,
+    "worker_hours": 0.633,
+    "actions": 3,
+    "refused": 0,
+    "pod_hours": 5.67,
+    "reward": -7.36
+   },
+   "night3_day11": {
+    "steps": 120,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.0585,
+    "worker_hours": 0.633,
+    "actions": 4,
+    "refused": 0,
+    "pod_hours": 5.49,
+    "reward": -7.36
+   },
+   "night2_test": {
+    "steps": 769,
+    "sla_violation_min": 8.0,
+    "sla_violation_pct": 2.08,
+    "worker_usd": 0.5084,
+    "worker_hours": 5.508,
+    "actions": 37,
+    "refused": 23,
+    "pod_hours": 29.68,
+    "reward": -82.61
+   }
+  }
+ },
+ "hpa@k=1.0": {
+  "total": {
+   "sla_violation_min": 0.0,
+   "worker_usd": 0.776,
+   "actions": 64,
+   "refused": 0,
+   "pod_hours": 78.59,
+   "reward": -99.67,
+   "steps": 1009
+  },
+  "episodes": {
+   "night3_day10": {
+    "steps": 120,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.0923,
+    "worker_hours": 1.0,
+    "actions": 8,
+    "refused": 0,
+    "pod_hours": 9.23,
+    "reward": -11.85
+   },
+   "night3_day11": {
+    "steps": 120,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.0923,
+    "worker_hours": 1.0,
+    "actions": 8,
+    "refused": 0,
+    "pod_hours": 9.26,
+    "reward": -11.85
+   },
+   "night2_test": {
+    "steps": 769,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.5914,
+    "worker_hours": 6.408,
+    "actions": 48,
+    "refused": 0,
+    "pod_hours": 60.1,
+    "reward": -75.97
+   }
+  }
+ },
+ "hpa@k=0.8": {
+  "total": {
+   "sla_violation_min": 0.0,
+   "worker_usd": 0.776,
+   "actions": 64,
+   "refused": 0,
+   "pod_hours": 78.59,
+   "reward": -99.67,
+   "steps": 1009
+  },
+  "episodes": {
+   "night3_day10": {
+    "steps": 120,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.0923,
+    "worker_hours": 1.0,
+    "actions": 8,
+    "refused": 0,
+    "pod_hours": 9.23,
+    "reward": -11.85
+   },
+   "night3_day11": {
+    "steps": 120,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.0923,
+    "worker_hours": 1.0,
+    "actions": 8,
+    "refused": 0,
+    "pod_hours": 9.26,
+    "reward": -11.85
+   },
+   "night2_test": {
+    "steps": 769,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.5914,
+    "worker_hours": 6.408,
+    "actions": 48,
+    "refused": 0,
+    "pod_hours": 60.1,
+    "reward": -75.97
+   }
+  }
+ },
+ "threshold@k=1.0": {
+  "total": {
+   "sla_violation_min": 0.0,
+   "worker_usd": 0.776,
+   "actions": 38,
+   "refused": 0,
+   "pod_hours": 80.31,
+   "reward": -98.78,
+   "steps": 1009
+  },
+  "episodes": {
+   "night3_day10": {
+    "steps": 120,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.0923,
+    "worker_hours": 1.0,
+    "actions": 8,
+    "refused": 0,
+    "pod_hours": 8.69,
+    "reward": -11.72
+   },
+   "night3_day11": {
+    "steps": 120,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.0923,
+    "worker_hours": 1.0,
+    "actions": 8,
+    "refused": 0,
+    "pod_hours": 8.88,
+    "reward": -11.76
+   },
+   "night2_test": {
+    "steps": 769,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.5914,
+    "worker_hours": 6.408,
+    "actions": 22,
+    "refused": 0,
+    "pod_hours": 62.74,
+    "reward": -75.3
+   }
+  }
+ },
+ "threshold@k=0.8": {
+  "total": {
+   "sla_violation_min": 0.0,
+   "worker_usd": 0.776,
+   "actions": 38,
+   "refused": 0,
+   "pod_hours": 80.31,
+   "reward": -98.78,
+   "steps": 1009
+  },
+  "episodes": {
+   "night3_day10": {
+    "steps": 120,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.0923,
+    "worker_hours": 1.0,
+    "actions": 8,
+    "refused": 0,
+    "pod_hours": 8.69,
+    "reward": -11.72
+   },
+   "night3_day11": {
+    "steps": 120,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.0923,
+    "worker_hours": 1.0,
+    "actions": 8,
+    "refused": 0,
+    "pod_hours": 8.88,
+    "reward": -11.76
+   },
+   "night2_test": {
+    "steps": 769,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.5914,
+    "worker_hours": 6.408,
+    "actions": 22,
+    "refused": 0,
+    "pod_hours": 62.74,
+    "reward": -75.3
+   }
+  }
+ },
+ "aws_tt@k=1.0": {
+  "total": {
+   "sla_violation_min": 0.0,
+   "worker_usd": 0.596,
+   "actions": 41,
+   "refused": 0,
+   "pod_hours": 58.74,
+   "reward": -75.76,
+   "steps": 1009
+  },
+  "episodes": {
+   "night3_day10": {
+    "steps": 120,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.0677,
+    "worker_hours": 0.733,
+    "actions": 3,
+    "refused": 0,
+    "pod_hours": 6.87,
+    "reward": -8.57
+   },
+   "night3_day11": {
+    "steps": 120,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.0677,
+    "worker_hours": 0.733,
+    "actions": 3,
+    "refused": 0,
+    "pod_hours": 6.87,
+    "reward": -8.57
+   },
+   "night2_test": {
+    "steps": 769,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.4607,
+    "worker_hours": 4.992,
+    "actions": 35,
+    "refused": 0,
+    "pod_hours": 45.0,
+    "reward": -58.62
+   }
+  }
+ },
+ "aws_tt@k=0.8": {
+  "total": {
+   "sla_violation_min": 0.0,
+   "worker_usd": 0.596,
+   "actions": 41,
+   "refused": 0,
+   "pod_hours": 58.74,
+   "reward": -75.76,
+   "steps": 1009
+  },
+  "episodes": {
+   "night3_day10": {
+    "steps": 120,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.0677,
+    "worker_hours": 0.733,
+    "actions": 3,
+    "refused": 0,
+    "pod_hours": 6.87,
+    "reward": -8.57
+   },
+   "night3_day11": {
+    "steps": 120,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.0677,
+    "worker_hours": 0.733,
+    "actions": 3,
+    "refused": 0,
+    "pod_hours": 6.87,
+    "reward": -8.57
+   },
+   "night2_test": {
+    "steps": 769,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.4607,
+    "worker_hours": 4.992,
+    "actions": 35,
+    "refused": 0,
+    "pod_hours": 45.0,
+    "reward": -58.62
+   }
+  }
+ },
+ "rl_ppo@k=1.0": {
+  "total": {
+   "sla_violation_min": 10.0,
+   "worker_usd": 0.335,
+   "actions": 42,
+   "refused": 18,
+   "pod_hours": 57.55,
+   "reward": -75.65,
+   "steps": 1009
+  },
+  "episodes": {
+   "night3_day10": {
+    "steps": 120,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.0392,
+    "worker_hours": 0.425,
+    "actions": 5,
+    "refused": 0,
+    "pod_hours": 4.57,
+    "reward": -5.27
+   },
+   "night3_day11": {
+    "steps": 120,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.0392,
+    "worker_hours": 0.425,
+    "actions": 5,
+    "refused": 0,
+    "pod_hours": 4.53,
+    "reward": -5.26
+   },
+   "night2_test": {
+    "steps": 769,
+    "sla_violation_min": 10.0,
+    "sla_violation_pct": 2.6,
+    "worker_usd": 0.2569,
+    "worker_hours": 2.783,
+    "actions": 32,
+    "refused": 18,
+    "pod_hours": 48.45,
+    "reward": -65.12
+   }
+  }
+ },
+ "rl_ppo@k=0.8": {
+  "total": {
+   "sla_violation_min": 27.0,
+   "worker_usd": 0.295,
+   "actions": 70,
+   "refused": 70,
+   "pod_hours": 61.65,
+   "reward": -127.56,
+   "steps": 1009
+  },
+  "episodes": {
+   "night3_day10": {
+    "steps": 120,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.0438,
+    "worker_hours": 0.475,
+    "actions": 7,
+    "refused": 0,
+    "pod_hours": 5.74,
+    "reward": -6.11
+   },
+   "night3_day11": {
+    "steps": 120,
+    "sla_violation_min": 0.0,
+    "sla_violation_pct": 0.0,
+    "worker_usd": 0.0454,
+    "worker_hours": 0.492,
+    "actions": 7,
+    "refused": 0,
+    "pod_hours": 5.74,
+    "reward": -6.27
+   },
+   "night2_test": {
+    "steps": 769,
+    "sla_violation_min": 27.0,
+    "sla_violation_pct": 7.02,
+    "worker_usd": 0.2061,
+    "worker_hours": 2.233,
+    "actions": 56,
+    "refused": 70,
+    "pod_hours": 50.17,
+    "reward": -115.18
+   }
+  }
+ }
+}

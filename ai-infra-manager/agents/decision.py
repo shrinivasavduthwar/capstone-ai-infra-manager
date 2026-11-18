@@ -68,8 +68,9 @@ def node_hourly(prices: dict) -> float | None:
 
 
 class DecisionAgent:
-    def __init__(self, policy: str = "rules", mode: str | None = None):
+    def __init__(self, policy: str = "rules", mode: str | None = None, use_twin: bool = True):
         self.policy = policy
+        self.use_twin = use_twin             # False inside the twin itself (ml/rl.py baselines)
         self.mode = mode or settings.mode
         self.history: list[dict] = []          # {"ts", "kind"} of chosen scale decisions
         self.pending_up: datetime | None = None
@@ -354,6 +355,8 @@ class DecisionAgent:
         """Predict p95 / SLA risk / cost for the chosen action and for waiting (or, when the choice is
         wait, for the capacity model's proposal) over the next 5 min. Demand path: the forecast when
         usable, else current demand held constant. Evidence only."""
+        if not self.use_twin:
+            return "digital twin: off (this decision runs inside the twin)", None
         if chosen["action"] not in ("scale_pods", "scale_nodes", "wait"):
             return f"digital twin: not applicable to {chosen['action']} (it models capacity, not failures)", None
         try:

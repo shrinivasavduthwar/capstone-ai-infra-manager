@@ -288,6 +288,12 @@ fixed in the docstring; queueing chosen on val, test once -> `ml/models/twin.jso
 node Ready 45 s after scale_nodes +1 (medians). Steady-state accurate (Night 3 test 3 ms MAE, Night 2
 SLA F1 0.86) but **optimistic during fast ramps** (a2: 0 of 5 SLA passes predicted). The decision agent
 adds a what-if reason line and `Decision.simulated`; the twin never changes the choice.
+`ml/rl.py`: Gymnasium env on the twin (30 s steps, one compressed day per episode, same delays /
+guardrails / cooldowns), PPO (SB3, CPU, `python -m ml.rl train|select|eval val|test|night4`; models
+git-ignored). Train = Night 3 days 1-7 + Night 2 < 20:00, val = days 8-9 + Night 2 20-22, test once =
+days 10-11 + Night 2 22-04:24; **Night 4 eval pending (run once after Night 4 finishes)**. Result: PPO
+cheapest (test worker $ -46 % vs rules) but more SLA violation on random spikes (10 vs 3 min; 27 at
+capacity x0.8); not better than the rules overall. Do not run pure PPO live.
 `backend/llm.py` (read-only LLM features): provider by `LLM_PROVIDER` (gemini default
 `gemini-3.5-flash-lite`, groq, anthropic `claude-haiku-5-5`, offline). Keys only from .env, never printed;
 `redact()` on every prompt/log; pacing 4.5 s, backoff on 429/5xx, usage log `.cache/llm_usage.jsonl`.

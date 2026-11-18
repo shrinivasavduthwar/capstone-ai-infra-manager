@@ -1,0 +1,38 @@
+{
+ "steps_per_seed": 1500000,
+ "seeds": {
+  "0": {
+   "steps": 1500000,
+   "minutes": 5.7
+  },
+  "1": {
+   "steps": 1500000,
+   "minutes": 5.5
+  },
+  "2": {
+   "steps": 1500000,
+   "minutes": 5.8
+  }
+ },
+ "hyper": {
+  "n_envs": 8,
+  "n_steps": 480,
+  "batch": 480,
+  "epochs": 10,
+  "gamma": 0.99,
+  "lr": 0.0003,
+  "ent_coef": 0.01,
+  "net": [
+   64,
+   64
+  ]
+ },
+ "reward": {
+  "sla": 1.0,
+  "severity": 0.5,
+  "cost_per_usd": 100.0,
+  "pod": 0.002,
+  "action": 0.05,
+  "refused": 0.1
+ }
+}
