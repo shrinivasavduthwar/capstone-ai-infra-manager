@@ -102,6 +102,10 @@ PY
     for k in locust cycler; do
       kubectl -n loadgen get configmap capacity-results -o json | jq -r --arg k "$k.log" '.data[$k] // empty' > "results/${k}_${RUN}.log"
     done
+    # Runs without a capacity phase or a cycler (night3 trace, tests) leave empty outputs: drop them.
+    for f in "results/capacity_${RUN}.csv" "results/capacity_samples_${RUN}.csv" "results/cycler_${RUN}.log"; do
+      [[ -f "$f" && $(wc -c < "$f") -le 1 ]] && rm -f "$f" && echo "no $(basename "$f") for this run (empty, not kept)"
+    done
     # The ConfigMap keeps only the last 180k characters of big files: take the full Locust log
     # (Night 3: one "target" line per 15 s) from S3 when it is there.
     bucket=$(cd .. && .venv/bin/python -c 'from core.config import settings; print(settings.audit_bucket)')

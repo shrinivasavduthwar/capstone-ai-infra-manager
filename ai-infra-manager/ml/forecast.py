@@ -1,4 +1,7 @@
-"""Demand forecast 10 minutes ahead (40 steps of 15 s) from the last 30 minutes (120 steps).
+"""ARCHIVED (Night 2 result, not used live since 2026-11-18; the live forecaster is
+ml/forecast_night3.predict_live). Kept to reproduce day5_ml.md case 2.
+
+Demand forecast 10 minutes ahead (40 steps of 15 s) from the last 30 minutes (120 steps).
 
 Targets: request_rate (req/s) and cpu_cores (web pods). Models, all evaluated on the SAME test
 windows (night2 22:00-04:24, see ml/dataset.py):

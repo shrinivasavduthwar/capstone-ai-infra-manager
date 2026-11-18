@@ -90,6 +90,28 @@ choice for the decision agent on this kind of demand is seasonal naive (or the L
 seasonal input). Limit: 12 compressed days; the "days" are replayed in 60 min each, so this tests
 the method, not real-time daily operation.
 
+### Decision: the live forecaster (2026-11-18)
+
+On the test days **seasonal naive was slightly more accurate** (MAE 5.70 vs 6.91 req/s) and **both
+warned of 6/6 capacity crossings and 2/2 flash sales about 10 minutes ahead**. The agent uses the
+**Night 3 LSTM (time of day + seasonal input) live** because it matches seasonal naive on early
+warning and can take richer inputs (CPU, latency, time of day) as the system grows; seasonal
+naive is one setting away (`FORECASTER=seasonal_naive`). Live rules (`ml/forecast_night3.predict_live`):
+- needs **one compressed day of history** (240 samples) in Prometheus; with less, or stale data,
+  there is **no forecast** and the decision reasons say "reactive only";
+- the error margin is the per-step **validation** MAE (`night3_forecast_margins.json`; LSTM 2.3
+  req/s at 15 s to 8.5 at 10 min, seasonal naive 7.4-7.5); conservative demand = forecast peak -
+  that margin, used only if above current demand (as before);
+- measured 2026-11-18 on the idle cluster (0 req/s for the past hour): the LSTM still drew its
+  learned daily shape (70 req/s peak). So the forecast is refused when the past day's mean demand
+  is below 10 req/s (Night 3 trained on 17-302 req/s, daily means 112-135).
+The Night 2 LSTM (`ml/forecast.py`, case 2 below) is kept as an archived result only.
+
+**Day 8 planning:** experiments must replay **trace days the models have not seen** (Night 3 used
+2026-11-02..13; the raw file also has 11-14 and 11-15), and each run needs a **warm-up of one
+compressed day of history** before the measured part, so the forecaster has its seasonal input.
+Set `FORECAST_DAY_ORIGIN_EPOCH` to the replay's TRACE_START so time of day lines up.
+
 ## Case 2: Night 2 - random spikes, saturated server (the first Day 5 evaluation)
 
 ## Data

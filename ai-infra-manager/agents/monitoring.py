@@ -48,7 +48,7 @@ INFO_ONLY = ("cpu_cores", "request_rate", "memory_bytes", "net_rx_bytes", "net_t
              "replicas", "replicas_spec", "restarts", "worker_nodes", "ec2_server_cpu")
 
 
-FORECAST_KEYS = ("usable", "why", "made_at", "horizon_s", "rps_now", "rps_peak", "peak_in_s",
+FORECAST_KEYS = ("model", "usable", "why", "made_at", "horizon_s", "rps_now", "rps_peak", "peak_in_s",
                  "demand_peak_conservative", "val_mae_at_peak", "complete", "fresh")
 
 

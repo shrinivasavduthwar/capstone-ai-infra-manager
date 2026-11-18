@@ -50,7 +50,7 @@ class LoopState(TypedDict, total=False):
     state: dict
     cost_obs: dict
     security_obs: dict
-    forecast: dict | None          # ml.forecast.predict() (Day 5)
+    forecast: dict | None          # ml.forecast_night3.predict_live() (Night 3 model)
     anomaly: dict | None           # ml.anomaly.score() (Day 5)
     monitoring: AgentReport
     failure: AgentReport
@@ -92,10 +92,10 @@ def live_state(snapshot: dict) -> dict:
 def live_collectors() -> dict[str, Callable]:
     from agents.failure import collect_observation
     from core.metrics import get_current_metrics
-    from ml import anomaly, forecast                   # read-only: Prometheus + saved models
+    from ml import anomaly, forecast_night3            # read-only: Prometheus + saved models
     return {"snapshot": get_current_metrics, "observation": collect_observation, "demand": live_demand,
             "state": live_state, "cost": cost.collect, "security": security.collect,
-            "forecast": forecast.predict, "anomaly": anomaly.score}
+            "forecast": forecast_night3.predict_live, "anomaly": anomaly.score}
 
 
 # ---------------- the loop ----------------

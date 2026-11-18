@@ -271,10 +271,9 @@ Results: `experiments/results/day5_ml.md`. Models are git-ignored (`ml/models/*`
 - `ml/dataset.py`: the three collection runs labelled normal / overload_spike (Locust segments),
   saturated (served load, not offered); splits train (night1, overload1, night2 < 20:00),
   val (night2 20:00-22:00), test (night2 22:00-04:24).
-- `ml/forecast.py`: LSTM v2 predicts the change from the current value (v1 predicted absolute
-  values and lost to last-value). `predict()` reads the last 30 min from Prometheus; the
-  decision agent uses it only if usable (beat last-value on val, complete and fresh input), as
-  max(current demand, forecast peak - validation MAE). Early warning is weak (see day5_ml.md).
+- `ml/forecast.py` (ARCHIVED, Night 2): LSTM v2 predicts the change from the current value (v1
+  predicted absolute values and lost to last-value). On Night 2's random spikes early warning is
+  weak (see day5_ml.md case 2). No longer used live; see "Live forecaster" under Night 3.
 - `ml/anomaly.py`: Isolation Forest v2 + a range check learned from clean data; the range check
   does the detecting. Anomaly score is evidence in reasons only; it never triggers an action.
 - torch is the CPU-only wheel 2.15.0+cpu (reinstalled 2026-11-18: venv 5.7 GB -> 1.4 GB; Day 5 results
@@ -300,6 +299,12 @@ Results: `experiments/results/day5_ml.md`. Models are git-ignored (`ml/models/*`
   time of day + seasonal input 6.91 (best on val, 6.50 vs 7.44), last value 30.88, linear trend
   45.84. Both seasonal models warned of 6/6 capacity crossings ~10 min ahead and every flash sale
   9-10 min ahead; the non-seasonal baselines anticipated no flash sale. Details: day5_ml.md.
+- **Live forecaster = Night 3 LSTM** (`ml/forecast_night3.predict_live`, setting `forecaster`:
+  `lstm_night3` | `seasonal_naive`). Needs one compressed day (`forecast_day_seconds`, 3600) of
+  history, fresh data and a past-day mean >= 10 req/s; otherwise no forecast and the reasons say
+  "reactive only". Margin = per-step validation MAE (`night3_forecast_margins.json`). The Night 2
+  LSTM (`ml/forecast.py`) is archived. **Day 8:** replay unseen trace days, with one compressed day
+  of warm-up history before each run, and set `forecast_day_origin_epoch` to TRACE_START.
 - Locust `constant_throughput` pacing gave p95 ~0.4 s at 145 req/s (cause not identified);
   WAIT_MODE=throughput now uses random-phase 0.8-1.2 s pacing (p95 135 ms, same as think time).
 - finish_overload.sh removes workers with `core.actions ... --teardown` (audited, scale-down

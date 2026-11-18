@@ -92,15 +92,19 @@ class DecisionAgent:
 
     def forecast_demand(self, inp: dict, rps: float | None) -> tuple[float | None, str]:
         """Demand used for needed pods: max(current, conservative forecast peak) when the forecast
-        is usable (model beat last_value on validation, complete and fresh input). Conservative =
-        forecast peak over the next 10 min minus the validation MAE at that step."""
+        is usable (one compressed day of history, fresh, inside the trained range). Conservative =
+        forecast peak over the next 10 min minus the validation MAE at that step. Without a usable
+        forecast the agent scales on current demand only (reactive), and the reason says why."""
         fc = self.forecast_of(inp)
         if not fc:
-            return rps, "forecast: no data"
+            return rps, "forecast: no data (reactive only)"
         if not fc.get("usable"):
-            return rps, f"forecast not used ({fc.get('why') or 'not usable'})"
+            why = fc.get("why") or "not usable"
+            return rps, f"forecast not used: {why}" + ("" if "reactive" in why else " (reactive only)")
         peak, cons = fc.get("rps_peak"), fc.get("demand_peak_conservative")
-        head = (f"forecast (LSTM): peak {peak} req/s in {fc.get('peak_in_s')} s, minus its validation MAE "
+        label = {"lstm_night3": "LSTM, time of day + seasonal", "seasonal_naive": "seasonal naive"}.get(
+            fc.get("model"), fc.get("model") or "LSTM")
+        head = (f"forecast ({label}): peak {peak} req/s in {fc.get('peak_in_s')} s, minus its validation MAE "
                 f"{fc.get('val_mae_at_peak')} = {cons} req/s")
         if rps is None or cons is None or cons <= rps:
             return rps, head + " - not above current demand, so current demand is used"

@@ -25,6 +25,8 @@ inside the horizon? lead = how long before the start that first happens (and sta
 
     python -m ml.forecast_night3 select     # train + validation only; saves the chosen model
     python -m ml.forecast_night3 test       # the chosen model + baselines on test, ONCE
+    python -m ml.forecast_night3 margins    # per-step VALIDATION MAE (live error margin)
+    python -m ml.forecast_night3 predict [seasonal_naive]   # live forecast (used by the agent loop)
 """
 import json
 import sys
@@ -287,6 +289,97 @@ def test():
     show("TEST", res)
 
 
+# ---------------- live (used by the agent loop) ----------------
+
+MARGINS_JSON = ROOT / "experiments" / "results" / "night3_forecast_margins.json"
+MIN_DAY_MEAN_RPS = 10.0      # Night 3 training data: 17-302 req/s, daily means 112-135
+
+
+def margins():
+    """Per-step VALIDATION MAE of the chosen LSTM and of seasonal naive (no test data), used live
+    as the error margin: conservative demand = forecast peak - MAE at that step."""
+    df = load()
+    ck = torch.load(MODEL_PT, weights_only=False)
+    net = Net(ck["meta"]["seasonal"])
+    net.load_state_dict(ck["state"])
+    net.eval()
+    x, y, seas = windows(df, origins(df, "val"))
+    out = {"lstm_night3": np.abs(predict(net, ck["meta"], x, seas) - y).mean(0),
+           "seasonal_naive": np.abs(seas - y).mean(0)}
+    MARGINS_JSON.write_text(json.dumps({"split": "val (days 8-9)", "unit": "req/s",
+                                        **{k: [round(float(v), 3) for v in a] for k, a in out.items()}}, indent=1))
+    print({k: (round(float(a[0]), 2), round(float(a[-1]), 2)) for k, a in out.items()})
+
+
+def fetch_history(end, steps):
+    """Last `steps` samples (15 s) of the model inputs from Prometheus (read-only)."""
+    from datetime import timedelta
+    from core.metrics import QUERIES, _query_range
+    start = end - timedelta(seconds=15 * (steps - 1))
+    cols = {f: _query_range(QUERIES[f], start, end, 15) for f in BASE}
+    stamps = sorted(set().union(*cols.values()))
+    return pd.DataFrame([{"timestamp": t, **{f: cols[f].get(t) for f in BASE}} for t in stamps])
+
+
+def predict_live(now: datetime | None = None, fetch=fetch_history, model: str | None = None,
+                 loader=None) -> dict:
+    """Forecast the next 10 min from Prometheus. Needs ONE compressed day of history (240
+    samples): the seasonal input and seasonal naive use the value one day earlier. Less history
+    -> usable=False, why="... reactive only" (the decision agent then scales on current demand)."""
+    from core.config import settings
+    model = model or settings.forecaster
+    day_s, origin = settings.forecast_day_seconds, settings.forecast_day_origin_epoch
+    day = int(day_s // 15)
+    end = (now or datetime.now(timezone.utc)).replace(microsecond=0)
+    hist = fetch(end, day)
+    out = {"model": model, "made_at": end.isoformat(), "horizon_s": N_OUT * 15, "history_points": len(hist),
+           "history_needed": day}
+    vals = hist.dropna(subset=["request_rate"]) if len(hist) else hist
+    span = float(vals["timestamp"].iloc[-1] - vals["timestamp"].iloc[0]) if len(vals) > 1 else 0.0
+    if len(vals) < 0.95 * day or span < (day - 1) * 15 * 0.95:
+        return {**out, "usable": False,
+                "why": f"less than one compressed day of history ({len(vals)} of {day} samples, "
+                       f"{span / 60:.0f} of {day_s / 60:.0f} min): no forecast, reactive only"}
+    if end.timestamp() - float(vals["timestamp"].iloc[-1]) > 60:
+        return {**out, "usable": False, "why": "data not fresh: no forecast, reactive only"}
+    day_mean = float(vals["request_rate"].astype(float).mean())
+    if day_mean < MIN_DAY_MEAN_RPS:
+        # Night 3 trained on 17-302 req/s; on an idle hour the LSTM still draws its learned daily
+        # shape (measured 2026-11-18: 70 req/s peak forecast from 0 req/s) -> no forecast.
+        return {**out, "usable": False,
+                "why": f"past day's demand {day_mean:.1f} req/s is below the range the model was trained on "
+                       f"(>= {MIN_DAY_MEAN_RPS:g}): no forecast, reactive only"}
+    h = hist.sort_values("timestamp").tail(day).reset_index(drop=True)
+    h[BASE] = h[BASE].astype(float).ffill().bfill().fillna(0.0)    # e.g. no p95 when there is no traffic
+    h["p95_latency"] = h["p95_latency"].clip(upper=2.0)
+    pos = ((h["timestamp"] - origin) % day_s) / day_s
+    h["sin"], h["cos"] = np.sin(2 * np.pi * pos), np.cos(2 * np.pi * pos)
+    seas = h["request_rate"].to_numpy(np.float32)[:N_OUT][None, :]          # one day before t+1..t+40
+    x = h[FEATS].to_numpy(np.float32)[-N_IN:][None, :]
+    if model == "seasonal_naive":
+        pred = seas[0]
+    else:
+        net, meta = (loader or load_model)()
+        pred = predict(net, meta, x, seas)[0]
+    if not np.isfinite(pred).all():
+        return {**out, "usable": False, "why": "forecast not finite: no forecast, reactive only"}
+    m = json.loads(MARGINS_JSON.read_text())[model]
+    k = int(pred.argmax())
+    rps_now = float(x[0, -1, 0])
+    return {**out, "usable": True, "rps": [round(float(v), 2) for v in pred], "rps_now": round(rps_now, 2),
+            "rps_peak": round(float(pred[k]), 2), "peak_in_s": (k + 1) * 15, "val_mae_at_peak": m[k],
+            "demand_peak_conservative": round(max(0.0, float(pred[k]) - m[k]), 2),
+            "complete": True, "fresh": True}
+
+
+def load_model():
+    ck = torch.load(MODEL_PT, weights_only=False)
+    net = Net(ck["meta"]["seasonal"])
+    net.load_state_dict(ck["state"])
+    net.eval()
+    return net, ck["meta"]
+
+
 def show(title, res):
     print(f"== {title} ({res['_windows']} windows)")
     for name, r in res.items():
@@ -300,4 +393,9 @@ def show(title, res):
 
 
 if __name__ == "__main__":
-    {"select": select, "test": test}[sys.argv[1] if len(sys.argv) > 1 else "select"]()
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "select"
+    if cmd == "predict":
+        print(json.dumps({k: v for k, v in predict_live(model=sys.argv[2] if len(sys.argv) > 2 else None).items()
+                          if k != "rps"}, indent=1))
+    else:
+        {"select": select, "test": test, "margins": margins}[cmd]()

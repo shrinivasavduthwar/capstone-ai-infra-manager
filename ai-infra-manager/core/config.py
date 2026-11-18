@@ -40,6 +40,12 @@ class Settings(BaseSettings):
     max_pods: int = 10
     min_nodes: int = 0
     max_nodes: int = 2
+    # Live demand forecast (ml/forecast_night3.py). "lstm_night3" = LSTM with time of day + seasonal
+    # input (Night 3); "seasonal_naive" = the value one (compressed) day earlier. Needs one full day
+    # of history in Prometheus, otherwise there is no forecast (reactive scaling only).
+    forecaster: Literal["lstm_night3", "seasonal_naive"] = "lstm_night3"
+    forecast_day_seconds: int = 3600         # one compressed day (Night 3: 60 min)
+    forecast_day_origin_epoch: float = 0.0   # UTC epoch where a day starts (replays: TRACE_START)
     cooldown_seconds: int = 120              # recovery actions (rollback, restart_pod, replace_node)
     cooldown_scale_up_seconds: int = 45      # scale_pods up (core/cooldown.py has the rules)
     cooldown_scale_down_seconds: int = 240   # scale_pods down and scale_nodes -1
