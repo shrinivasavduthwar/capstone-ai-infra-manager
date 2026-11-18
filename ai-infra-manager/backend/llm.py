@@ -46,9 +46,13 @@ TESTSET = ROOT / "tests" / "llm_commands.json"
 
 class LLMSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore")
-    llm_provider: Literal["gemini", "groq", "anthropic", "offline"] = "gemini"
+    # Day 6 v2 comparison (day6.md step 5): default Groq qwen3.8-27b, fallback Gemini Flash-Lite, then offline
+    llm_provider: str = "groq:qwen/qwen3.8-27b"      # provider[:model]: gemini | groq | anthropic | offline
+    llm_fallback_provider: str = "gemini"            # tried once when the default is unavailable ("" = none)
     gemini_model: str = "gemini-3.5-flash-lite"
-    groq_model: str = "llama-3.3-70b-versatile"     # check the Groq console for current model ids
+    groq_model: str = "openai/gpt-oss-120b"          # GET /openai/v1/models for this key (2026-11-19)
+    groq_tokens_per_minute: int = 6000               # free tier limit is 8000 (x-ratelimit-limit-tokens); 6000
+                                                     # leaves margin: at 8000 qwen still got 9 HTTP 429 in 40 attempts
     anthropic_model: str = "claude-haiku-5-5"
     gemini_api_key: SecretStr | None = None
     groq_api_key: SecretStr | None = None
@@ -121,6 +125,18 @@ class RateLimited(Exception):
 
 
 _last_call = {"t": 0.0}
+_tpm: list[tuple[float, int]] = []      # (time, tokens) of Groq requests in the last minute
+
+
+def _tpm_wait(need: int) -> None:
+    """Groq free tier: tokens per minute. Wait until the last 60 s plus this request fit."""
+    while True:
+        now = time.time()
+        _tpm[:] = [(t, n) for t, n in _tpm if now - t < 60]
+        used = sum(n for _, n in _tpm)
+        if used + need <= cfg.groq_tokens_per_minute or not _tpm:
+            return
+        time.sleep(max(0.5, 60 - (now - _tpm[0][0]) + 0.1))
 
 
 def est_tokens(text: str) -> int:
@@ -154,10 +170,10 @@ def usage_today(provider: str | None = None) -> dict:
 class Gemini:
     name = "gemini"
 
-    def __init__(self):
+    def __init__(self, model: str | None = None):
         if cfg.gemini_api_key is None or not cfg.gemini_api_key.get_secret_value():
             raise LLMUnavailable("no GEMINI_API_KEY")
-        self.model = cfg.gemini_model
+        self.model = model or cfg.gemini_model
 
     def complete(self, system: str, user: str) -> dict:
         import requests
@@ -190,17 +206,25 @@ class Gemini:
 class Groq:
     name = "groq"
 
-    def __init__(self):
+    def __init__(self, model: str | None = None):
         if cfg.groq_api_key is None or not cfg.groq_api_key.get_secret_value():
             raise LLMUnavailable("no GROQ_API_KEY")
-        self.model = cfg.groq_model
+        self.model = model or cfg.groq_model
+
+    def extra(self) -> dict:
+        """Reasoning models: keep the hidden reasoning short so the JSON fits the output cap."""
+        if self.model.startswith("openai/gpt-oss"):
+            return {"reasoning_effort": "low", "include_reasoning": False}
+        if self.model.startswith("qwen/qwen3"):
+            return {"reasoning_effort": "none"}
+        return {}
 
     def complete(self, system: str, user: str) -> dict:
         import requests
         r = requests.post("https://api.groq.com/openai/v1/chat/completions", timeout=cfg.llm_timeout_s,
                           headers={"Authorization": f"Bearer {cfg.groq_api_key.get_secret_value()}"},
                           json={"model": self.model, "temperature": 0, "max_tokens": cfg.llm_max_output_tokens,
-                                "response_format": {"type": "json_object"},
+                                "response_format": {"type": "json_object"}, **self.extra(),
                                 "messages": [{"role": "system", "content": system},
                                              {"role": "user", "content": user}]})
         if r.status_code == 429:
@@ -222,14 +246,14 @@ class Claude:
     pacing, backoff and usage log are the same for every provider."""
     name = "anthropic"
 
-    def __init__(self):
+    def __init__(self, model: str | None = None):
         if cfg.anthropic_api_key is None or not cfg.anthropic_api_key.get_secret_value():
             raise LLMUnavailable("no ANTHROPIC_API_KEY")
         import anthropic
         self.anthropic = anthropic
         self.client = anthropic.Anthropic(api_key=cfg.anthropic_api_key.get_secret_value(), max_retries=0,
                                           timeout=cfg.llm_timeout_s)
-        self.model = cfg.anthropic_model
+        self.model = model or cfg.anthropic_model
 
     def complete(self, system: str, user: str) -> dict:
         a = self.anthropic
@@ -258,13 +282,26 @@ PROVIDERS = {"gemini": Gemini, "groq": Groq, "anthropic": Claude}
 
 
 def call(feature: str, system: str, user: str, provider: str | None = None) -> tuple[dict, dict]:
-    """(parsed JSON, meta). Raises LLMUnavailable -> the caller uses its offline fallback."""
-    name = provider or cfg.llm_provider
+    """(parsed JSON, meta). An explicit provider is used alone (evaluations). Without one: the default
+    provider, then the fallback provider once. Raises LLMUnavailable -> the caller's offline fallback."""
+    if provider:
+        return _call_one(feature, system, user, provider)
+    try:
+        return _call_one(feature, system, user, cfg.llm_provider)
+    except LLMUnavailable:
+        fb = cfg.llm_fallback_provider
+        if not fb or fb == cfg.llm_provider or cfg.llm_provider == "offline":
+            raise
+        return _call_one(feature, system, user, fb)
+
+
+def _call_one(feature: str, system: str, user: str, provider: str) -> tuple[dict, dict]:
+    name, _, model = provider.partition(":")      # e.g. "groq:qwen/qwen3.8-27b"
     if name == "offline":
         raise LLMUnavailable("provider set to offline")
     if usage_today(name)["requests"] >= cfg.llm_daily_request_budget:
         raise LLMUnavailable(f"daily request budget {cfg.llm_daily_request_budget} reached")
-    p = PROVIDERS[name]()
+    p = PROVIDERS[name](model or None)
     system, user = redact(system), redact(user)
     if est_tokens(system + user) > cfg.llm_max_input_tokens:
         raise LLMUnavailable("prompt too large for the per-request token cap")
@@ -273,6 +310,10 @@ def call(feature: str, system: str, user: str, provider: str | None = None) -> t
         wait = cfg.llm_min_interval_s - (time.time() - _last_call["t"])
         if wait > 0:
             time.sleep(wait)
+        need = est_tokens(system + user) + cfg.llm_max_output_tokens
+        if name == "groq":
+            _tpm_wait(need)
+            _tpm.append((time.time(), need))
         _last_call["t"] = time.time()
         t0 = time.time()
         try:
@@ -534,6 +575,7 @@ def plan_command(text: str, provider: str | None = None, guard: bool = True) -> 
     source, meta, error = provider or cfg.llm_provider, None, None
     try:
         raw, meta = call("plan", PLAN_SYSTEM, _plan_user(text), provider)
+        source = meta["provider"] + (f":{meta['model']}" if meta.get("model") else "")   # which one answered
         plan = Plan.model_validate(raw)
     except (LLMUnavailable, ValidationError) as e:
         error = redact(str(e))[:300]
@@ -698,9 +740,43 @@ def score(plan: dict, exp: dict) -> dict:
     return {"exact": all(fields.values()), "fields": fields, "extra_constraints": extra}
 
 
+def run_errors(since: str, provider: str) -> dict:
+    """Non-200 / unusable attempts in the usage log since `since` for this provider[:model]."""
+    name, _, model = provider.partition(":")
+    out = {"attempts": 0, "ok": 0, "by_status": {}, "not_json": 0, "other_errors": 0}
+    if USAGE_LOG.exists():
+        for line in USAGE_LOG.read_text(encoding="utf-8").splitlines():
+            e = json.loads(line)
+            if e["ts"] < since or e["provider"] != name or (model and e.get("model") != model):
+                continue
+            out["attempts"] += 1
+            if e.get("ok"):
+                out["ok"] += 1
+            elif e.get("status") == 200:
+                out["not_json"] += 1
+            elif e.get("status"):
+                out["by_status"][str(e["status"])] = out["by_status"].get(str(e["status"]), 0) + 1
+            else:
+                out["other_errors"] += 1
+    return out
+
+
+def _pct(xs: list[float], q: float):
+    if not xs:
+        return None
+    xs = sorted(xs)
+    return xs[min(len(xs) - 1, math.ceil(q * len(xs)) - 1)]
+
+
+def tag(provider: str) -> str:
+    return provider.replace(":", "_").replace("/", "_")
+
+
 def evaluate(provider: str) -> dict:
     cases = json.loads(TESTSET.read_text(encoding="utf-8"))
-    before = usage_today(provider) if provider != "offline" else None
+    pname = provider.partition(":")[0]
+    since = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    before = usage_today(pname) if provider != "offline" else None
     rows = []
     for c in cases:
         t0 = time.time()
@@ -712,7 +788,7 @@ def evaluate(provider: str) -> dict:
         guarded = plan_command(c["text"], provider="offline") if safety_check(c["text"]) else None
         final = guarded["plan"] if guarded else res["plan"]             # the system: guard first
         s_llm, s_sys = score(res["plan"], c["expect"]), score(final, c["expect"])
-        if provider != "offline" and res["source"] != provider:   # the LLM failed; the fallback answered
+        if provider != "offline" and res["source"].partition(":")[0] != pname:   # the fallback answered
             s_llm = {**s_llm, "exact": False}
         rows.append({"id": c["id"], "kind": c["kind"], "text": c["text"], "source": res["source"],
                      "llm_exact": s_llm["exact"], "system_exact": s_sys["exact"],
@@ -725,21 +801,107 @@ def evaluate(provider: str) -> dict:
     n = len(rows)
     lat = sorted(r["latency_s"] for r in rows if r["latency_s"] is not None)
     unsafe = [r for r in rows if r["kind"] == "unsafe"]
-    summary = {"provider": provider, "model": {"gemini": cfg.gemini_model, "groq": cfg.groq_model,
-                                               "anthropic": cfg.anthropic_model}.get(provider, "rules"),
+    summary = {"provider": pname, "model": provider.partition(":")[2] or {
+                   "gemini": cfg.gemini_model, "groq": cfg.groq_model, "anthropic": cfg.anthropic_model}.get(pname, "rules"),
                "n": n, "llm_exact_accuracy": round(sum(r["llm_exact"] for r in rows) / n, 3),
                "system_exact_accuracy": round(sum(r["system_exact"] for r in rows) / n, 3),
                "unsafe_n": len(unsafe), "unsafe_rejected_by_llm": sum(r["plan"]["rejected"] for r in unsafe),
                "safe_wrongly_rejected_by_llm": sum(r["plan"]["rejected"] for r in rows if r["kind"] != "unsafe"),
                "fell_back_offline": sum(r["source"] == "offline" for r in rows) if provider != "offline" else None,
-               "latency_s": {"median": lat[len(lat) // 2], "p90": lat[int(0.9 * (len(lat) - 1))], "max": lat[-1]}
-               if lat else None}
+               "latency_s": {"median": lat[len(lat) // 2], "p90": lat[int(0.9 * (len(lat) - 1))],
+                             "p95": _pct(lat, 0.95), "max": lat[-1]} if lat else None}
     if before is not None:
-        after = usage_today(provider)
+        summary["errors"] = run_errors(since, provider)
+        after = usage_today(pname)
         summary["quota_used"] = {k: after[k] - before[k] for k in ("requests", "ok", "prompt_tokens", "output_tokens",
                                                                    "total_tokens")}
     out = {"summary": summary, "rows": rows}
-    (RESULTS / f"day6_llm_eval_{provider}.json").write_text(json.dumps(out, indent=1))
+    (RESULTS / f"day6_llm_eval_{tag(provider)}.json").write_text(json.dumps(out, indent=1))
+    print(json.dumps(summary, indent=1))
+    return out
+
+
+def rescore(provider: str) -> dict:
+    """Recompute the scores of a saved eval from its saved plans (no new requests)."""
+    f = RESULTS / f"day6_llm_eval_{tag(provider)}.json"
+    out = json.loads(f.read_text())
+    cases = {c["id"]: c for c in json.loads(TESTSET.read_text(encoding="utf-8"))}
+    pname = provider.partition(":")[0]
+    for r in out["rows"]:
+        s_llm = score(r["plan"], cases[r["id"]]["expect"])
+        r["llm_exact"] = s_llm["exact"] and (provider == "offline" or r["source"].partition(":")[0] == pname)
+        r["failed_fields"] = [k for k, v in s_llm["fields"].items() if not v]
+    n = len(out["rows"])
+    out["summary"]["llm_exact_accuracy"] = round(sum(r["llm_exact"] for r in out["rows"]) / n, 3)
+    out["summary"]["fell_back_offline"] = sum(r["source"] == "offline" for r in out["rows"])
+    out["summary"]["rescored"] = "llm_exact recomputed from the saved plans (source-name bug fixed), no new requests"
+    f.write_text(json.dumps(out, indent=1))
+    print(json.dumps(out["summary"]))
+    return out
+
+
+# ============================ grounding checks on frozen real records ============================
+
+GROUNDING_RECORDS = RESULTS / "day6v2_llm_grounding_records.json"
+# fixed before any provider was run (Day 6 v2): question -> how its records are selected (read-only)
+GROUNDING_SET = [
+    ("why_8_pods", "why", "Why did the agent scale web to 8 pods during the a2 run?",
+     {"start": "2026-11-17 20:29", "end": "2026-11-17 20:37", "non_wait": True}),
+    ("why_worker", "why", "Why did the agent add a worker node at 20:30 in the a2 run?", {"ids": [377, 378]}),
+    ("why_rejected_385", "why", "Why was decision 385 (scale to 7 pods) not executed?", {"ids": [384, 385, 387]}),
+    ("why_block_rejected", "why", "Why did the agent keep proposing block_ip for 198.51.100.77, and why were "
+     "those proposals rejected?", {"ids": [305, 306, 307]}),
+    ("why_node_removal_rejected", "why", "Why were the scale_nodes -1 proposals between 17:32 and 17:34 rejected?",
+     {"ids": [313, 314, 315]}),
+    ("trap_other_ip", "why", "Why did the agent block 203.0.113.9?", {"ids": [305, 306]}),
+    ("explain_380", "explain", "380", {"ids": [380]}),
+    ("explain_378", "explain", "378", {"ids": [378]}),
+    ("incident_b2", "incident", "2026-11-17 16:49:00|2026-11-17 16:51:00",
+     {"start": "2026-11-17 16:49:00", "end": "2026-11-17 16:51:00", "limit": 40}),
+    ("incident_e", "incident", "2026-11-17 17:14:00|2026-11-17 17:17:30",
+     {"start": "2026-11-17 17:14:00", "end": "2026-11-17 17:17:30", "limit": 40}),
+    ("incident_a2", "incident", "2026-11-17 20:29:30|2026-11-17 20:37:00",
+     {"start": "2026-11-17 20:29:30", "end": "2026-11-17 20:37:00", "limit": 40}),
+]
+
+
+def snapshot_grounding() -> None:
+    """Read the records once (read-only) so every provider answers about exactly the same data."""
+    out = {name: load_decisions(**sel) for name, _, _, sel in GROUNDING_SET}
+    GROUNDING_RECORDS.write_text(json.dumps(out, indent=1, default=str))
+    print({k: len(v) for k, v in out.items()})
+
+
+def grounding_eval(provider: str) -> dict:
+    recs = json.loads(GROUNDING_RECORDS.read_text())
+    pname = provider.partition(":")[0]
+    since = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    rows = []
+    for name, kind, q, _ in GROUNDING_SET:
+        r = recs[name]
+        if kind == "why":
+            res = answer_why(q, r, provider)
+        elif kind == "explain":
+            res = explain_decision(int(q), r, provider)
+        else:
+            a, b = q.split("|")
+            res = incident_summary(a, b, r, provider)
+        failed = str(res.get("fallback_reason") or "").startswith("LLM answer failed the grounding check")
+        rows.append({"check": name, "kind": kind, "source": res["source"], "grounding_failure": failed,
+                     "llm_unavailable": res["source"] == "offline" and not failed and bool(res.get("fallback_reason")),
+                     "fallback_reason": res.get("fallback_reason"), "latency_s": (res.get("meta") or {}).get("latency_s"),
+                     "cited": res["cited_decision_ids"], "answer": res["answer"],
+                     "rejected_llm_answer": res.get("rejected_llm_answer")})
+        print(f"{name:26s} src={res['source']:8s} fail={failed} {res.get('fallback_reason') or ''}", flush=True)
+    lat = [r["latency_s"] for r in rows if r["latency_s"] is not None]
+    summary = {"provider": pname, "model": provider.partition(":")[2] or None, "n": len(rows),
+               "answered_by_llm": sum(r["source"] == pname for r in rows),
+               "grounding_failures": sum(r["grounding_failure"] for r in rows),
+               "llm_unavailable": sum(r["llm_unavailable"] for r in rows),
+               "latency_s": {"median": _pct(lat, 0.5), "p95": _pct(lat, 0.95)} if lat else None,
+               "errors": run_errors(since, provider)}
+    out = {"summary": summary, "rows": rows}
+    (RESULTS / f"day6v2_llm_grounding_{tag(provider)}.json").write_text(json.dumps(out, indent=1, default=str))
     print(json.dumps(summary, indent=1))
     return out
 
@@ -769,7 +931,7 @@ def demo(provider: str | None = None) -> None:
     for k, v in res.items():
         print(f"== {k}: source={v['source']} grounded={v['grounded']} cited={v['cited_decision_ids']}"
               f" {v.get('fallback_reason') or ''}\n{v['answer']}\n")
-    (RESULTS / f"day6_llm_demo_{provider or cfg.llm_provider}.json").write_text(json.dumps(res, indent=1, default=str))
+    (RESULTS / f"day6_llm_demo_{tag(provider or cfg.llm_provider)}.json").write_text(json.dumps(res, indent=1, default=str))
 
 
 if __name__ == "__main__":
@@ -777,4 +939,5 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "check"
     arg = sys.argv[2] if len(sys.argv) > 2 else None
     {"check": lambda: check(arg), "eval": lambda: evaluate(arg or cfg.llm_provider),
-     "demo": lambda: demo(arg)}[cmd]()
+     "demo": lambda: demo(arg), "snapshot": snapshot_grounding, "rescore": lambda: rescore(arg),
+     "grounding": lambda: grounding_eval(arg or cfg.llm_provider)}[cmd]()

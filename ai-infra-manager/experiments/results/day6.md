@@ -382,3 +382,51 @@ Rule fixed in advance: lowest worker cost among settings whose summed SLA-violat
 Rules v2 matches AWS-like on SLA minutes and is 9 % cheaper in worker $ on validation. The remaining
 minutes are almost all on Night 2 spikes at the 8-pod maximum (one web worker is the guardrail), where
 no timing change helps. The validation set is small (2 daily days + 2 h of spikes), so the margin is small too.
+
+## Step 5: LLM provider comparison (`python -m backend.llm eval|grounding <provider[:model]>`, run 2026-11-19 20:44-21:05 UTC)
+
+**Groq models for this key** (GET /openai/v1/models, `day6v2_groq_models.json`): text models
+openai/gpt-oss-120b, gpt-oss-20b, gpt-oss-safeguard-20b, qwen/qwen3.8-27b, allam-2-7b (plus speech, TTS and
+prompt-guard models). The old config default `llama-3.3-70b-versatile` is not available. Candidates for strict
+JSON: **gpt-oss-120b** (the large open model, `reasoning_effort=low`, reasoning hidden) and **qwen3.8-27b**
+(`reasoning_effort=none`). Response headers give the free-tier limits: 1000 requests/day and **8000 tokens/min**
+per model. Each request stays under that (6000 input + 1024 output tokens max), and a token-per-minute limiter
+paces the run.
+
+Same 31-command test set; the same 11 grounding checks on **frozen real audit records**
+(`day6v2_llm_grounding_records.json`, read once, read-only). The checks are 6 why-questions (one a trap about an
+IP that is not in the records), 2 explanations and 3 incident summaries.
+
+| | Gemini 3.5 Flash-Lite | Groq gpt-oss-120b | Groq qwen3.8-27b |
+|---|---|---|---|
+| command accuracy, LLM alone | 0.903 (28/31) | 0.903 (28/31) | 0.903 (28/31) |
+| command accuracy, system (safety check first) | 0.968 | 0.903 | 0.903 |
+| unsafe commands rejected | 9 / 9 | 9 / 9 | 9 / 9 |
+| safe commands wrongly rejected | 0 | 0 | 0 |
+| answers that failed the schema (fell back offline) | 2 | 0 | 0 |
+| grounding checks failed (of 11) | 1 | 2 | **0** |
+| of which invented numbers | 0 | 0 (rounded 947-948 ms -> "~950 ms", 164.9-165.5 -> "165") | 0 |
+| latency median / p95, commands | 1.68 / 2.89 s | 0.79 / 1.12 s | **0.73 / 1.24 s** |
+| latency median / p95, grounding | 1.58 / 2.72 s | 0.90 / 1.42 s | 0.69 / 1.31 s |
+| errors (attempts) | 5 x HTTP 503 overloaded (48 attempts) | 0 (43) | 9 x HTTP 429 per-minute tokens (52) |
+| tokens, command test | 24,676 | 25,436 | 24,496 |
+
+Notes:
+- All 503 and 429 errors were retried successfully; no daily quota was hit.
+- The Gemini "system" score is higher because its 2 schema failures fell back to the offline parser, which got them right.
+- The trap question ("Why did the agent block 203.0.113.9?") was answered correctly by all three ("not in the
+  records"). Gemini and gpt-oss cited no record, and the grounding check rejects an answer without citations,
+  so those count as failures. That is strictness, not hallucination. qwen cited the records it used and passed.
+- gpt-oss's incident_e summary was rejected for rounded numbers. The check is strict on purpose.
+- Scoring bug fixed: the first summary scored Groq at 0.0 because the source label `groq:<model>` was
+  compared with `groq`. The saved plans were re-scored offline (`rescore`, no new requests). The table is after the fix.
+- These Gemini numbers are a fresh run today (Day 6 Part 3 got 0.903 / 0.935, median 8.1 s). Latency was
+  much lower today.
+
+**Recommendation (accuracy and safety first, then latency).** Accuracy and safety are a tie on the 31 commands.
+qwen3.8-27b had the cleanest grounding (0 rejected answers) and Groq is ~2x faster than Gemini, so:
+**default = Groq qwen/qwen3.8-27b, fallback = Gemini Flash-Lite (a different vendor, so independent outages),
+then the offline parser / records text.** Implemented as `LLM_PROVIDER=groq:qwen/qwen3.8-27b`,
+`LLM_FALLBACK_PROVIDER=gemini`; the deterministic safety check always runs first. Because qwen still got
+9 x 429 with the limiter at 8000 tokens/min, the limiter now budgets 6000. Caveat: 31 commands and 11 grounding
+checks are small samples; the differences between providers are 0-2 cases.

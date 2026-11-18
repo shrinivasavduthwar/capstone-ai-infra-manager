@@ -1,0 +1,194 @@
+{
+ "summary": {
+  "provider": "groq",
+  "model": "openai/gpt-oss-120b",
+  "n": 11,
+  "answered_by_llm": 9,
+  "grounding_failures": 2,
+  "llm_unavailable": 0,
+  "latency_s": {
+   "median": 0.9,
+   "p95": 1.42
+  },
+  "errors": {
+   "attempts": 12,
+   "ok": 12,
+   "by_status": {},
+   "not_json": 0,
+   "other_errors": 0
+  }
+ },
+ "rows": [
+  {
+   "check": "why_8_pods",
+   "kind": "why",
+   "source": "groq",
+   "grounding_failure": false,
+   "llm_unavailable": false,
+   "fallback_reason": null,
+   "latency_s": 1.08,
+   "cited": [
+    389
+   ],
+   "answer": "The agent increased the web service to 8 pods because demand rose to 248.8\u202freq/s (20% above the 5\u2011minute average) and with 7 pods each handling about 36.4\u202freq/s the required capacity was 7 pods, but the nodes can run up to 8 pods (total planned 291.2\u202freq/s). Scaling to 8 pods met the demand without extra cost or disruption.",
+   "rejected_llm_answer": null
+  },
+  {
+   "check": "why_worker",
+   "kind": "why",
+   "source": "groq",
+   "grounding_failure": false,
+   "llm_unavailable": false,
+   "fallback_reason": null,
+   "latency_s": 1.08,
+   "cited": [
+    378
+   ],
+   "answer": "The agent added a worker node because demand rose to 123.4\u202freq/s (40% above 5\u2011min average) and p95 latency hit the warning level, meaning the workload required 5 pods but the existing nodes could only host 4. Adding a worker provides capacity for the extra pod.",
+   "rejected_llm_answer": null
+  },
+  {
+   "check": "why_rejected_385",
+   "kind": "why",
+   "source": "groq",
+   "grounding_failure": false,
+   "llm_unavailable": false,
+   "fallback_reason": null,
+   "latency_s": 0.78,
+   "cited": [
+    385
+   ],
+   "answer": "Decision 385 was rejected because a cooldown period for scaling pods was still in effect \u2013 14 seconds remained of the required 45\u2011second cooldown.",
+   "rejected_llm_answer": null
+  },
+  {
+   "check": "why_block_rejected",
+   "kind": "why",
+   "source": "groq",
+   "grounding_failure": false,
+   "llm_unavailable": false,
+   "fallback_reason": null,
+   "latency_s": 0.68,
+   "cited": [
+    305,
+    306,
+    307
+   ],
+   "answer": "The agent repeatedly suggested block_ip for 198.51.100.77 because its autonomous logic detected a brute\u2011force attack (300 failed logins in 10\u202fmin, 100% failure ratio, Prometheus counters >=\u202f44) and recommended a 30\u2011minute block (ids 305, 306, 307). Each proposal was rejected because the IP was already blocked until 2026\u201111\u201117T17:52:42Z, so a new block was unnecessary (ids 305, 306, 307).",
+   "rejected_llm_answer": null
+  },
+  {
+   "check": "why_node_removal_rejected",
+   "kind": "why",
+   "source": "groq",
+   "grounding_failure": false,
+   "llm_unavailable": false,
+   "fallback_reason": null,
+   "latency_s": 0.78,
+   "cited": [
+    313,
+    314,
+    315
+   ],
+   "answer": "All three scale\u2011down proposals were rejected because the target instance i-09960e6f573b1c3f0 is marked as the load\u2011generator node (capstone/loadgen=true) and the system never removes or replaces such nodes.",
+   "rejected_llm_answer": null
+  },
+  {
+   "check": "trap_other_ip",
+   "kind": "why",
+   "source": "offline",
+   "grounding_failure": true,
+   "llm_unavailable": false,
+   "fallback_reason": "LLM answer failed the grounding check: no decision cited",
+   "latency_s": 0.89,
+   "cited": [
+    305,
+    306
+   ],
+   "answer": "Decision #305 at 2026-11-17 17:28:38 UTC: block_ip {\"ip\": \"198.51.100.77\", \"ttl_minutes\": 30} (executed: rejected, 198.51.100.77 is already blocked until 2026-11-17T17:52:42+00:00). Reasons: brute-force from 198.51.100.77: 300 failed logins in 10 min (app logs, exact), 100% failure ratio; Prometheus shows >= 44 (lower bound, counters reset on pod replacement), 0.00/s now; block 198.51.100.77 for 30 min (auto-expires); disruption: none for others; requests from that IP get 403; forecast: not available until Day 5; digital twin: not available until Day 6 Decision #306 at 2026-11-17 17:29:08 UTC: block_ip {\"ip\": \"198.51.100.77\", \"ttl_minutes\": 30} (executed: rejected, 198.51.100.77 is already blocked until 2026-11-17T17:52:42+00:00). Reasons: brute-force from 198.51.100.77: 300 failed logins in 10 min (app logs, exact), 100% failure ratio; Prometheus shows >= 44 (lower bound, counters reset on pod replacement), 0.00/s now; block 198.51.100.77 for 30 min (auto-expires); disruption: none for others; requests from that IP get 403; forecast: not available until Day 5; digital twin: not available until Day 6",
+   "rejected_llm_answer": "The records do not contain any decision about blocking IP 203.0.113.9, so the reason cannot be determined from the provided data."
+  },
+  {
+   "check": "explain_380",
+   "kind": "explain",
+   "source": "groq",
+   "grounding_failure": false,
+   "llm_unavailable": false,
+   "fallback_reason": null,
+   "latency_s": 0.69,
+   "cited": [
+    380
+   ],
+   "answer": "Decision 380 increased the number of web pods from 4 to 5. It did this because current demand was 152.1\u202freq/s (37\u202f% above the 5\u2011minute average), requiring about 5 pods to handle the load, and the existing nodes had capacity for the extra pod without extra cost. The scaling was executed autonomously with no disruption.",
+   "rejected_llm_answer": null
+  },
+  {
+   "check": "explain_378",
+   "kind": "explain",
+   "source": "groq",
+   "grounding_failure": false,
+   "llm_unavailable": false,
+   "fallback_reason": null,
+   "latency_s": 1.1,
+   "cited": [
+    378
+   ],
+   "answer": "It added one worker node (increasing the Auto Scaling Group desired size from 1 to 2) to handle higher request demand and elevated latency. The demand rose 40% to 123.4\u202freq/s, p95 latency hit the warning threshold, and the current nodes could only run 4 pods, but 5 pods were needed. Adding a node lets the extra pod run, with no disruption and a cost increase of $0.09229 per hour.",
+   "rejected_llm_answer": null
+  },
+  {
+   "check": "incident_b2",
+   "kind": "incident",
+   "source": "groq",
+   "grounding_failure": false,
+   "llm_unavailable": false,
+   "fallback_reason": null,
+   "latency_s": 0.9,
+   "cited": [
+    231
+   ],
+   "answer": "At 2026-11-17 16:49:33 UTC the autonomous manager detected that pod web-796bd8644c-kkz8k was in CrashLoopBackOff after a recent image change to shrinivas02/web:v2-broken (revision 25). It decided to roll back to the previous safe image (revision 24, shrinivas02/web:v1.1) and executed a rollback action. The rollback completed successfully, restoring the pods to the prior revision. No further records are present for the interval, so the outcome is a successful rollback to the stable version.",
+   "rejected_llm_answer": null
+  },
+  {
+   "check": "incident_e",
+   "kind": "incident",
+   "source": "offline",
+   "grounding_failure": true,
+   "llm_unavailable": false,
+   "fallback_reason": "LLM answer failed the grounding check: numbers not in the records: ['950', '165']",
+   "latency_s": 1.21,
+   "cited": [
+    279,
+    280,
+    281,
+    282,
+    283,
+    284,
+    285
+   ],
+   "answer": "7 decisions between 2026-11-17 17:14:00 and 2026-11-17 17:17:30; non-wait: #279 17:14:29 scale_pods {\"replicas\": 6} -> rejected; #280 17:14:59 replace_node {\"instance_id\": \"i-0e95623aaf0cf8b11\"} -> rejected; #281 17:15:29 replace_node {\"instance_id\": \"i-0e95623aaf0cf8b11\"} -> success; #282 17:15:59 replace_node {\"instance_id\": \"i-0e95623aaf0cf8b11\"} -> rejected; #283 17:16:29 scale_pods {\"replicas\": 6} -> rejected; #284 17:16:58 scale_pods {\"replicas\": 6} -> rejected; #285 17:17:29 scale_pods {\"replicas\": 6} -> rejected",
+   "rejected_llm_answer": "At 17:14:55 UTC the system detected node i-0e95623aaf0cf8b11 became NotReady (NodeStatusUnknown) and also saw high request latency (p95 ~950\u202fms) and demand around 165\u202freq/s. The autonomous manager first tried to scale pods to 6 at 17:14:29 (id\u202f279) but the request was rejected because a 120\u2011second cooldown was still in effect. It then attempted to replace the unhealthy node at 17:14:59 (id\u202f280) and again at 17:15:29 (id\u202f281). The second attempt succeeded, terminating the bad instance and letting the ASG launch a fresh worker (id\u202f281 success). A further replace attempt at 17:15:59 (id\u202f282) was rejected due to cooldown. The manager kept trying to scale pods to 6 at 17:16:29 (id\u202f283), 17:16:58 (id\u202f284) and 17:17:29 (id\u202f285), all rejected because the cooldown period had not yet elapsed. The final attempt had only 2\u202fseconds left on the cooldown. Outcome: the node was successfully replaced, but no additional pod was added during the interval because all scaling actions were blocked by the cooldown timer."
+  },
+  {
+   "check": "incident_a2",
+   "kind": "incident",
+   "source": "groq",
+   "grounding_failure": false,
+   "llm_unavailable": false,
+   "fallback_reason": null,
+   "latency_s": 1.42,
+   "cited": [
+    377,
+    378,
+    380,
+    384,
+    385,
+    387,
+    389
+   ],
+   "answer": "At 20:30:18 the manager detected a demand spike to 119.8\u202freq/s (56% above 5\u2011min average) and p95\u202f297\u202fms, so it scaled web pods from 3 to 4 (id\u202f377). At 20:30:48 it saw demand 123.4\u202freq/s and p95\u202f334\u202fms, prompting a node scale\u2011out (+1 worker) (id\u202f378). With the new node, demand rose to 152.1\u202freq/s at 20:31:48, so pods were increased to 5 (id\u202f380). At 20:33:48 demand hit 193.5\u202freq/s, leading to pods 6 (id\u202f384). At 20:34:18 demand was 203.3\u202freq/s but a pod\u2011scale cooldown blocked the move to 7 (id\u202f385, rejected). One minute later, at 20:35:18 demand rose to 226.3\u202freq/s and the cooldown cleared, so pods were scaled to 7 (id\u202f387). Finally at 20:36:18 demand reached 248.8\u202freq/s, and pods were scaled to 8 (id\u202f389). The outcome was a successful scaling to 8 web replicas with no disruption.",
+   "rejected_llm_answer": null
+  }
+ ]
+}
