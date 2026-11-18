@@ -85,3 +85,47 @@ def test_decision_reasons_include_twin(fixed):
     line = next(r for r in d.reasons if r.startswith("digital twin"))
     assert "wait:" in line and "scale_pods replicas=4" in line
     assert d.simulated and len(d.simulated["what_if"]) == 2
+
+
+# ---- twin v2 (transient terms) ----
+OFF = {"k_ramp": 0, "lag": 0, "warm_cap": 1.0, "warm_s": 30, "conn_life_s": 0}
+
+
+def test_v2_with_terms_off_matches_v1(fixed):
+    a, b = sim(fixed, pods_server=3), sim(fixed, pods_server=3, transient=OFF)
+    for d in (40, 80, 120, 160):
+        assert b.step(d)["p95"] == pytest.approx(a.step(d)["p95"], rel=1e-9)
+    a.apply("scale_pods", {"replicas": 4})
+    b.apply("scale_pods", {"replicas": 4})
+    assert b.step(170)["p95"] == pytest.approx(a.step(170)["p95"], rel=1e-9)
+
+
+def test_v2_keepalive_connections_stay_on_old_pods(fixed):
+    keep = {**OFF, "conn_life_s": None}                  # Day 4 run a: no reconnects
+    s = sim(fixed, pods_server=2, transient=keep)
+    s.seed_demand(100)
+    s.step(100)
+    s.apply("scale_pods", {"replicas": 4})
+    s.step(100)                                          # flat demand: no new connections
+    shares = sorted(p[2] for p in s.pods)
+    assert shares[0] == pytest.approx(0.0) and shares[-1] == pytest.approx(0.5)
+    fresh = sim(fixed, pods_server=2, transient={**keep, "conn_life_s": 20})
+    fresh.seed_demand(100)
+    fresh.step(100)
+    fresh.apply("scale_pods", {"replicas": 4})
+    fresh.step(100)
+    fresh.step(100)
+    assert max(p[2] for p in fresh.pods) < 0.3          # reconnecting clients rebalance within ~1 min
+    assert s.p95_at(100) > fresh.p95_at(100)
+
+
+def test_v2_ramp_and_lag_raise_p95(fixed):
+    base = sim(fixed, pods_server=3, transient=OFF)
+    ramp = sim(fixed, pods_server=3, transient={**OFF, "k_ramp": 3})
+    for x in (base, ramp):
+        x.seed_demand(100)
+    assert ramp.step(130)["p95"] > base.step(130)["p95"]
+    lag = sim(fixed, pods_server=3, transient={**OFF, "lag": 1.0})
+    lag.seed_demand(150)
+    hi = lag.step(150)["p95"]
+    assert lag.step(40)["p95"] == pytest.approx(hi)       # the 1-min window still holds the slow requests

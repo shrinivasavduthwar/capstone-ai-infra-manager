@@ -34,6 +34,7 @@ Cost: worker $/h from the Pricing API cache (instance + public IPv4 + 20 GB gp3)
     python -m ml.twin fit        # fit both on train, choose on val, test once -> ml/models/twin.json
     python -m ml.twin replay     # replay the Day 4 live actions: predicted vs measured
     python -m ml.twin demo       # simulate() what-ifs for one example state
+    python -m ml.twin fit_v2     # twin v2: calibrate transient terms on Day 4 run a, check on a2
 """
 import json
 import math
@@ -415,7 +416,7 @@ class TwinSim:
     rebalance running pods. Cooldowns and guardrails as in core/cooldown.py and config."""
 
     def __init__(self, pods_server=3, pods_worker=0, workers=0, joining=0, t=0.0, max_workers=1,
-                 cooldowns=True, regime=1, usd_per_hour=None, twin=None):
+                 cooldowns=True, regime=1, usd_per_hour=None, twin=None, transient: dict | None = None):
         from core.config import settings
         self.s = settings
         self.model, self.sigma, self.params, self.delays = twin or load()
@@ -426,9 +427,15 @@ class TwinSim:
         self.usd_h = usd_per_hour if usd_per_hour is not None else (worker_usd_per_hour() or 0.0)
         self.workers = [{"ready_at": t, "since": t} for _ in range(workers)]
         self.workers += [{"ready_at": t + self.delays["node_s"] / 2, "since": t} for _ in range(joining)]
-        self.pods = [[0, t] for _ in range(pods_server)] + [[1, t] for _ in range(pods_worker if workers else 0)]
+        self.pods = [[0, t - 3600, 0.0] for _ in range(pods_server)] +                     [[1, t - 3600, 0.0] for _ in range(pods_worker if workers else 0)]
+        for p in self.pods:      # [node, ready_at, connection share]; start evenly balanced
+            p[2] = 1.0 / len(self.pods)
         self.last = {}           # action -> time of last success
         self.cost_usd = 0.0
+        self.tr = transient      # None = twin v1 (even split, no transient terms)
+        self.d_prev = None
+        self.d_hist = []         # (t, demand) of the last ~30 s: ramp term and new connections
+        self.raw_hist = []       # (t, raw p95) for the 1-min window lag
 
     # ---- state ----
     @property
@@ -443,7 +450,7 @@ class TwinSim:
         t = self.t if t is None else t
         out = [0] * (1 + max(1, len(self.workers)))
         ok = set(self.nodes_ready(t))
-        for n, r in self.pods:
+        for n, r, _ in self.pods:
             if not ready_only or (r <= t and n in ok):
                 out[n] += 1
         return out
@@ -489,7 +496,7 @@ class TwinSim:
                 cand = self.nodes_ready()
                 node = min(cand, key=lambda k: (counts[k], -k))
                 delay = self.delays["pod_server_s"] if node == 0 else self.delays["pod_worker_s"]
-                self.pods.append([node, self.t + delay])
+                self.pods.append([node, self.t + delay, 0.0])
             while self.spec > n:
                 counts = self.pods_by_node(ready_only=False)
                 node = max(range(len(counts)), key=lambda k: (counts[k], k))
@@ -509,12 +516,15 @@ class TwinSim:
             for _ in moved:   # drained pods are recreated on the remaining nodes (spec unchanged)
                 counts = self.pods_by_node(ready_only=False)
                 node = min(self.nodes_ready(), key=lambda j: (counts[j], -j))
-                self.pods.append([node, self.t + (self.delays["pod_server_s"] if node == 0 else self.delays["pod_worker_s"])])
+                self.pods.append([node, self.t + (self.delays["pod_server_s"] if node == 0 else
+                                                  self.delays["pod_worker_s"]), 0.0])
         self.last[action] = self.t
         return "success"
 
     # ---- time ----
     def p95_at(self, demand: float, t=None) -> float:
+        if self.tr is not None:
+            return self._pod_p95(demand, t)
         pbn = self.pods_by_node(t)
         p = np.array([pbn if isinstance(self.model, Queueing) else [pbn[0], sum(pbn[1:])]], float)
         return float(self.model.predict([demand], p, [self.regime])[0])
@@ -524,9 +534,80 @@ class TwinSim:
             return None
         return self.model.capacity_rps(self.pods_by_node(t), self.regime)
 
+    # ---- twin v2: transient terms ----
+    def _ready_pods(self, t=None):
+        t = self.t if t is None else t
+        ok = set(self.nodes_ready(t))
+        return [p for p in self.pods if p[1] <= t and p[0] in ok]
+
+    def _pod_p95(self, demand: float, t=None, ramp: float = 0.0) -> float:
+        """Per-pod queueing with each pod's connection share; a pod's node is shared by up to
+        NODE_MAX_PODS pods; a pod Ready for less than warm_s runs at warm_cap of its capacity.
+        Overall p95 = the slowest pods that together carry >= MIN_SHARE of the traffic."""
+        t = self.t if t is None else t
+        ready = self._ready_pods(t)
+        if not ready:
+            return P95_CAP
+        th = self.model.theta
+        c, b0 = (th[1], th[3]) if self.regime == 1 else (th[0], th[2])
+        b1, umax = th[4], th[5]
+        tr = self.tr
+        n_node = {}
+        for p in ready:
+            n_node[p[0]] = n_node.get(p[0], 0) + 1
+        tot = sum(p[2] for p in ready) or 1.0
+        de = demand + tr["k_ramp"] * max(0.0, ramp)
+        lat = []
+        for p in ready:
+            age = t - p[1]
+            wf = tr["warm_cap"] + (1 - tr["warm_cap"]) * min(1.0, age / tr["warm_s"]) if tr["warm_s"] > 0 else 1.0
+            rho = de * (p[2] / tot) / (c * wf) * max(1.0, n_node[p[0]] / NODE_MAX_PODS)
+            u = min(rho, umax)
+            lat.append((b0 + b1 * u / (1 - u), p[2] / tot))
+        lat.sort(reverse=True)
+        cum = 0.0
+        for v, sh in lat:
+            cum += sh
+            if cum >= MIN_SHARE:
+                return min(v, P95_CAP)
+        return min(lat[0][0], P95_CAP)
+
+    def _rebalance(self, demand: float, prev: float, dt: float) -> None:
+        """Connection-level balancing (Day 4 finding 1): new connections (new users, and reconnects
+        after conn_life_s) spread evenly over the Ready pods; old ones stay where they are; the
+        connections of removed / not-Ready pods reconnect evenly."""
+        ready = self._ready_pods()
+        for p in self.pods:
+            if not (p[1] <= self.t and p[0] in set(self.nodes_ready())):
+                p[2] = 0.0
+        if not ready:
+            return
+        g = max(0.0, demand - prev) / demand if demand > 0 else 0.0
+        life = self.tr["conn_life_s"]
+        keep = (1 - g) * (math.exp(-dt / life) if life else 1.0) if life != 0 else 0.0
+        a = sum(p[2] for p in ready)
+        share_new = (1 - keep * a) / len(ready)
+        for p in ready:
+            p[2] = keep * p[2] + share_new
+
+    def seed_demand(self, demand: float) -> None:
+        self.d_hist = [(self.t, demand)]
+
     def step(self, demand: float, dt: float = 30.0) -> dict:
         self.t += dt
-        p95 = self.p95_at(demand)
+        if self.tr is not None:
+            win = self.t - 30.0 - dt / 2          # the 1-min Prometheus window lags ~30 s
+            self.d_hist = [(t0, v) for (t0, v) in self.d_hist if t0 >= win]
+            prev = self.d_hist[0][1] if self.d_hist else demand    # demand ~30 s ago
+            self.d_prev = prev
+            self._rebalance(demand, self.d_hist[-1][1] if self.d_hist else demand, dt)   # growth this step
+            raw = self._pod_p95(demand, ramp=demand - prev)
+            self.raw_hist = [(t0, v) for (t0, v) in self.raw_hist if t0 >= win]
+            p95 = max([raw] + [self.tr["lag"] * v for (_, v) in self.raw_hist])
+            self.raw_hist.append((self.t, raw))
+            self.d_hist.append((self.t, demand))
+        else:
+            p95 = self.p95_at(demand)
         cost = len(self.workers) * self.usd_h * dt / 3600
         self.cost_usd += cost
         return {"t": self.t, "demand": demand, "p95": p95, "risk": float(sla_risk(p95, self.sigma)),
@@ -635,6 +716,116 @@ def replay() -> None:
     REPLAY_FILE.write_text(json.dumps(out, indent=1))
 
 
+# ============================ twin v2: transient terms ============================
+
+V2_FILE = MODELS / "twin_v2.json"
+V2_RESULT = RESULTS / "day6_twin_v2.json"
+# connection lifetime (s) = RECONNECT_EVERY / requests per user per s (load-generator config, not fitted):
+#   run a: keep-alive forever (no reconnect) -> None; a2: 20 requests at 349.4 req/s / 520 users = 0.672
+#   req/s per user -> 29.8 s; trace nights (WAIT_MODE=throughput, 1 req/s per user): 20 s
+CONN_LIFE = {"a": None, "a2": 20 / (349.4 / 520), "trace": 20.0}
+# ordered simplest first: on a tie the simpler setting wins (strict < below)
+V2_GRID = {"k_ramp": [0, 1, 2, 3, 4, 6, 8], "lag": [0, 0.5, 0.75, 0.9, 1.0],
+           "warm_cap": [1.0, 0.75, 0.5, 0.25], "warm_s": [30, 60, 120]}
+
+
+def replay_series(run: str, transient: dict | None, twin=None):
+    """Measured vs predicted p95 per loop pass of a Day 4 run, driven by the measured demand and the
+    actions the agent really executed at their real times."""
+    twin = twin or load()
+    recs = [json.loads(line) for line in open(RESULTS / f"day4_{run}.jsonl")]
+    t0 = ts(recs[0]["time"])
+    tr = None if transient is None else {**transient, "conn_life_s": CONN_LIFE[run]}
+    sim = TwinSim(pods_server=recs[0]["state"]["replicas_spec"], workers=0, t=t0, max_workers=1, cooldowns=False,
+                  twin=twin, transient=tr)
+    y, f = [], []
+    for i, r in enumerate(recs):
+        d = r["demand"]["rps_1m"] or 0.0
+        pred = sim.step(d, ts(r["time"]) - sim.t)["p95"] if i else sim.p95_at(d)
+        if i == 0:
+            sim.seed_demand(d)
+        y.append(r["demand"]["p95"])
+        f.append(pred)
+        act = r.get("action") or {}
+        dec = r["decision"]
+        if act.get("status") == "success" and dec["action"] in ("scale_pods", "scale_nodes"):
+            sim.apply(dec["action"], dec["params"])
+    return np.array(y), np.array(f)
+
+
+def steady_series(days=(8, 9), transient: dict | None = None, twin=None):
+    """Night 3 validation days (8 pods, 4 + 4, never scaled), 15 s samples, demand = measured rate."""
+    d = samples()
+    d = d[(d.run == "night3") & (d.split == "val")].sort_values("timestamp")
+    twin = twin or load()
+    tr = None if transient is None else {**transient, "conn_life_s": CONN_LIFE["trace"]}
+    sim = TwinSim(pods_server=4, pods_worker=4, workers=1, t=float(d.timestamp.iloc[0]), max_workers=1,
+                  cooldowns=False, twin=twin, transient=tr)
+    f = []
+    for t, dem in zip(d.timestamp.values, d.demand.values):
+        f.append(sim.step(float(dem), max(1.0, float(t) - sim.t))["p95"] if f else sim.p95_at(float(dem)))
+        if len(f) == 1:
+            sim.seed_demand(float(dem))
+    return d.p95.values, np.array(f)
+
+
+def fit_v2() -> None:
+    """Calibrate the transient terms on Day 4 run a (all 79 passes, including the connection
+    imbalance that v1 had to exclude), check once on a2, and check that steady load is not hurt
+    (Night 3 validation days). Rule fixed in advance: lowest run-a p95 MAE on the grid."""
+    import itertools
+    twin = load()
+    keys = list(V2_GRID)
+    best, rows = None, []
+    for vals in itertools.product(*V2_GRID.values()):
+        tr = dict(zip(keys, vals))
+        if tr["warm_cap"] == 1.0 and tr["warm_s"] != V2_GRID["warm_s"][0]:
+            continue                       # no warm-up: warm_s is irrelevant
+        y, f = replay_series("a", tr, twin)
+        mae = float(np.abs(f - y).mean() * 1000)
+        rows.append({**tr, "mae_ms": round(mae, 1)})
+        if best is None or mae < best[1] - 1e-9:
+            best = (tr, mae)
+    tr = best[0]
+    print("calibrated on run a:", tr, round(best[1], 1), "ms;", len(rows), "grid points")
+    out = {"rule": "grid search, lowest p95 MAE on Day 4 run a (all passes; ties -> simpler setting); a2 = "
+                   "check (not used for choosing); Night 3 val days = steady-load check",
+           "grid": V2_GRID, "conn_life_s": CONN_LIFE, "chosen": tr, "grid_points": len(rows)}
+    structure_only = {"k_ramp": 0, "lag": 0, "warm_cap": 1.0, "warm_s": 30}   # only connection balancing
+    for name, tv in (("v1", None), ("v2_connections_only", structure_only), ("v2", tr)):
+        res = {}
+        for run in ("a", "a2"):
+            y, f = replay_series(run, tv, twin)
+            res[f"day4_{run}"] = scores(y, f)
+            res[f"day4_{run}_ramp35"] = scores(y[:35], f[:35])
+        y, f = steady_series(transient=tv, twin=twin)
+        res["night3_val_steady"] = scores(y, f)
+        out[name] = res
+        print(name, json.dumps({k: (v["p95_mae_ms"], v["sla_violations_true"], v["sla_violations_pred"],
+                                    v["sla_recall"], v["sla_precision"]) for k, v in res.items()}))
+    # ablation: drop one term at a time from the chosen v2 (run a / a2 MAE)
+    abl = {}
+    for k, off in (("k_ramp", 0), ("lag", 0), ("warm_cap", 1.0)):
+        tv = {**tr, k: off}
+        abl[f"without_{k}"] = {r: round(float(np.abs(np.subtract(*replay_series(r, tv, twin)[::-1])).mean() * 1000), 1)
+                               for r in ("a", "a2")}
+    out["ablation_mae_ms"] = abl
+    print("ablation", abl)
+    for run in ("a", "a2"):
+        y, f1 = replay_series(run, None, twin)
+        _, f2 = replay_series(run, tr, twin)
+        out[f"timeline_{run}"] = [{"i": i, "measured": round(float(a), 4), "v1": round(float(b), 4),
+                                   "v2": round(float(c), 4)} for i, (a, b, c) in enumerate(zip(y, f1, f2))]
+    MODELS.mkdir(exist_ok=True)
+    V2_FILE.write_text(json.dumps({**tr, "conn_life_s": CONN_LIFE["trace"],
+                                   "note": "twin v2 transient terms (fit_v2); conn_life_s for the live loadgen"}, indent=1))
+    V2_RESULT.write_text(json.dumps(out, indent=1))
+
+
+def load_v2() -> dict | None:
+    return json.loads(V2_FILE.read_text()) if V2_FILE.exists() else None
+
+
 def demo() -> None:
     state = {"rps": 160.0, "replicas_spec": 4, "workers_ready": 0, "workers_joining": 0}
     path = [160 + 6 * i for i in range(10)]
@@ -649,4 +840,4 @@ def demo() -> None:
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
     cmd = sys.argv[1] if len(sys.argv) > 1 else "fit"
-    {"measure": measure, "fit": fit, "replay": replay, "demo": demo}[cmd]()
+    {"measure": measure, "fit": fit, "replay": replay, "demo": demo, "fit_v2": fit_v2}[cmd]()

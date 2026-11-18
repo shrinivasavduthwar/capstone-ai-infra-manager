@@ -293,3 +293,53 @@ The first logger version labelled the 503s as 429; this is fixed.
   this is an estimate). It is untested here because there is no key.
 
 Tests: `tests/test_llm.py` (11 tests, no network). The full suite: 311 passed.
+
+---
+
+# Day 6 v2 (2026-11-19, laptop only; Night 4 still running, cluster not touched)
+
+All choices below are made on validation data. Night 4 is the single final held-out test (prepared, not
+run). The Day 8 reserved days (2026-11-14..17) are not read anywhere.
+
+## Step 1: twin v2, transient terms for fast ramps (`python -m ml.twin fit_v2`, `day6_twin_v2.json`)
+
+The v1 replay of Day 4 missed every measured SLA breach on the ramps. Twin v2 keeps v1's fitted
+steady-state curve (same parameters) and adds:
+
+| term | what it models | parameter |
+|---|---|---|
+| connection-level balancing | each pod has a share of the client connections; new connections (new users, and reconnects after the connection lifetime) spread evenly over the Ready pods, old ones stay; connections of removed pods reconnect evenly. Per-pod queueing (node shared by up to 4 pods); overall p95 = slowest pods carrying >= 5 % of the traffic | connection lifetime, **from the load-generator config, not fitted**: run a keep-alive forever; a2 RECONNECT_EVERY=20 / 0.672 req/s per user (349.4 req/s / 520 users) = 29.8 s; trace nights 20 s |
+| ramp | the 1-min rate lags the demand at the end of the window: effective demand = rate + k_ramp x (rate - rate 30 s earlier) | k_ramp |
+| window lag | the 1-min histogram p95 still holds the slow requests of the last 30 s: p95 = max(now, lag x previous) | lag |
+| pod warm-up | a pod Ready for < warm_s runs at warm_cap of its capacity | warm_cap, warm_s |
+
+Calibration: grid search (350 points) on **Day 4 run a, all 79 passes** (including the imbalance window
+v1 had to exclude), lowest p95 MAE, ties -> simpler setting. **Chosen: k_ramp 3, lag 1.0, warm-up off**
+(warm-up made no difference at 30-s resolution: every warm_cap tied). Check on a2 (not used for choosing),
+plus a steady-load check on the Night 3 validation days (480 samples, 15 s, 8 pods).
+
+| | run a MAE | run a breaches meas / pred (recall) | a2 MAE | a2 ramp MAE (35 passes) | a2 breaches meas / pred | Night 3 val steady MAE | Night 3 false alarms |
+|---|---|---|---|---|---|---|---|
+| v1 | 212.0 ms | 24 / 0 (0.00) | 45.8 ms | 65.9 ms | 5 / 0 | 2.9 ms | 0 |
+| v2, connections only | 139.1 ms | 24 / 19 (0.79) | 44.1 ms | 63.5 ms | 5 / 0 | 2.9 ms | 0 |
+| **v2 (chosen)** | **112.6 ms** | **24 / 23 (0.96)** | **26.4 ms** | **37.0 ms** | **5 / 0** | 6.2 ms | 3 |
+
+Ablation (drop one term from v2; MAE run a / a2): without ramp 133.5 / 41.0 ms, without lag 122.3 / 32.9 ms,
+without warm-up 112.6 / 26.4 ms (no change).
+
+Reading:
+- The connection term explains run a structurally (the twin now reproduces the server staying
+  saturated while the worker idles) with a parameter taken from the load-generator config.
+- On a2, v2 cuts the error by 42 % (45.8 -> 26.4 ms), but its predictions still stay just under 300 ms where a2 measured
+  0.31-0.37 s, so it still predicts **0 of the 5 a2 breaches**. It is closer, not right.
+- The ramp term is partly over-fitted to run a: on the Night 3 flash-sale step (+60 req/s in 30 s at
+  8 pods) the measured p95 stayed at 0.17-0.18 s but v2 predicted 0.32 s (the 3 false alarms, 45 s of
+  the 2 val days). It is pessimistic on fast steps at low utilisation.
+- Two bugs fixed during this step: the 30-s windows dropped the previous pass when loop passes were
+  30.5 s apart, and the ramp on 15-s data was a doubled 15-s difference (noisy). Both now use 30 s plus
+  half a step. The numbers above are after the fixes. The first run gave a 120.1 / 28.4 ms MAE and 7.0 ms
+  on Night 3.
+- **Better one for RL v2: v2.** It is better on the a2 check and errs on the pessimistic side. Because
+  the ramp strength is uncertain, RL v2 randomises k_ramp. v1 is kept unchanged
+  (`ml/models/twin.json`), and the decision agent's what-if lines still use v1. v2 is
+  `ml/models/twin_v2.json` (`TwinSim(transient=...)`).
