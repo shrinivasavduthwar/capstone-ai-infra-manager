@@ -339,6 +339,14 @@ days are untouched.
 
 Same setup and commands as Night 3, with `TRACE=traces/night4_trace.json` and `RUN=night4`
 (`night4test` for the 10-min test). No agent runs; offered load is for evaluation only.
+**Finish (2026-11-19):** collected 2,881 rows (12.00 h, 0 gaps), 5.37 M requests, 0 failures. The first
+`finish_overload.sh` ran with Postgres down: step 6 drained and terminated worker `i-04770c4a1c6c02260`
+(ASG 2 -> 1, 10:17:55Z) and only then failed on the DB commit, so that removal has **no audit row and no S3
+record** (ASG activity history only). A re-run then truncated `orchestrator_night4.log` to 0 bytes (restored
+from the orchestrator's S3 copy, 770 lines). The last worker was removed audited (action 195). Fixes:
+`core/actions.py` refuses to act when the audit DB is unreachable; `finish_overload.sh` checks Postgres first
+and is resumable (skips collected / exported / reported steps, stops if a teardown action fails);
+`run_incluster.sh collect` never overwrites collected files with empty ones and falls back to S3.
 **Evaluation (once, next day):** the FROZEN live Night 3 LSTM, seasonal naive and the baselines,
 no retraining or tuning; compressed day 0 is warm-up only (seasonal input), days 1-11 are scored
 with the Night 3 metrics (MAE/RMSE, early warning P/R/lead, flash sales anticipated).

@@ -94,21 +94,35 @@ PY
     echo "--- last sample"
     kubectl -n loadgen logs job/load-orchestrator --tail=5 2>/dev/null | tail -n 1 ;;
   collect)
-    kubectl -n loadgen logs job/load-orchestrator > "results/orchestrator_${RUN}.log"
-    for k in capacity.csv capacity_samples.csv; do
-      kubectl -n loadgen get configmap capacity-results -o json | jq -r --arg k "$k" '.data[$k] // empty' > "results/${k%.csv}_${RUN}.csv"
-    done
+    bucket=$(cd .. && .venv/bin/python -c 'from core.config import settings; print(settings.audit_bucket)')
+    # Orchestrator log: the Job's pod log; if the Job is gone, the orchestrator's own S3 copy. Never
+    # overwrite a collected log with an empty one (night4: a re-run truncated it to 0 bytes).
+    tmp=$(mktemp)
+    if kubectl -n loadgen logs job/load-orchestrator > "$tmp" 2>/dev/null && [[ -s "$tmp" ]]; then
+      mv "$tmp" "results/orchestrator_${RUN}.log"; echo "orchestrator log from the Job"
+    elif [[ -s "results/orchestrator_${RUN}.log" ]]; then
+      rm -f "$tmp"; echo "Job gone: existing results/orchestrator_${RUN}.log kept"
+    elif aws s3 cp "s3://$bucket/experiments/$RUN/orchestrator_log.jsonl" "$tmp" --only-show-errors && [[ -s "$tmp" ]]; then
+      mv "$tmp" "results/orchestrator_${RUN}.log"; echo "Job gone: orchestrator log from S3"
+    else
+      rm -f "$tmp"; echo "no orchestrator log (Job gone, nothing local or in S3)"; exit 1
+    fi
+    # ConfigMap copies; a missing ConfigMap or key never truncates a file collected earlier.
+    cm=$(kubectl -n loadgen get configmap capacity-results -o json 2>/dev/null || echo '{}')
+    keep() {  # keep <configmap key> <file>
+      local t; t=$(mktemp)
+      jq -r --arg k "$1" '.data[$k] // empty' <<< "$cm" > "$t"
+      if [[ -s "$t" || ! -s "$2" ]]; then mv "$t" "$2"; else rm -f "$t"; echo "$1: not in the ConfigMap, existing $2 kept"; fi
+    }
+    for k in capacity.csv capacity_samples.csv; do keep "$k" "results/${k%.csv}_${RUN}.csv"; done
     # Locust/cycler pods are gone after the run; the orchestrator saved their logs.
-    for k in locust cycler; do
-      kubectl -n loadgen get configmap capacity-results -o json | jq -r --arg k "$k.log" '.data[$k] // empty' > "results/${k}_${RUN}.log"
-    done
+    for k in locust cycler; do keep "$k.log" "results/${k}_${RUN}.log"; done
     # Runs without a capacity phase or a cycler (night3 trace, tests) leave empty outputs: drop them.
     for f in "results/capacity_${RUN}.csv" "results/capacity_samples_${RUN}.csv" "results/cycler_${RUN}.log"; do
       [[ -f "$f" && $(wc -c < "$f") -le 1 ]] && rm -f "$f" && echo "no $(basename "$f") for this run (empty, not kept)"
     done
     # The ConfigMap keeps only the last 180k characters of big files: take the full Locust log
     # (Night 3: one "target" line per 15 s) from S3 when it is there.
-    bucket=$(cd .. && .venv/bin/python -c 'from core.config import settings; print(settings.audit_bucket)')
     aws s3 cp "s3://$bucket/experiments/$RUN/locust.log" "results/locust_${RUN}.log" --only-show-errors \
       && echo "locust.log from S3: $(wc -l < "results/locust_${RUN}.log") lines" || echo "locust.log: ConfigMap copy kept"
     grep -E '"(capacity_result|overload_plan|overload_start|overload_end|night_plan|night_start|night_end|trace_plan|trace_start|trace_end|web_pods_by_node|safe_state|orchestrator_end|error)"' \

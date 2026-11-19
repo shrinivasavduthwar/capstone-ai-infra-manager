@@ -28,6 +28,7 @@ from datetime import datetime, timedelta, timezone
 
 import boto3
 from kubernetes import client
+from sqlalchemy import text
 
 from core import cooldown
 from core.config import ALLOWED_ACTIONS, settings
@@ -423,6 +424,15 @@ def execute(action: str, params: dict | None = None, requested_by: str = "human"
                  requested_by=requested_by, mode=mode, dry_run=dry_run, status="failed", message="")
 
     with get_session(SESSION_FACTORY) as session:
+        # Audit first: if the actions table cannot be written, do NOTHING (night4 finish: with Postgres down a
+        # teardown drained + terminated a worker, then the commit failed -> no DB row and no S3 audit).
+        try:
+            session.execute(text("SELECT 1"))
+        except Exception as e:
+            session.rollback()
+            return ActionResult(action=action if action in ALLOWED_ACTIONS else "wait", params=params,
+                                status="failed", ts=now,
+                                message=f"audit database unreachable, nothing done: {type(e).__name__}")
         try:
             state = get_state(action)
             row.before = state

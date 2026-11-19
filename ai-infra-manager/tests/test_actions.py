@@ -385,3 +385,12 @@ def test_do_block_ip_writes_configmap_and_prunes(monkeypatch):
     assert "1 expired pruned" in msg
     actions.do_block_ip({"ip": ATTACKER, "ttl_minutes": 5}, {"blocklist": None})
     assert written["op"] == "create"
+
+
+def test_nothing_runs_when_the_audit_db_is_down(monkeypatch, fake_world):
+    """Night 4 finish: Postgres was down, a teardown terminated a worker, then the commit failed (no audit)."""
+    dead = create_engine("postgresql+psycopg://u:p@127.0.0.1:1/none", connect_args={"connect_timeout": 1})
+    monkeypatch.setattr(actions, "SESSION_FACTORY", sessionmaker(bind=dead))
+    r = run("scale_nodes", {"delta": -1, "instance_id": "i-1"}, requested_by="teardown")
+    assert r.status == "failed" and "audit database unreachable" in r.message and r.action_id is None
+    assert fake_world["calls"] == []
