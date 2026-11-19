@@ -328,12 +328,15 @@ number must be in the records) or fall back to the records' own text. `python -m
 |---|---|---|---|
 | Night 3 (train 8 / val 2 / test 2) | 2026-11-02 .. 11-13 | `night3_trace.json` | CET, frame = UTC hours |
 | Night 4 (frozen evaluation, never trained or tuned on) | 2026-10-13 .. 10-24 | `night4_trace.json` | CEST: days start 23:00 UTC the day before (frame shift +1 h) so the local curve matches |
-| **Reserved for Day 8 (do not use earlier)** | **2026-11-14 .. 11-17** (and later) | 11-14/15 are in Night 3's raw file but were never replayed | |
+| **Reserved for the final experiments (Day 8): never for training, tuning or pilots** | **2026-11-14 .. 11-17** | 11-14/15 are in Night 3's raw file but were never replayed | reserved Day 3 |
+| **Reserved for the final experiments (Day 8): never for training, tuning or pilots** | **2026-11-18 .. 11-21** | not downloaded yet | reserved Day 7 (2026-11-19) |
 | Not used | 2026-10-25 .. 11-01 | - | daylight-saving change on 10-25 |
 
 Builder: `experiments/traces/build_trace.py night3|night4` (same compression, flash-sale and scaling
-rules; noise seed 3 / 4). `tests/test_night3_trace.py` checks the sets are disjoint and the Day 8
-days are untouched.
+rules; noise seed 3 / 4). `tests/test_night3_trace.py` checks the sets are disjoint and that **no
+`experiments/traces/*_trace.json` replays a reserved day (2026-11-14 .. 11-21)** unless the file is named
+`day8*` / `final*` (the final experiments' own schedules). Live tests and pilots (Day 7) use Night 3 /
+Night 4 days only.
 
 ## Night 4: frozen-model evaluation on unseen days (planned 2026-11-18)
 

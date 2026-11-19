@@ -15,7 +15,7 @@
   days 2026-10-13..24. October is CEST (UTC+2), so each day starts at 23:00 UTC the evening
   before: every day then peaks at frame hour 20 and bottoms at 3, as the November days do.
   Same rules as Night 3, noise seed 4: offered 19.5-282.4 req/s, daily means 116-139, 5.37 M
-  requests. **Reserved for Day 8: 2026-11-14..17** (see CLAUDE.md "Trace day allocation").
+  requests. **Reserved for the final experiments (Day 8): 2026-11-14..21** (see CLAUDE.md "Trace day allocation").
 - **Replay:** `build_trace.py night3|night4` -> `night3_trace.json` / `night4_trace.json`: the 12 different real days
   2026-11-02..11-13, each compressed to 60 min (1 trace hour = 2.5 real minutes), PCHIP-interpolated,
   scaled (one factor) so the largest base is <= 270 req/s and base + flash sale <= 290 req/s, a

@@ -1,6 +1,6 @@
 """The replay schedules (experiments/traces/night3_trace.json, night4_trace.json): real data,
 whole compressed days, a flash sale at the same position every day, offered load within the
-planned limits, and the day allocation (Night 3 / Night 4 / reserved for Day 8) kept apart."""
+planned limits, and the day allocation (Night 3 / Night 4 / reserved for the final experiments) kept apart."""
 import json
 from pathlib import Path
 
@@ -10,7 +10,10 @@ import pytest
 TRACES = Path(__file__).parents[1] / "experiments" / "traces"
 RAW3 = TRACES / "wikimedia_de_hourly_2026-11-02_2026-11-15.json"
 RAW4 = TRACES / "wikimedia_de_hourly_2026-10-12T23_2026-10-24T22.json"
-DAY8_RESERVED = {"2026-11-14", "2026-11-15", "2026-11-16", "2026-11-17"}
+# Reserved for the FINAL experiments (Day 8): never used for training, tuning or pilots.
+# 2026-11-14..17 (reserved on Day 3) and 2026-11-18..21 (reserved on Day 7).
+DAY8_RESERVED = {f"2026-11-{d}" for d in range(14, 22)}
+FINAL_PREFIXES = ("day8", "final")        # only trace files named like this may replay reserved days
 
 
 def load(name):
@@ -63,6 +66,19 @@ def test_same_rules_and_day_frame_in_both_nights():
 def test_day_allocation_is_disjoint():
     n3, n4 = set(load("night3")["days"]), set(load("night4")["days"])
     assert not n3 & n4 and not (n3 | n4) & DAY8_RESERVED      # Night 4 unseen; Day 8 days untouched
+
+
+def test_reserved_days_are_the_eight_final_days():
+    assert sorted(DAY8_RESERVED) == [f"2026-11-{d}" for d in range(14, 22)]
+
+
+def test_no_non_final_trace_uses_reserved_days():
+    """Every replay schedule (training, tuning, pilots, live tests) except the final experiments' own."""
+    files = [f for f in TRACES.glob("*_trace.json") if not f.name.startswith(FINAL_PREFIXES)]
+    assert {f.name for f in files} >= {"night3_trace.json", "night4_trace.json"}
+    for f in files:
+        used = set(json.loads(f.read_text())["days"]) & DAY8_RESERVED
+        assert not used, f"{f.name} replays reserved final-experiment days {sorted(used)}"
 
 
 def test_night3_splits_by_whole_days():
