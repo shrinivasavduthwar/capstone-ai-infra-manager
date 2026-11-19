@@ -1,6 +1,20 @@
 // Thin client for the backend. The token lives in sessionStorage (cleared when the tab closes).
 const KEY = "im.token";
 
+// Headless screenshots (scripts/dashboard_shots.sh): a short-lived VIEWER token arrives in the URL
+// hash (#token=...), which browsers never send to a server. It is moved to sessionStorage and the
+// hash is removed at once.
+(() => {
+  const m = location.hash.match(/token=([\w.-]+)/);
+  if (!m) return;
+  try {
+    sessionStorage.setItem(KEY, m[1]);
+  } catch {
+    /* ignore */
+  }
+  history.replaceState(null, "", location.pathname + location.search);
+})();
+
 export function getToken(): string | null {
   try {
     return sessionStorage.getItem(KEY);
