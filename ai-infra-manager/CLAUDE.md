@@ -429,6 +429,12 @@ failed (three were found running).
   non-dry-run changes (not `wait`); `skip_cooldown=True` is for the verifier's rollback only.
 - Every request (also refused) is a row in `actions` and a JSON object in
   `s3://<audit bucket>/actions/YYYY/MM/DD/HHMMSS-<id>-<action>.json`.
+- **Write-ahead audit (Day 7):** before a state-changing operation runs, a `pending` row is committed to
+  Postgres AND written to S3 (same key as the final record); the result then overwrites both. If either
+  write-ahead write fails, nothing is done (`failed`, "write-ahead audit failed"); the audit DB is pinged
+  before anything. A crash mid-action leaves the `pending` trace: `python -m core.actions pending` lists
+  actions still pending after 5 min. `pending` counts like `success` for cooldowns (it may have changed
+  something). Ctrl-C / SystemExit mid-action is recorded as `failed` "interrupted ...".
 - scale_nodes is ±1 per call. −1 removes `instance_id` if given, else the emptiest worker:
   drain (only if Ready; evictions, 180 s timeout, uncordons on failure), then
   `terminate-instance-in-auto-scaling-group` with decrement, then deletes the node object.

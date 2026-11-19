@@ -394,3 +394,84 @@ def test_nothing_runs_when_the_audit_db_is_down(monkeypatch, fake_world):
     r = run("scale_nodes", {"delta": -1, "instance_id": "i-1"}, requested_by="teardown")
     assert r.status == "failed" and "audit database unreachable" in r.message and r.action_id is None
     assert fake_world["calls"] == []
+
+
+# ---------- write-ahead audit (Day 7) ----------
+
+@pytest.fixture
+def s3_log(monkeypatch):
+    log = []
+    monkeypatch.setattr(actions, "audit_to_s3",
+                        lambda row: log.append((row.id, row.status)) or f"actions/test/{row.id}.json")
+    return log
+
+
+def test_pending_row_and_s3_written_before_the_operation(monkeypatch, fake_world, s3_log):
+    seen = {}
+
+    def op(params, state):                      # what an observer sees while the change is running
+        with fake_world["factory"]() as s:
+            seen["db"] = [(r.id, r.status) for r in s.query(Action).all()]
+        seen["s3"] = list(s3_log)
+        return "scaled"
+    monkeypatch.setitem(actions.OPERATIONS, "scale_pods", op)
+    r = run("scale_pods", {"replicas": 4})
+    assert seen["db"] == [(r.action_id, "pending")] and seen["s3"] == [(r.action_id, "pending")]
+    assert r.status == "success" and s3_log == [(r.action_id, "pending"), (r.action_id, "success")]
+    with fake_world["factory"]() as s:
+        row = s.get(Action, r.action_id)
+        assert row.status == "success" and row.message == "scaled" and row.s3_key == f"actions/test/{r.action_id}.json"
+
+
+def test_crash_mid_action_leaves_the_pending_trace(monkeypatch, fake_world, s3_log):
+    """A hard crash (kill -9) cannot run any code: what is left is exactly the write-ahead row."""
+    class HardCrash(BaseException):
+        pass
+
+    def op(params, state):
+        raise HardCrash()
+    monkeypatch.setitem(actions.OPERATIONS, "scale_pods", op)
+    monkeypatch.setattr(actions, "_finish", lambda session, row: None)       # nothing runs after a kill
+    with pytest.raises(HardCrash):
+        run("scale_pods", {"replicas": 4})
+    with fake_world["factory"]() as s:
+        rows = s.query(Action).all()
+        assert [r.status for r in rows] == ["pending"] and rows[0].s3_key
+    assert s3_log == [(rows[0].id, "pending")]
+    assert [p["action"] for p in actions.stale_pending(older_than_s=0)] == ["scale_pods"]
+
+
+def test_interrupt_mid_action_is_recorded(monkeypatch, fake_world, s3_log):
+    def op(params, state):
+        raise KeyboardInterrupt()
+    monkeypatch.setitem(actions.OPERATIONS, "scale_pods", op)
+    with pytest.raises(KeyboardInterrupt):
+        run("scale_pods", {"replicas": 4})
+    with fake_world["factory"]() as s:
+        row = s.query(Action).one()
+        assert row.status == "failed" and "interrupted during scale_pods" in row.message
+    assert [st for _, st in s3_log] == ["pending", "failed"]
+
+
+def test_write_ahead_s3_failure_means_nothing_done(monkeypatch, fake_world):
+    def boom(row):
+        raise RuntimeError("s3 down")
+    monkeypatch.setattr(actions, "audit_to_s3", boom)
+    r = run("scale_pods", {"replicas": 4})
+    assert r.status == "failed" and "write-ahead audit failed, nothing done" in r.message
+    assert fake_world["calls"] == []
+
+
+def test_refusals_and_dry_runs_write_no_pending(fake_world, s3_log):
+    assert run("scale_pods", {"replicas": 99}).status == "rejected"
+    assert run("scale_pods", {"replicas": 4}, dry_run=True).status == "dry_run"
+    assert [st for _, st in s3_log] == ["rejected", "dry_run"]
+
+
+def test_pending_counts_for_cooldown(fake_world):
+    with fake_world["factory"]() as s:
+        s.add(Action(ts=datetime.now(timezone.utc), action="scale_pods", params={"replicas": 4},
+                     requested_by="agent", mode="autonomous", dry_run=False, status="pending", message=""))
+        s.commit()
+    r = run("scale_pods", {"replicas": 5})
+    assert r.status == "rejected" and "cooldown" in r.message

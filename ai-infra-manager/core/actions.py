@@ -169,10 +169,11 @@ def mode_allows(requested_by: str, mode: str) -> bool:
 
 
 def last_success(session, actions: tuple[str, ...]) -> datetime | None:
-    """Time of the last successful, non-dry-run action among `actions`."""
+    """Time of the last successful (or still 'pending' = in flight / crashed mid-action, so it may have
+    changed something), non-dry-run action among `actions`."""
     if not actions:
         return None
-    row = (session.query(Action).filter(Action.status == "success", Action.dry_run.is_(False),
+    row = (session.query(Action).filter(Action.status.in_(("success", "pending")), Action.dry_run.is_(False),
                                         Action.action.in_(actions))
            .order_by(Action.ts.desc()).first())
     return row.ts if row else None
@@ -410,6 +411,60 @@ def audit_to_s3(row: Action) -> str:
     return key
 
 
+# ===================== write-ahead audit =====================
+
+class WriteAheadFailed(Exception):
+    pass
+
+
+def _write_ahead(session, row: Action) -> None:
+    """Before a state-changing operation: a 'pending' row in Postgres AND the same object in S3. If the
+    process dies mid-action, that trace stays ('pending' = started, outcome unknown). The final result
+    later overwrites the same row and the same S3 key. If either write fails, nothing is done."""
+    row.status, row.message = "pending", f"started {row.action} {row.params} (outcome not yet known)"
+    try:
+        session.add(row)
+        session.commit()                                        # gets row.id
+        row.s3_key = audit_to_s3(row)
+        session.commit()
+    except Exception as e:
+        session.rollback()
+        raise WriteAheadFailed(f"write-ahead audit failed, nothing done: {type(e).__name__}") from e
+
+
+def _finish(session, row: Action) -> None:
+    """Final audit: update (or insert) the row, then (over)write its S3 object."""
+    try:
+        session.add(row)
+        session.commit()
+    except Exception as e:
+        session.rollback()
+        row.message += f" | DB audit failed: {type(e).__name__}"
+        return
+    try:
+        row.s3_key = audit_to_s3(row)
+    except Exception as e:
+        row.message += f" | S3 audit failed: {type(e).__name__}"
+    try:
+        session.commit()
+    except Exception:
+        session.rollback()
+
+
+def stale_pending(session=None, older_than_s: int = 300) -> list[dict]:
+    """Actions still 'pending' after `older_than_s`: the process stopped mid-action (crash, kill)."""
+    cutoff = datetime.now(timezone.utc) - timedelta(seconds=older_than_s)
+    with get_session(SESSION_FACTORY) as s:
+        rows = s.query(Action).filter(Action.status == "pending").order_by(Action.ts).all()
+        out = []
+        for r in rows:
+            ts = r.ts if r.ts.tzinfo else r.ts.replace(tzinfo=timezone.utc)
+            if ts <= cutoff:
+                out.append({"action_id": r.id, "ts": ts.isoformat(), "action": r.action, "params": r.params,
+                            "requested_by": r.requested_by, "s3_key": r.s3_key})
+        return out
+
+
 # ===================== the one entry point =====================
 
 def execute(action: str, params: dict | None = None, requested_by: str = "human",
@@ -452,24 +507,29 @@ def execute(action: str, params: dict | None = None, requested_by: str = "human"
                     row.status = "dry_run"
                     row.message = f"DRY RUN: would run {action} {params}"
                 else:
-                    row.message = OPERATIONS[action](params, state)
-                    row.status = "success"
+                    _write_ahead(session, row)                  # Rejected-like: nothing done if it fails
+                    try:
+                        row.message = OPERATIONS[action](params, state)
+                        row.status = "success"
+                    except BaseException as e:
+                        if isinstance(e, Exception):
+                            raise
+                        row.status = "failed"                   # Ctrl-C / SystemExit in the middle
+                        row.message = (f"interrupted during {action} ({type(e).__name__}): the change may be "
+                                       "partly done, check the cluster")
+                        _finish(session, row)
+                        raise
                 if teardown:
                     row.message = "teardown (cooldown not applied): " + row.message
                     row.after = get_state()
         except Rejected as e:
             row.status, row.message = "rejected", str(e)
+        except WriteAheadFailed as e:
+            row.status, row.message = "failed", str(e)
         except Exception as e:                                  # API errors etc.
             row.status, row.message = "failed", f"{type(e).__name__}: {e}"
 
-        session.add(row)
-        session.commit()                                        # gets row.id
-        try:
-            row.s3_key = audit_to_s3(row)
-        except Exception as e:
-            row.message += f" | S3 audit failed: {type(e).__name__}"
-        session.commit()
-
+        _finish(session, row)
         return ActionResult(action_id=row.id, action=action if action in ALLOWED_ACTIONS else "wait",
                             params=params, status=row.status, before=row.before, after=row.after,
                             message=row.message, ts=row.ts)
@@ -497,6 +557,8 @@ def _parse_cli(argv):
 if __name__ == "__main__":
     if sys.argv[1:] == ["state"]:
         print(json.dumps(get_state(), indent=2))
+    elif sys.argv[1:] == ["pending"]:                   # actions interrupted mid-way (crash / kill)
+        print(json.dumps(stale_pending(), indent=2))
     elif len(sys.argv) > 1:
         action, params, kwargs = _parse_cli(sys.argv[1:])
         print(execute(action, params, **kwargs).model_dump_json(indent=2))

@@ -16,7 +16,8 @@ ActionName = Literal["scale_pods", "restart_pod", "rollback", "scale_nodes", "re
                      "wait"]
 # success: done | rejected: guardrail/cooldown/mode said no | recommended: logged, not run
 # dry_run: would have run | failed: tried and got an error | rolled_back: undone after verify
-ActionStatus = Literal["success", "rejected", "recommended", "dry_run", "failed", "rolled_back"]
+ActionStatus = Literal["success", "rejected", "recommended", "dry_run", "failed", "rolled_back",
+                       "pending"]          # pending: write-ahead row, outcome unknown (crash mid-action)
 
 assert set(ActionName.__args__) == set(ALLOWED_ACTIONS)   # keep both lists in sync
 
