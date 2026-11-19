@@ -108,7 +108,7 @@ export default function Signal() {
                 {c.markers.map((m, i) => (
                   <ReferenceLine key={i} x={c.series.reduce((a, p) => (Math.abs(p.t - m.t) < Math.abs(a - m.t) ? p.t : a), c.series[0]?.t ?? 0)} stroke={BLUE} strokeWidth={3} />
                 ))}
-                <Bar dataKey="rps" name="req/s" animationDuration={700} animationEasing="ease-out">
+                <Bar dataKey="rps" name="req/s" isAnimationActive={false}>
                   {c.series.map((p, i) => (
                     <Cell key={i} fill={p.p95 !== null && p.p95 > SLA_MS ? CORAL : ACID} />
                   ))}
