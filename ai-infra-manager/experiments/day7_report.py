@@ -22,6 +22,7 @@ Definitions
 """
 import csv
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -144,6 +145,56 @@ def lead_time(passes: list[dict], i: int, action: str, params: dict) -> float | 
     return None
 
 
+PROJ = re.compile(r"projected 120 s ([\d.]+)")
+
+
+def fc_inputs(p: dict) -> dict:
+    """What the policy saw in one pass: the 120-s linear projection, the forecast (raw peak and the
+    conservative peak = raw - validation MAE margin) and the planned demand it used (the max)."""
+    sm = p["summary"]
+    fc = ((sm.get("monitoring") or {}).get("forecast")) or {}
+    reasons = " ".join((sm.get("decision") or {}).get("reasons") or [])
+    m = PROJ.search(reasons)
+    return {"usable": bool(fc.get("usable")), "why_not_usable": None if fc.get("usable") else fc.get("why"),
+            "projected_120s": float(m.group(1)) if m else None, "forecast_raw_peak": fc.get("rps_peak"),
+            "forecast_conservative": fc.get("demand_peak_conservative"), "margin": fc.get("val_mae_at_peak"),
+            "peak_in_s": fc.get("peak_in_s"),
+            "planned": ((sm.get("scaling") or {}).get("policy_detail") or {}).get("planned_rps")}
+
+
+def forecast_diagnosis(auto: list[dict], ups: list[dict]) -> dict:
+    """Why scale-ups were (not) forecast-driven: per scale-up the inputs, and over all autonomous passes
+    how often the conservative forecast was the largest input (only then can it drive a decision), and how
+    often the RAW forecast was above the projection but the margin pulled it below (held back by margins)."""
+    by_t = {utc(ts(p["ts"])): p for p in auto}
+    per_up = []
+    for u in ups:
+        if u["t"] not in by_t:
+            continue
+        t_up = ts(by_t[u["t"]]["ts"])
+        before = [fc_inputs(p) for p in auto if t_up - 600 <= ts(p["ts"]) < t_up]
+        per_up.append({"t": u["t"], "action": u["action"], "params": u["params"], **fc_inputs(by_t[u["t"]]),
+                       "prev_10min_max_raw_forecast": max((f["forecast_raw_peak"] or 0 for f in before), default=None),
+                       "prev_10min_max_conservative_forecast": max((f["forecast_conservative"] or 0 for f in before), default=None),
+                       "prev_10min_max_projection": max((f["projected_120s"] or 0 for f in before), default=None)})
+    n = usable = cons_above = raw_above_only = 0
+    for p in auto:
+        f = fc_inputs(p)
+        if f["projected_120s"] is None:
+            continue
+        n += 1
+        if not f["usable"]:
+            continue
+        usable += 1
+        if (f["forecast_conservative"] or 0) > f["projected_120s"]:
+            cons_above += 1
+        elif (f["forecast_raw_peak"] or 0) > f["projected_120s"]:
+            raw_above_only += 1
+    return {"scale_ups": per_up, "passes": n, "forecast_usable": usable,
+            "conservative_forecast_above_projection": cons_above,
+            "raw_above_projection_but_margin_pulled_below": raw_above_only}
+
+
 def main():
     state = load_state()
     start = float(state["TRACE_START"])
@@ -203,6 +254,7 @@ def main():
                         "p95_ms": None if not (p["summary"].get("demand") or {}).get("p95") else round(p["summary"]["demand"]["p95"] * 1000)})
     out["scale_ups"] = ups
     out["proactive_scale_ups"] = sum(u["proactive"] for u in ups)
+    out["forecast_diagnosis"] = forecast_diagnosis(auto, ups)
     out["safety_triggers"] = [u for u in ups if u["trigger"] in ("twin_safety", "sla")]
 
     nodes = []
