@@ -11,6 +11,8 @@ export default defineConfig({
   server: {
     port: 5173,
     host: "127.0.0.1",
+    // files are edited from Windows on /mnt/d: inotify does not see those writes inside WSL
+    watch: { usePolling: true, interval: 1000 },
     proxy: {
       "/api": "http://127.0.0.1:8000",
       "/ws": { target: "ws://127.0.0.1:8000", ws: true },
