@@ -63,10 +63,11 @@ def env(monkeypatch, tmp_path):
     monkeypatch.setattr(actions, "OPERATIONS", {n: (lambda p, s, n=n: calls.append((n, p)) or f"ran {n}")
                                                  for n in actions.ALLOWED_ACTIONS})
 
-    def make(mode="recommend", dry_run=False):
+    def make(mode="recommend", dry_run=False, policy="rules"):   # existing tests: the Day 4 capacity model
         clock = {"t": world.now}
         lp = loop_mod.Loop(collectors=world.collectors(), execute=actions.execute, session_factory=factory,
-                           mode=mode, dry_run=dry_run, out_path=str(tmp_path / "loop.jsonl"), clock=lambda: clock["t"])
+                           mode=mode, dry_run=dry_run, out_path=str(tmp_path / "loop.jsonl"), clock=lambda: clock["t"],
+                           policy=policy)
         return lp, clock
     return {"world": world, "factory": factory, "calls": calls, "make": make, "out": tmp_path / "loop.jsonl"}
 
@@ -252,3 +253,22 @@ def test_worse_rules():
     assert w({"p95": 0.1}, {"p95": 0.45}, {}) and not w({"p95": 0.25}, {"p95": 0.32}, {})
     assert w({}, {"replicas_available": 2}, {"replicas_spec": 3})
     assert w({"error_rate_5xx": 0.0}, {"error_rate_5xx": 2.0}, {})
+
+
+def test_pass_is_recorded_for_replay_with_latency(env):
+    """Day 7: every pass leaves a loop_passes row (the --out JSON + timings) and a metrics row."""
+    from core.db import LoopPass, Metric
+    w = env["world"]
+    w.cost["demand"].update(replicas_spec=4, request_rate_max_window=30.0, p95_max_window=0.1, window_complete=True)
+    lp, _ = env["make"]("recommend", policy="rules_v2")
+    st = lp.run_once()
+    t = st["timings"]
+    assert {"collect", "decision", "execute", "verify", "log"} <= set(t) and t["decision"] >= 0
+    [p] = rows(env, LoopPass)
+    assert p.decision_id == st["decision_id"] and p.policy == "rules_v2" and p.decide_ms == t["decision"]
+    assert p.pass_ms == p.summary["timings"]["pass_ms"] > 0 and p.summary["policy"] == "rules_v2"
+    assert p.summary["scaling"]["action"] in ("wait", "scale_pods", "scale_nodes")
+    # rules_v2 owns scale-down: the cost agent's over-provisioned proposal is recorded, not used
+    assert st["decision"].action != "scale_pods" or st["decision"].params != {"replicas": 2}
+    [m] = rows(env, Metric)
+    assert m.request_rate == SNAPSHOT.get("request_rate") and m.p95_latency == SNAPSHOT.get("p95_latency")

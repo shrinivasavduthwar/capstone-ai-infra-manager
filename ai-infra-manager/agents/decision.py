@@ -1,7 +1,9 @@
 """Decision agent: one action per loop pass, with reasons built from real numbers.
 
-Policy "rules" (Day 4). "rl" and "hybrid" are hooks for Day 7: until then they fall back to
-the rules and say so. The digital twin (Day 6, ml/twin.py) adds a what-if line to the reasons
+Policy "rules" (Day 4 capacity model, below). Day 7: "hybrid_p1" and "rules_v2" (agents/policy_v2.py)
+replace the capacity model's scaling candidate and own scale-down (the cost agent's scale-down proposals
+are recorded but not used); security / recovery candidates and the veto are unchanged. "rl" / "hybrid"
+(old names) fall back to the rules and say so. The digital twin (Day 6, ml/twin.py) adds a what-if line to the reasons
 (chosen action vs wait over the next 5 min) and fills Decision.simulated; it never changes the choice.
 It never imports core.actions; the loop executes the Decision through core.actions.execute.
 
@@ -31,6 +33,7 @@ The security veto is applied last.
 
 import json
 import math
+import time
 from datetime import datetime, timedelta, timezone
 
 from agents.cost import needed_pods
@@ -68,8 +71,13 @@ def node_hourly(prices: dict) -> float | None:
 
 
 class DecisionAgent:
-    def __init__(self, policy: str = "rules", mode: str | None = None, use_twin: bool = True):
+    def __init__(self, policy: str = "rules", mode: str | None = None, use_twin: bool = True,
+                 model_path: str | None = None):
         self.policy = policy
+        self.v2 = None
+        if policy in ("hybrid_p1", "rules_v2"):
+            from agents.policy_v2 import ScalingPolicyV2
+            self.v2 = ScalingPolicyV2(policy, model_path)
         self.use_twin = use_twin             # False inside the twin itself (ml/rl.py baselines)
         self.mode = mode or settings.mode
         self.history: list[dict] = []          # {"ts", "kind"} of chosen scale decisions
@@ -228,11 +236,19 @@ class DecisionAgent:
             if p["action"] in ("rollback", "replace_node", "restart_pod"):
                 c.append({**p, "source": "recovery", "kind": p["action"], "disruption": DISRUPTION[p["action"]],
                           "usd_per_hour_delta": 0.0})
-        up = self.scaling_candidate(inp, now)
-        up["source"] = "capacity model"
+        if self.v2 is not None:
+            up = self.v2.decide(inp, now)
+        else:
+            up = self.scaling_candidate(inp, now)
+            up["source"] = "capacity model"
+        up["scaling"] = True
         c.append(up)
         for p in inp["cost"].findings.get("proposals", []):
-            c.append(self.check_scale_down(p, inp, now))
+            if self.v2 is not None:
+                c.append({**p, "source": "cost", "kind": "scale_down", "usd_per_hour_delta": 0.0,
+                          "why_not": f"policy {self.policy} owns scale-down (cost agent proposal recorded, not used)"})
+            else:
+                c.append(self.check_scale_down(p, inp, now))
         return c
 
     def check_scale_down(self, p: dict, inp: dict, now: datetime) -> dict:
@@ -287,7 +303,7 @@ class DecisionAgent:
         """Day 4 live (d, e, f): the same restart_pod / replace_node / block_ip was proposed again
         while its finding was still open; actions.py refused it, but it added audit rows."""
         for c in cands:
-            if c["action"] == "wait" or c.get("why_not") or c.get("source") == "capacity model":
+            if c["action"] == "wait" or c.get("why_not") or c.get("scaling"):
                 continue
             done = self.executed.get(self.key(c))
             window = self.repeat_window(c, spec)
@@ -301,6 +317,7 @@ class DecisionAgent:
     def decide(self, inp: dict, now: datetime | None = None) -> tuple[Decision, dict]:
         now = now or datetime.now(timezone.utc)
         policy_note = None
+        t0 = time.perf_counter()
         if self.policy in ("rl", "hybrid"):
             policy_note = f"policy '{self.policy}' is not available until Day 7; used the rules"
         cands = self.candidates(inp, now)
@@ -309,9 +326,11 @@ class DecisionAgent:
         usable.sort(key=lambda c: (PRIORITY[c["kind"]], -c["confidence"]))
         chosen = usable[0] if usable else None
         if chosen is None:
-            up = next(c for c in cands if c["source"] == "capacity model")
-            reasons = (up.get("reasons") or up["facts"]) + ([f"no change: {up['why_not']}"] if up.get("why_not") else [])
-            chosen = {"action": "wait", "params": {}, "kind": "wait", "source": "rules", "reasons": reasons,
+            up = next(c for c in cands if c.get("scaling"))
+            reasons = list(up.get("reasons") or up["facts"])
+            if up.get("why_not") and not any(up["why_not"] in r for r in reasons):
+                reasons.append(f"no change: {up['why_not']}")
+            chosen = {"action": "wait", "params": {}, "kind": "wait", "source": up.get("source", "rules"), "reasons": reasons,
                       "confidence": 1.0, "disruption": DISRUPTION["wait"], "usd_per_hour_delta": 0.0}
         reasons = list(chosen["reasons"])
         veto = self.apply_veto(chosen, inp)
@@ -328,7 +347,7 @@ class DecisionAgent:
                        if not veto else f"disruption: {DISRUPTION[chosen['action']]}")
         if chosen.get("usd_per_hour_delta") not in (None, 0.0) and not veto:
             reasons.append(f"cost change {chosen['usd_per_hour_delta']:+.5f} $/h")
-        if chosen.get("source") != "capacity model" and not any(r.startswith("forecast") for r in reasons):
+        if not chosen.get("scaling") and self.v2 is None and not any(r.startswith("forecast") for r in reasons):
             reasons.append(self.forecast_demand(inp, inp["demand"].get("rps_1m"))[1])
         anomaly = self.anomaly_line(inp)
         if anomaly:
@@ -343,8 +362,13 @@ class DecisionAgent:
             if up:
                 self.pending_up = None
         decision = Decision(action=chosen["action"], params=chosen["params"], reasons=reasons, simulated=simulated,
-                            policy="rules", mode=self.mode, ts=now)
+                            policy=self.policy if self.v2 is not None else "rules", mode=self.mode, ts=now)
+        up = next(c for c in cands if c.get("scaling"))
         details = {"chosen_source": chosen["source"], "veto": veto, "chosen_key": self.key(chosen),
+                   "policy": self.policy if self.v2 is not None else "rules",
+                   "scaling": {k: up.get(k) for k in ("action", "params", "kind", "trigger", "proactive", "policy_detail",
+                                                      "why_not")},
+                   "decide_ms": round((time.perf_counter() - t0) * 1000, 1),
                    "considered": [{"source": c["source"], "action": c["action"], "params": c.get("params", {}),
                                    "confidence": c.get("confidence"), "why_not": c.get("why_not")} for c in cands]}
         return decision, details
@@ -367,7 +391,7 @@ class DecisionAgent:
                      "workers_joining": s.get("workers_joining") or 0, "max_workers": settings.max_nodes}
             fc = self.forecast_of(inp)
             path = fc["rps"][1::2][:10] if fc and fc.get("usable") and fc.get("rps") else None
-            up = next((c for c in cands if c.get("source") == "capacity model"), {})
+            up = next((c for c in cands if c.get("scaling")), {})
             options = [{"action": "wait"}]
             other = chosen if chosen["action"] != "wait" else up
             if other.get("action") in ("scale_pods", "scale_nodes"):

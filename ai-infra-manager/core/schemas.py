@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from core.config import ALLOWED_ACTIONS, Mode
 
 Status = Literal["normal", "warning", "critical"]
-Policy = Literal["rules", "rl", "hybrid"]
+Policy = Literal["rules", "rl", "hybrid", "rules_v2", "hybrid_p1"]
 ActionName = Literal["scale_pods", "restart_pod", "rollback", "scale_nodes", "replace_node", "block_ip",
                      "wait"]
 # success: done | rejected: guardrail/cooldown/mode said no | recommended: logged, not run

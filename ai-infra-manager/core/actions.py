@@ -168,26 +168,9 @@ def mode_allows(requested_by: str, mode: str) -> bool:
     return requested_by != "agent" or mode == "autonomous"
 
 
-def last_success(session, actions: tuple[str, ...]) -> datetime | None:
-    """Time of the last successful (or still 'pending' = in flight / crashed mid-action, so it may have
-    changed something), non-dry-run action among `actions`."""
-    if not actions:
-        return None
-    row = (session.query(Action).filter(Action.status.in_(("success", "pending")), Action.dry_run.is_(False),
-                                        Action.action.in_(actions))
-           .order_by(Action.ts.desc()).first())
-    return row.ts if row else None
-
-
-def cooldown_for(action: str, params: dict, state: dict, session, now: datetime) -> tuple[float, str, int]:
-    """(seconds left, kind, window). Asymmetric rules in core/cooldown.py."""
-    kind, window, counted = cooldown.rule(action, params, state.get("replicas_spec"))
-    last = last_success(session, counted)
-    if last is None or window == 0:
-        return 0.0, kind, window
-    if last.tzinfo is None:                                # SQLite returns naive UTC
-        last = last.replace(tzinfo=timezone.utc)
-    return max(0.0, window - (now - last).total_seconds()), kind, window
+# last_success / cooldown_for live in core/cooldown.py (the decision agent checks the same rules
+# read-only, without importing this module)
+from core.cooldown import cooldown_for, last_success  # noqa: E402,F401
 
 
 # ===================== cluster state and the real operations =====================

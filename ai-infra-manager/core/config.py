@@ -44,6 +44,15 @@ class Settings(BaseSettings):
     # input (Night 3); "seasonal_naive" = the value one (compressed) day earlier. Needs one full day
     # of history in Prometheus, otherwise there is no forecast (reactive scaling only).
     forecaster: Literal["lstm_night3", "seasonal_naive"] = "lstm_night3"
+    # Live scaling policy (Day 7): hybrid_p1 = rules v2 + forecast own scale-up (+ twin safety override),
+    # PPO owns worker removal (chosen on validation, confirmed on Night 4); rules_v2 = one setting away;
+    # rules = the Day 4 capacity model (v1). Missing / failing PPO -> rules v2 for scale-down, said in the reasons.
+    decision_policy: Literal["hybrid_p1", "rules_v2", "rules"] = "hybrid_p1"
+    hybrid_model: str = "ml/models/rl_hybrid_p1_seed0.zip"
+    # Backend API (Day 7): JWT_SECRET only from .env (never committed); empty = random per process
+    jwt_secret: str = ""
+    jwt_ttl_minutes: int = 720
+    api_ws_poll_seconds: float = 1.0          # WebSocket event stream: how often new DB rows are pushed
     forecast_day_seconds: int = 3600         # one compressed day (Night 3: 60 min)
     forecast_day_origin_epoch: float = 0.0   # UTC epoch where a day starts (replays: TRACE_START)
     cooldown_seconds: int = 120              # recovery actions (rollback, restart_pod, replace_node)
@@ -115,4 +124,6 @@ if __name__ == "__main__":
     for key, value in settings.model_dump().items():
         if key == "database_url":
             value = value.split("@")[-1]          # hide user:password
+        elif key == "jwt_secret":
+            value = "(set)" if value else "(not set)"   # never print secrets
         print(f"{key:22} {value}")

@@ -322,6 +322,26 @@ number must be in the records) or fall back to the records' own text. `python -m
   rate + all policies on the Night 4 trace in twin v2 k 1.0 / 0.8 and twin v1, + the Day 6 v1
   `ml.rl eval night4`). It refuses to run twice; `--check` runs the same code on Night 3 val only.
 
+## Day 7: live integration (2026-11-19)
+
+- **Live policy = `hybrid_p1`** (setting `decision_policy`, CLI `--policy`; `rules_v2` one setting away, `rules` =
+  Day 4 capacity model). `agents/policy_v2.py`: rules v2 + live forecast own scale-up (forecast-driven ones are
+  flagged `proactive`, trigger `forecast`), twin safety override (pods to full, else a worker), PPO
+  (`ml/models/rl_hybrid_p1_seed0.zip`, setting `hybrid_model`) owns worker removal only when the training mask
+  allows it. Missing / failing PPO -> rules v2 decides scale-down and the reasons say so. The live observation
+  equals `rl2.Features` (parity test). With a v2 policy the cost agent's scale-down proposals are recorded, not
+  used. The load-generator worker is never counted as a web worker. The cooldown check moved to
+  `core/cooldown.py` (`cooldown_for`, `in_cooldown_fn`, read-only) so agents never import core.actions.
+- **Latency:** every loop node is timed (`timings`, decision = `timings.decision`); first live pass (idle
+  cluster, recommend): decision 15 ms, pass 20.0 s (collect 19.4 s: Prometheus + K8s + AWS reads).
+- **Recorded for replay:** each pass writes a `loop_passes` row (full summary JSON + timings) and a `metrics` row.
+- **Backend API** `backend/main.py` (`python -m backend.main`, port 8000; read-only, never imports core.actions):
+  JWT login (`backend/auth.py`, users via `python -m backend.auth add-user <name> --role admin`, password from
+  `$NEW_PASSWORD` or a prompt; `JWT_SECRET` >= 32 chars in .env, else a random per-process secret), REST for
+  overview / metrics / passes (agent steps) / decisions / actions (audit, pending) / forecast / agents / security /
+  failures / latency / experiments / replay / policy, `POST /api/llm/why|plan` (plan never applied), WebSocket
+  `/ws/events?token=` pushing metrics, pass, decision, action, action_update, agent_report (`since_minutes` backfill).
+
 ## Trace day allocation (German Wikipedia hourly pageviews, CC0) - keep these apart
 
 | use | real days | file | notes |

@@ -101,6 +101,20 @@ class Action(Base):
     s3_key: Mapped[str | None] = mapped_column(String(255))
 
 
+class LoopPass(Base):
+    """One agent-loop pass (Day 7): what every agent saw and decided, with timings, so a run can be
+    replayed later (dashboard). `summary` is the same JSON as the loop's --out line."""
+    __tablename__ = "loop_passes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
+    decision_id: Mapped[int | None] = mapped_column(ForeignKey("decisions.id"))
+    policy: Mapped[str] = mapped_column(String(12))
+    mode: Mapped[str] = mapped_column(String(12))
+    pass_ms: Mapped[float | None] = mapped_column(Float)          # collect .. verify
+    decide_ms: Mapped[float | None] = mapped_column(Float)        # decision node: agent + DB row
+    summary: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
 class OpenFailure(Base):
     """Failures that are still active, so dedup survives a loop restart / run_once.
     A row is deleted when the failure is no longer detected (resolved)."""

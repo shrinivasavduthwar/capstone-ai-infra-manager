@@ -63,6 +63,7 @@ class LoopState(TypedDict, total=False):
     action: dict | None
     verification: list
     errors: Annotated[dict, operator.or_]          # parallel nodes may each add errors
+    timings: Annotated[dict, operator.or_]         # ms per node (decision latency = timings["decision"])
 
 
 # ---------------- default (live, read-only) collectors ----------------
@@ -103,7 +104,7 @@ def live_collectors() -> dict[str, Callable]:
 class Loop:
     def __init__(self, collectors: dict[str, Callable] | None = None, execute: Callable | None = None,
                  session_factory=None, mode: str | None = None, dry_run: bool = False, out_path: str | None = None,
-                 clock: Callable | None = None):
+                 clock: Callable | None = None, policy: str | None = None):
         self.collectors = collectors or live_collectors()
         if execute is None:
             from core.actions import execute                 # the only way to change anything
@@ -113,7 +114,8 @@ class Loop:
         self.dry_run = dry_run
         self.out_path = out_path
         self.clock = clock or (lambda: datetime.now(timezone.utc))
-        self.decider = DecisionAgent(mode=self.mode)
+        self.policy = policy or settings.decision_policy
+        self.decider = DecisionAgent(policy=self.policy, mode=self.mode, model_path=settings.hybrid_model)
         self.pending: list[dict] = []                         # actions waiting for verification
         from core.db import get_session, init_db
         if session_factory is None:
@@ -176,10 +178,14 @@ class Loop:
         return {"recovery": recovery.run(st["failure"])}
 
     def n_decision(self, st):
+        from agents.policy_v2 import cluster_view
+        from core.cooldown import in_cooldown_fn
         prices = (st["cost"].findings or {}).get("prices") or {}
         inputs = {"monitoring": st["monitoring"], "failure": st["failure"], "recovery": st["recovery"],
                   "cost": st["cost"], "security": st["security"], "demand": st["demand"], "state": st["state"],
-                  "prices": prices}
+                  "prices": prices, "cluster": cluster_view(st.get("observation")),
+                  # read-only: what core/actions.py would refuse (policies avoid proposing it)
+                  "in_cooldown": in_cooldown_fn(self.session_factory, st["state"].get("replicas_spec"), st["now"])}
         decision, details = self.decider.decide(inputs, st["now"])
         from core.db import DecisionRow, get_session
         with get_session(self.session_factory) as s:
@@ -261,7 +267,7 @@ class Loop:
             s.commit()
 
     def n_log(self, st):
-        from core.db import AgentReportRow, get_session
+        from core.db import AgentReportRow, LoopPass, Metric, get_session
         reports = [st[k] for k in ("monitoring", "failure", "cost", "security", "recovery")]
         decision_report = AgentReport(agent="decision", status="normal", confidence=1.0,
                                       findings={"decision_id": st["decision_id"], **st["details"]},
@@ -272,10 +278,28 @@ class Loop:
                                      findings=json.loads(r.model_dump_json())["findings"],
                                      proposed_action=r.proposed_action, confidence=r.confidence))
             self.failure_agent.save(s)
+            snap = st.get("snapshot") or {}
+            num = lambda v: None if v is None else int(v)
+            s.add(Metric(ts=st["now"], cpu_util=snap.get("cpu_util"), cpu_cores=snap.get("cpu_cores"),
+                         memory_bytes=snap.get("memory_bytes"), request_rate=snap.get("request_rate"),
+                         p95_latency=snap.get("p95_latency"), net_rx_bytes=snap.get("net_rx_bytes"),
+                         net_tx_bytes=snap.get("net_tx_bytes"), data_disk_max_bytes=snap.get("data_disk_max_bytes"),
+                         node_disk_used_frac=snap.get("node_disk_used_frac"), replicas=num(snap.get("replicas")),
+                         restarts=num(snap.get("restarts")),
+                         worker_nodes=(snap.get("worker_nodes") or {}).get("k8s_ready"),
+                         ec2_cpu=snap.get("ec2_server_cpu"),
+                         extra={"login_failures": snap.get("login_failures_by_ip") or {},
+                                "rps_5m": st["demand"].get("rps_5m"), "replicas_spec": st["state"].get("replicas_spec"),
+                                "asg_desired": st["state"].get("asg_desired"),
+                                "workers_ready": st["state"].get("workers_ready")}))
+            summary = self.summary(st)
+            s.add(LoopPass(ts=st["now"], decision_id=st["decision_id"], policy=self.policy, mode=self.mode,
+                           pass_ms=summary["timings"].get("pass_ms"), decide_ms=summary["timings"].get("decision"),
+                           summary=json.loads(json.dumps(summary, default=str))))
             s.commit()
         if self.out_path:
             with open(self.out_path, "a") as f:
-                f.write(json.dumps(self.summary(st), default=str) + "\n")
+                f.write(json.dumps(summary, default=str) + "\n")
         return {}
 
     # -- graph --
@@ -284,7 +308,7 @@ class Loop:
         g = StateGraph(LoopState)
         for name in ("collect", "monitoring", "failure", "cost", "security", "recovery", "decision",
                      "execute", "verify", "log"):
-            g.add_node(name, getattr(self, f"n_{name}"))
+            g.add_node(name, self._timed(name, getattr(self, f"n_{name}")))
         g.add_edge(START, "collect")
         g.add_edge("collect", "monitoring")
         for branch in ("failure", "cost", "security"):           # in parallel, joined at recovery
@@ -295,8 +319,16 @@ class Loop:
             g.add_edge(a, b)
         return g.compile()
 
+    @staticmethod
+    def _timed(name: str, fn: Callable) -> Callable:
+        def node(st):
+            t0 = time.perf_counter()
+            out = fn(st) or {}
+            return {**out, "timings": {name: round((time.perf_counter() - t0) * 1000, 1)}}
+        return node
+
     def run_once(self) -> dict:
-        return self.graph.invoke({"errors": {}})
+        return self.graph.invoke({"errors": {}, "timings": {}})
 
     @staticmethod
     def summary(st: dict) -> dict:
@@ -323,6 +355,12 @@ class Loop:
             "action": st.get("action"),
             "verification": st.get("verification"),
             "errors": st.get("errors"),
+            "policy": st["details"].get("policy"),
+            "scaling": st["details"].get("scaling"),
+            "timings": {**(st.get("timings") or {}),
+                        # collect .. verify (the log node runs after this summary is built)
+                        "pass_ms": round(sum(v for k, v in (st.get("timings") or {}).items() if k != "log"), 1),
+                        "decide_ms": st["details"].get("decide_ms")},
         }
 
 
@@ -330,6 +368,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--mode", choices=["manual", "recommend", "autonomous"], default=settings.mode)
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--policy", choices=["hybrid_p1", "rules_v2", "rules"], default=settings.decision_policy)
     ap.add_argument("--allow-autonomous", action="store_true")
     ap.add_argument("--interval", type=float, default=30.0)
     ap.add_argument("--minutes", type=float, default=None, help="stop after this long")
@@ -338,7 +377,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.mode == "autonomous" and not a.dry_run and not a.allow_autonomous:
         sys.exit("autonomous mode changes the cluster: add --dry-run, or --allow-autonomous after the user confirms")
-    loop = Loop(mode=a.mode, dry_run=a.dry_run, out_path=a.out)
+    loop = Loop(mode=a.mode, dry_run=a.dry_run, out_path=a.out, policy=a.policy)
     end = time.time() + a.minutes * 60 if a.minutes else None
     run(loop, a.interval, end, a.once)
 
@@ -348,7 +387,8 @@ def _print_pass(st, seconds):
     print(f"{st['now']:%H:%M:%S} rps={st['demand'].get('rps_1m') and round(st['demand']['rps_1m'], 1)} "
           f"p95={st['demand'].get('p95') and round(st['demand']['p95'] * 1000)}ms "
           f"spec={st['state'].get('replicas_spec')} -> {d.action} {d.params} "
-          f"[{(st.get('action') or {}).get('status', '-')}] ({seconds:.1f} s)", flush=True)
+          f"[{(st.get('action') or {}).get('status', '-')}] ({seconds:.1f} s, decision "
+          f"{(st.get('timings') or {}).get('decision', 0):.0f} ms)", flush=True)
 
 
 def run(loop, interval, end=None, once=False, now=time.time, sleep=time.sleep, report=_print_pass):
