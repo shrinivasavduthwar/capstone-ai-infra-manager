@@ -623,3 +623,55 @@ Under the rule, hybrid_p1 is added to `ml/night4_eval.py`:
   - Hybrid X=1 is the validation pick for the Night 4 comparison and for shadow mode.
   - Promote it live only if it also wins on Night 4.
   - Twin numbers only; the sim-to-real gap from step 1 applies.
+
+## Night 4: held-out policy evaluation (run ONCE by the user, 2026-11-19 10:43-10:45 UTC; `day6v2_night4.json`, `day6_rl_eval_night4.json`)
+
+Setup:
+- Days 1-11 of the Night 4 offered trace (2026-10-13..24 real days, never trained or tuned on). Day 0 is warm-up.
+- Every policy, including the two validation picks: rules v2 (step 3 comparison) and hybrid X=1 seed 0 (step 6 sweep).
+- Conditions: twin v2 at k = 1.0 and k = 0.8 (capacity −20 %), and twin v1 at k = 1.0.
+
+| policy | twin v2 k=1.0: SLA min / worker $ / actions | twin v2 k=0.8: SLA min / $ | twin v1 k=1.0: SLA min / $ |
+|---|---|---|---|
+| **hybrid X=1** (sweep pick) | 11.0 / **$0.758** / 44 | 11.5 / $0.763 | 0.0 / $0.758 |
+| AWS-like target tracking | 11.0 / $0.782 / 49 | 11.5 / $0.782 | 0.0 / $0.782 |
+| rules v2 (step 3 pick) | 11.0 / $0.800 / 33 | 11.5 / $0.800 | 0.0 / $0.800 |
+| hybrid (step 3, R_SLA 25) | 11.0 / $0.800 / 33 | 11.5 / $0.800 | 0.0 / $0.800 |
+| rules v1 | 11.0 / $0.669 / 49 | **12.5** / $0.671 | 0.0 / $0.669 |
+| PPO v1 | **14.0** / $0.470 / 71 | **29.0** / $0.515 | 0.0 / $0.462 |
+| PPO v2 | 11.0 / $1.015 / 179 | 11.5 / $1.015 | 0.0 / $1.015 |
+| threshold | 11.0 / $1.015 / 88 | 11.5 / $1.015 | 0.0 / $1.015 |
+| HPA-like | **13.5** / $1.015 / 98 | **42.5** / $1.015 | 0.0 / $1.015 |
+
+Day 6 v1 plan (`ml.rl eval night4`, twin v1), SLA min / worker $:
+- rules: 0.0 / $0.669 at k=1.0 and 0.0 / $0.669 at k=0.8
+- AWS-like: 0.0 / $0.782 and 0.0 / $0.782
+- PPO v1: 0.0 / $0.462 and **3.0** / $0.510
+- HPA: 0.0 / $1.015 and **13.5** / $1.015
+- threshold: 0.0 / $1.015 and 0.0 / $1.015
+
+### Reading (honest)
+
+- **Hybrid X=1 met the pre-agreed criterion on Night 4.** It has the same SLA minutes as AWS-like at k=1.0
+  and at k=0.8, so it is robust at −20 % capacity. It is **3.1 % cheaper than AWS-like** ($0.758 vs $0.782)
+  and **5.3 % cheaper than rules v2** ($0.800).
+  - The validation choice is confirmed, but the gain is modest.
+  - One seed decided it on validation (the other X=1 seed cost more than rules v2 there).
+- **Rules v2 cost 2.3 % more than AWS-like on Night 4.** On validation it was 8.6 % cheaper, so its
+  validation advantage did not hold on unseen days. The step 3 hybrid behaved exactly like rules v2
+  ($0.800, 33 actions): its PPO never removed the worker.
+- **Rules v1 and PPO v1 are cheaper but unsafe under stress.**
+  - Rules v1: 12.5 SLA minutes at k=0.8.
+  - PPO v1: 14.0 minutes at k=1.0 and 29.0 at k=0.8.
+  - HPA-like reaches 42.5 minutes at k=0.8.
+- **The uniform 11.0 SLA minutes look like a twin v2 artefact, not a policy difference.**
+  - Every policy has at least 1.0 min on every one of the 11 days (exactly 1.0 for all except HPA-like and PPO v1,
+    which add more on some days), including policies that keep the worker
+    on all night (threshold and PPO v2, $1.015).
+  - The real Night 4 run had 0 s above the SLA (p95 max 217 ms) at 8 fixed pods on the server + one worker.
+  - In twin v1 every policy has 0 minutes.
+  - The likely source is twin v2's ramp term at the daily flash sale; this was not isolated separately. So on
+    Night 4 the SLA columns cannot separate the policies at k=1.0; only cost and the k=0.8 stress do.
+- **Twin numbers only.** The live Day 7 test is the first real check of hybrid X=1.
+- **Decision for Day 7:** live policy = hybrid X=1 (rules v2 + Night 3 LSTM own scale-up with the safety
+  override; PPO decides scale-down / node removal). Rules v2 stays one setting away.

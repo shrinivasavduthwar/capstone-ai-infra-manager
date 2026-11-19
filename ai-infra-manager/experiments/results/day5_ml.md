@@ -112,6 +112,54 @@ The Night 2 LSTM (`ml/forecast.py`, case 2 below) is kept as an archived result 
 compressed day of history** before the measured part, so the forecaster has its seasonal input.
 Set `FORECAST_DAY_ORIGIN_EPOCH` to the replay's TRACE_START so time of day lines up.
 
+## Case 1b: Night 4 - frozen models on 11 unseen days (held-out, run once 2026-11-19 10:43 UTC)
+
+Night 4 replayed 12 real days the models never saw: 2026-10-13..24, built with the same rules as
+Night 3. Compressed day 0 is warm-up only; days 1-11 are scored, giving 2,561 forecast origins.
+- Measured: 2,881 samples, 0 gaps, 5.37 M requests, 0 failures; served/offered 1.0009.
+- 8 fixed pods; p95 max 217 ms, so 0 s above the SLA.
+- Nothing was retrained or tuned: the Night 3 LSTM (seed 23) and the baselines were applied as frozen models.
+- `python -m ml.night4_eval` was run once by the user. Result file: `day6v2_night4.json` ("forecasting").
+
+| model | MAE | RMSE | MAE at 10 min |
+|---|---|---|---|
+| last value | 40.72 | 57.74 | 68.77 |
+| moving average | 53.40 | 69.16 | 74.62 |
+| linear trend | 60.60 | 83.79 | 97.03 |
+| seasonal naive | 10.36 | 14.75 | **10.50** |
+| **LSTM + time of day + seasonal input** | **8.95** | **13.55** | 11.48 |
+
+(req/s, all 40 steps.)
+
+Early warning, all thresholds: 54 capacity crossings (2/3/4 pods = 11/22/21).
+
+| model | P / R | onsets warned (mean lead) | 2 pods P / R | 3 pods P / R | 4 pods P / R (onsets) |
+|---|---|---|---|---|---|
+| last value | - / 0.00 | 0/54 | - | - | - |
+| moving average | 0.29 / 0.05 | 1/54 (135 s) | | | |
+| linear trend | 0.60 / 0.42 | 32/54 (270 s) | 0.76 / 0.27 | 0.69 / 0.65 | 0.42 / 0.28 (10/21) |
+| seasonal naive | 0.92 / **0.94** | **53/54** (555 s) | 0.96 / 0.98 | 0.93 / 0.95 | 0.90 / **0.90 (20/21)** |
+| LSTM | **0.94** / 0.80 | 49/54 (499 s) | 0.99 / 0.96 | 0.91 / 0.97 | 0.94 / **0.56 (16/21)** |
+
+**Flash sales anticipated:** both seasonal models anticipated all 11; the other three baselines anticipated none.
+- Seasonal naive led by 555-570 s.
+- LSTM led by 525-600 s.
+- The LSTM under-forecast most peaks. Five minutes before, it showed 214-253 req/s against actual peaks of
+  233-268.
+
+**Reading (honest):**
+- **The LSTM is the most accurate on average** (MAE 8.95 vs 10.36, RMSE 13.55 vs 14.75). This reverses the
+  small Night 3 test result (5.70 vs 6.91, 2 test days); Night 4 has 11 scored days.
+- **Seasonal naive is better at the 10-min horizon** (10.50 vs 11.48).
+- **Seasonal naive has the higher recall** (53/54 vs 49/54). The difference is entirely at the 4-pod
+  threshold, the evening peak plus flash sale: 20/21 vs 16/21. The LSTM's under-forecast of the highest
+  peaks costs it there.
+- **The LSTM raises fewer false alarms** at 2 pods (5 vs 20) and at 4 pods (28 vs 88), but more at 3 pods (73 vs 55).
+- Both anticipate every flash sale ~9-10 min ahead. The non-seasonal baselines do not.
+- **Live forecaster stays the Night 3 LSTM** (decided on validation, 2026-11-18). Seasonal naive remains
+  one setting away (`FORECASTER=seasonal_naive`).
+- **Limit:** compressed days of one website (German Wikipedia), at 8 fixed pods.
+
 ## Case 2: Night 2 - random spikes, saturated server (the first Day 5 evaluation)
 
 ## Data
