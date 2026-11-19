@@ -28,7 +28,7 @@ would stop when the laptop sleeps or the Wi-Fi changes.
 - **Image:** one manager image (`<DOCKERHUB_USER>/manager:<git-sha>`) built from requirements.txt with the
   CPU torch wheel, so roughly the size of the 1.4 GB venv.
   - The models in `ml/models/` are git-ignored and the Docker Hub repo is public, so they are not baked in.
-    They are copied at deploy time (`kubectl cp`, ~10 MB) into a small PVC that the loop mounts read-only.
+    They are copied at deploy time (`kubectl cp`; the whole `ml/models/` folder is 19 MB, the live set is a part of it) into a small PVC that the loop mounts read-only.
 - **Kubernetes access:** a dedicated ServiceAccount with a Role/ClusterRole limited to exactly what
   `core/actions.py` does:
   - demo: deployments/scale get/patch, deployments patch (rollback), pods get/list/delete, pods/eviction
