@@ -7,7 +7,7 @@
 #                                         boundary web -> 3 and the web worker removed via core/actions.py,
 #                                         then the agent loop AUTONOMOUS (hybrid_p1) for the 3 measured days,
 #                                         with a watchdog: 3 failed checks in a row -> safe-stop
-#   ./experiments/day7_live.sh status
+#   ./experiments/day7_live.sh status          (after the run: ./experiments/day7_finish.sh)
 #   ./experiments/day7_live.sh event <label> <text>
 #   ./experiments/day7_live.sh safe-stop <reason>   loop off, Locust/cycler 0, web v1.1 x3, pins undone,
 #                                         workers removed via core.actions --teardown -> ASG 0
@@ -34,11 +34,12 @@ with get_session() as s: s.execute(text('select 1'))" >/dev/null 2>&1 || { echo 
   return 0
 }
 
-loop_start() {   # loop_start <minutes>
+loop_start() {   # loop_start <minutes> [out name, default day7_live]
+  local out=${2:-day7_live}
   ./scripts/prom-forward.sh --start >/dev/null
   FORECAST_DAY_ORIGIN_EPOCH=$TRACE_START FORECAST_DAY_SECONDS=$DAY_S setsid nohup $PY -m agents.loop \
     --mode autonomous --allow-autonomous --policy hybrid_p1 --interval 30 --minutes "$1" \
-    --out "$R/day7_live.jsonl" >> "$R/day7_live.log" 2>&1 < /dev/null &
+    --out "$R/$out.jsonl" >> "$R/$out.log" 2>&1 < /dev/null &
   echo $! > $LOOP_PID
   event loop "autonomous hybrid_p1 started pid $! for $1 min (forecast origin $TRACE_START)"
 }
@@ -50,8 +51,9 @@ loop_stop() {
   rm -f $LOOP_PID
 }
 
-safe_stop() {
-  event safe_stop "begin: $1"
+safe_stop() {   # SS_LABEL=teardown for the planned end-of-test teardown (same steps)
+  local L=${SS_LABEL:-safe_stop}
+  event "$L" "begin: $1"
   loop_stop
   for _ in $(seq 1 20); do kc get --raw /readyz >/dev/null 2>&1 && break; event safe_stop "cluster unreachable, retry in 30 s"; sleep 30; done
   kc -n loadgen scale deploy/locust --replicas=0
@@ -69,11 +71,11 @@ safe_stop() {
     else
       out=$($PY -m core.actions replace_node instance_id="$w")
     fi
-    event safe_stop "$w: $(jq -c '{status, action_id, message}' <<< "$out" | tr '"' "'")"
+    event "$L" "$w: $(jq -c '{status, action_id, message}' <<< "$out" | tr '"' "'")"
   done
   desired=$(aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names capstone-workers --region ap-south-1 \
     --query 'AutoScalingGroups[0].DesiredCapacity' --output text)
-  event safe_stop "end: ASG desired $desired, web $(kc -n demo get deploy web -o jsonpath='{.spec.template.spec.containers[0].image} {.status.availableReplicas}/{.spec.replicas}')"
+  event "$L" "end: ASG desired $desired, web $(kc -n demo get deploy web -o jsonpath='{.spec.template.spec.containers[0].image} {.status.availableReplicas}/{.spec.replicas}')"
 }
 
 watch_until() {   # watch_until <epoch> [loop]: checks every 60 s; 3 failures in a row -> safe-stop
@@ -134,7 +136,7 @@ case "${1:-}" in
     setsid nohup "$0" _driver >> "$R/day7_driver.log" 2>&1 < /dev/null &
     echo $! > $DRIVER_PID; echo "driver pid $!" ;;
   _driver) driver ;;
-  loop-start) loop_start "${2:?minutes}" ;;
+  loop-start) loop_start "${2:?minutes}" "${3:-}" ;;
   loop-stop) loop_stop ;;
   event) event "${2:?label}" "${3:?text}" ;;
   safe-stop) safe_stop "${2:-manual}" ;;
