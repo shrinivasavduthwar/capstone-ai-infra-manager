@@ -131,3 +131,25 @@ def test_backend_never_imports_core_actions():
     mods = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)} | \
            {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     assert "core.actions" not in mods
+
+
+def test_replay_sessions_group_passes_by_gap(api):
+    client, factory = api
+    with factory() as s:      # a second run 2 h earlier: two sessions, newest first
+        for k in range(3):
+            s.add(LoopPass(ts=NOW - timedelta(hours=2) + timedelta(seconds=30 * k), policy="rules_v2",
+                           mode="recommend", pass_ms=1.0, decide_ms=1.0, summary={}))
+        s.commit()
+    r = client.get("/api/replay/sessions", headers=H(client)).json()
+    assert [x["passes"] for x in r] == [1, 3]
+    assert r[0]["policies"] == ["hybrid_p1"] and r[0]["actions"] == 1
+    assert r[1]["modes"] == ["recommend"] and r[1]["actions"] == 0
+
+
+def test_operator_role_is_accepted_and_unknown_roles_are_not(api):
+    client, factory = api
+    auth.add_user("op1", "operator pass", "operator", factory)
+    r = client.post("/api/auth/login", json={"username": "op1", "password": "operator pass"}).json()
+    assert r["user"] == {"username": "op1", "role": "operator"}
+    with pytest.raises(ValueError):
+        auth.add_user("x", "long enough", "root", factory)

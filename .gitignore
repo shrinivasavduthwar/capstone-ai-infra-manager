@@ -11,3 +11,5 @@ __pycache__/
 ai-infra-manager/ml/models/*
 !ai-infra-manager/ml/models/.gitkeep
 .cache/
+ai-infra-manager/frontend/dist/
+*.tsbuildinfo

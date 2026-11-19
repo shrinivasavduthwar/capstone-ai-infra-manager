@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backend",
+      "runtimeExecutable": "wsl",
+      "runtimeArgs": ["bash", "-lc", "cd /mnt/d/capstone/ai-infra-manager && exec .venv/bin/python -m backend.main"],
+      "port": 8000
+    },
+    {
+      "name": "dashboard",
+      "runtimeExecutable": "wsl",
+      "runtimeArgs": ["bash", "-lc", "cd /mnt/d/capstone/ai-infra-manager/frontend && exec npx vite --host 127.0.0.1 --port 5173 --strictPort"],
+      "port": 5173
+    }
+  ]
+}

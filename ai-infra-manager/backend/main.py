@@ -312,6 +312,29 @@ def replay(start: str, end: str | None = None, u=Depends(user)):
         return {"start": iso(t0), "end": iso(t1), "passes": [j_pass(p) for p in ps], "actions": [j_action(a) for a in acts]}
 
 
+@app.get("/api/replay/sessions")
+def replay_sessions(gap_minutes: float = Query(5, gt=0), u=Depends(user)):
+    """Recorded runs: loop_passes grouped wherever two passes are more than `gap_minutes` apart.
+    Newest first. The dashboard's replay mode plays one of them back."""
+    with get_session(SESSION_FACTORY) as s:
+        rows = s.query(LoopPass.ts, LoopPass.policy, LoopPass.mode).order_by(LoopPass.ts).all()
+        out, cur = [], None
+        for ts, pol, mode in rows:
+            if cur is None or (ts - cur["_last"]).total_seconds() > gap_minutes * 60:
+                cur = {"_first": ts, "_last": ts, "passes": 0, "policies": set(), "modes": set()}
+                out.append(cur)
+            cur["_last"] = ts
+            cur["passes"] += 1
+            cur["policies"].add(pol)
+            cur["modes"].add(mode)
+        res = []
+        for c in reversed(out):
+            n = s.query(Action).filter(Action.ts >= c["_first"], Action.ts <= c["_last"] + timedelta(seconds=90)).count()
+            res.append({"start": iso(c["_first"]), "end": iso(c["_last"] + timedelta(seconds=1)), "passes": c["passes"],
+                        "actions": n, "policies": sorted(c["policies"]), "modes": sorted(c["modes"])})
+        return res
+
+
 @app.get("/api/policy")
 def policy(u=Depends(user)):
     from backend.llm import LLMSettings

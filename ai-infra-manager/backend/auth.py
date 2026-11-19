@@ -4,8 +4,11 @@ Passwords are stored as bcrypt hashes in the `users` table; tokens are HS256 JWT
 JWT_SECRET from .env. Without JWT_SECRET a random per-process secret is used (tokens then stop
 working when the backend restarts) and a warning is printed. Secrets are never printed or logged.
 
-    python -m backend.auth add-user <name> [--role admin|viewer]    # password from $NEW_PASSWORD or a prompt
+    python -m backend.auth add-user <name> [--role viewer|operator|admin]   # password from $NEW_PASSWORD or a prompt
     python -m backend.auth list-users
+
+Roles: viewer (read only), operator (may request changes, each one confirmed and sent through the
+backend's guarded path, which ends in core/actions.py), admin (operator + user management).
 """
 import getpass
 import os
@@ -20,6 +23,7 @@ from core.config import settings
 from core.db import User, get_session, init_db
 
 ALG = "HS256"
+ROLES = ("viewer", "operator", "admin")
 _RANDOM_SECRET = None
 
 
@@ -69,8 +73,8 @@ def authenticate(username: str, password: str, session_factory=None) -> dict | N
 
 
 def add_user(username: str, password: str, role: str = "viewer", session_factory=None) -> None:
-    if role not in ("viewer", "admin"):
-        raise ValueError("role must be viewer or admin")
+    if role not in ROLES:
+        raise ValueError(f"role must be one of {ROLES}")
     if len(password) < 8:
         raise ValueError("password must have at least 8 characters")
     with get_session(session_factory) as s:
