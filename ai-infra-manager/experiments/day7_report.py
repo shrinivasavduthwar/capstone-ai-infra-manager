@@ -114,7 +114,7 @@ def instances(state: dict, t_meas0: float, t_meas1: float) -> dict:
         end = d.get("terminated") or d.get("term_start") or datetime.now(timezone.utc).timestamp()
         role = "load_generator" if iid == state.get("LOADGEN") else "web_worker"
         overlap = max(0.0, min(end, t_meas1) - max(d["launch"], t_meas0))
-        out[iid] = {"role": role, "launch": utc(d["launch"]), "in_service": d.get("in_service") and utc(d["in_service"]),
+        out[iid] = {"role": role, "launch": utc(d["launch"]), "launch_epoch": d["launch"], "in_service": d.get("in_service") and utc(d["in_service"]),
                     "terminated": d.get("terminated") and utc(d["terminated"]), "hours": round((end - d["launch"]) / 3600, 3),
                     "hours_in_measured_window": round(overlap / 3600, 3)}
     return out
@@ -265,8 +265,9 @@ def main():
         e = {"id": a["id"], "t": utc(t_a), "delta": a["params"].get("delta"), "by": a["requested_by"],
              "message": a["message"][:160]}
         if a["params"].get("delta") == 1:
-            before = (a.get("before") or {}).get("asg_instances") or []
-            new = [k for k in inst if k not in before and inst[k]["role"] == "web_worker"]
+            # the web worker the ASG launched for this request: the first launch at/after it (within 5 min)
+            new = sorted((k for k in inst if inst[k]["role"] == "web_worker"
+                          and t_a - 5 <= inst[k]["launch_epoch"] <= t_a + 300), key=lambda k: inst[k]["launch_epoch"])
             if new:
                 e["instance"] = new[0]
                 e["asg_launch"], e["asg_in_service"] = inst[new[0]]["launch"], inst[new[0]]["in_service"]

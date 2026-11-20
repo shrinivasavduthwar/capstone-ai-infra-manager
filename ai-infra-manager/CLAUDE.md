@@ -341,6 +341,19 @@ number must be in the records) or fall back to the records' own text. `python -m
   overview / metrics / passes (agent steps) / decisions / actions (audit, pending) / forecast / agents / security /
   failures / latency / experiments / replay / policy, `POST /api/llm/why|plan` (plan never applied), WebSocket
   `/ws/events?token=` pushing metrics, pass, decision, action, action_update, agent_report (`since_minutes` backfill).
+- **Live autonomous test (2026-11-19 19:39Z - 11-20 00:08Z)**: `experiments/results/day7_live.md`. Night 4 days 8-11
+  (day 0 warm-up), hybrid_p1 autonomous for 173.7 min: **30 s SLA violation (only in the seeded 330 req/s spike, at
+  the setup's max size)**, p95 median 135 ms, 1.36 M requests / 24 failures, 12 agent actions all verified, 0 rolled
+  back, web-worker 2.106 h ($0.194; always-on would be 2.895 h), decision p50 20.7 ms. 1 of 7 scale-ups
+  forecast-driven (day 3, lead 300 s); days 1-2 the LSTM under-predicted the ramp (peak 110-113 < 124.8 threshold).
+  Drivers: `experiments/day7_live.sh` (run/watchdog/safe-stop/collect), `experiments/day7_finish.sh` (collect, faults,
+  teardown, report), `python -m experiments.day7_report`.
+- **Open bugs found by the Day 7 fault regression (not fixed yet):** (1) Trivy runs synchronously in the loop's
+  collect step (one pass took 311 s after a cache expiry); (2) `rollback` acts on decision-time state (rollout undo)
+  and rolled back to v2-broken after a reset happened meanwhile: it should target a named known-good revision and
+  refuse if the deployment changed; (3) brute-force pre-filter uses Prometheus increase()/rate(), which miss a
+  per-pod counter series born at its full value (300 failures inside one scrape -> ~1 seen): fault f not detected;
+  (4) the forecaster added a worker at a steady 60 req/s off the daily pattern (false proactive scale-up).
 
 ## Trace day allocation (German Wikipedia hourly pageviews, CC0) - keep these apart
 

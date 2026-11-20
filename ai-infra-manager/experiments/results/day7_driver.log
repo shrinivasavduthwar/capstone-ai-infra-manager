@@ -1,0 +1,613 @@
+2026-11-19T19:37:59Z driver: start pid 16701
+deployment.apps/web scaled
+Waiting for deployment "web" rollout to finish: 3 of 8 updated replicas are available...
+Waiting for deployment "web" rollout to finish: 4 of 8 updated replicas are available...
+Waiting for deployment "web" rollout to finish: 5 of 8 updated replicas are available...
+Waiting for deployment "web" rollout to finish: 6 of 8 updated replicas are available...
+Waiting for deployment "web" rollout to finish: 7 of 8 updated replicas are available...
+deployment "web" successfully rolled out
+deployment.apps/locust scaled
+2026-11-19T19:38:13Z warmup: web 8 fixed, Locust trace day7 from 19:39:42Z, STOP_AT 23:49:42Z, loadgen i-06ea39d719e144104, web worker i-06fd7037d87c8cece
+     web-5478968c6f-4lr4h ip-172-31-37-28
+     web-5478968c6f-9kx6h i-06fd7037d87c8cece
+     web-5478968c6f-j7vj2 ip-172-31-37-28
+     web-5478968c6f-jfhgn ip-172-31-37-28
+     web-5478968c6f-kw548 i-06fd7037d87c8cece
+     web-5478968c6f-mstrs ip-172-31-37-28
+     web-5478968c6f-p4gtm i-06fd7037d87c8cece
+     web-5478968c6f-shw9w i-06fd7037d87c8cece
+2026-11-19T20:40:01Z boundary: scale_pods 3: {'status':'success','action_id':199}
+2026-11-19T20:45:26Z boundary: scale_nodes -1 i-06fd7037d87c8cece: {'status':'success','action_id':200,'message':'i-06fd7037d87c8cece: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1'}
+2026-11-19T20:45:26Z loop: autonomous hybrid_p1 started pid 23464 for 175 min (forecast origin 1795117182)
+2026-11-19T20:45:26Z measured: agent autonomous until 23:39:42Z
+2026-11-19T22:10:52Z finish: start pid 50941, waiting for the driver
+2026-11-19T23:41:14Z measured: end of the 3 measured days (Locust idles at STOP_AT 23:49:42Z)
+./experiments/day7_live.sh: line 160: tems: command not found
+./experiments/day7_live.sh: line 161: syntax error near unexpected token `;;'
+./experiments/day7_live.sh: line 161: `    $PY -m experiments.day7_export "$TRACE_START" ;;'
+locust log 1203 lines
+wrote experiments/results/day7_metrics.csv  (2026-11-19T19:39:42+00:00 -> 2026-11-19T23:44:42+00:00, excluded 0 window(s))
+day7_actions.json: 14 actions; day7_passes.jsonl: 349 passes
+2026-11-19T23:41:45Z finish: collected (driver result DONE)
+2026-11-19T23:41:58Z faults: Locust steady 60 users (~60 req/s), fail-safe STOP_AT +90 min
+2026-11-19T23:41:59Z loop: autonomous hybrid_p1 started pid 55269 for 75 min (forecast origin 1795117182)
+2026-11-19T23:45:04Z fault: broken-deploy start
+2026-11-19T23:45:06Z fault: broken-deploy command finished (exit 0)
+2026-11-19T23:51:06Z fault: b broken-deploy: back on v1.1, all available: NOT within 360 s
+2026-11-19T23:51:06Z fault: faults.sh reset
+2026-11-19T23:53:45Z fault: memory-leak start
+2026-11-19T23:55:16Z fault: memory-leak command finished (exit 0)
+2026-11-19T23:55:50Z fault: c memory-leak: back on v1.1, all available: yes after 34 s
+2026-11-19T23:58:31Z fault: brute-force start
+2026-11-19T23:58:35Z fault: brute-force command finished (exit 0)
+2026-11-20T00:03:38Z fault: f brute-force: block_ip executed: NOT within 300 s
+2026-11-20T00:06:08Z loop: stopped pid 55269
+2026-11-20T00:06:10Z teardown: begin: planned end of test
+deployment.apps/locust scaled
+deployment.apps/replica-cycler scaled
+deployment.apps/web scaled
+deployment.apps/web patched
+deployment.apps/locust patched
+node/i-06ea39d719e144104 unlabeled
+2026-11-20T00:06:17Z,night3_undo,web spread, Locust pin, load-generator taint and label removed
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+deployment "web" successfully rolled out
+2026-11-20T00:06:51Z teardown: i-06ea39d719e144104: {'status':'success','action_id':223,'message':'teardown (cooldown not applied): i-06ea39d719e144104: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1'}
+2026-11-20T00:07:12Z teardown: i-0b54e1d640dc69f47: {'status':'success','action_id':224,'message':'teardown (cooldown not applied): i-0b54e1d640dc69f47: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 1 -> 0'}
+2026-11-20T00:07:13Z teardown: end: ASG desired 0, web shrinivas02/web:v1.1 3/3
+day7_actions.json: 26 actions; day7_passes.jsonl: 379 passes
+{
+ "trace_start_utc": "19:39:42",
+ "measured_from_utc": "20:46:00",
+ "measured_to_utc": "23:39:42",
+ "measured_minutes": 173.7,
+ "prices": {
+  "worker_usd_per_hour": 0.09229,
+  "fetched_at": "2026-11-19T18:17:23.491759+00:00"
+ },
+ "measured": {
+  "samples": 695,
+  "p95_samples": 695,
+  "sla_violation_s": 30,
+  "p95_max_ms": 322,
+  "p95_median_ms": 135,
+  "served_rps_mean": 130.2,
+  "served_rps_max": 333.7,
+  "violation_times": [
+   "23:33:42",
+   "23:33:57"
+  ],
+  "offered_rps_mean": 130.4,
+  "locust": {
+   "requests": 1360288,
+   "failures": 24
+  },
+  "loop_view_sla_s_approx": 30
+ },
+ "per_day": {
+  "2026-10-22": {
+   "samples": 215,
+   "p95_samples": 215,
+   "sla_violation_s": 0,
+   "p95_max_ms": 192,
+   "p95_median_ms": 135,
+   "served_rps_mean": 131.1,
+   "served_rps_max": 243.7,
+   "offered_rps_mean": 131.4
+  },
+  "2026-10-23": {
+   "samples": 241,
+   "p95_samples": 241,
+   "sla_violation_s": 0,
+   "p95_max_ms": 191,
+   "p95_median_ms": 134,
+   "served_rps_mean": 124.8,
+   "served_rps_max": 242.4,
+   "offered_rps_mean": 125.1
+  },
+  "2026-10-24": {
+   "samples": 241,
+   "p95_samples": 241,
+   "sla_violation_s": 30,
+   "p95_max_ms": 322,
+   "p95_median_ms": 134,
+   "served_rps_mean": 134.5,
+   "served_rps_max": 333.7,
+   "offered_rps_mean": 134.8
+  }
+ },
+ "warmup": {
+  "samples": 241,
+  "p95_samples": 241,
+  "sla_violation_s": 0,
+  "p95_max_ms": 185,
+  "p95_median_ms": 131,
+  "served_rps_mean": 121.4,
+  "served_rps_max": 236.8
+ },
+ "cost": {
+  "web_worker_hours_measured": 2.106,
+  "web_worker_usd_measured": 0.1944,
+  "all_worker_hours_test": 7.775,
+  "all_worker_usd_test": 0.7176
+ },
+ "actions": {
+  "by_kind": {
+   "scale_nodes -1 agent success": 3,
+   "scale_nodes -1 human success": 1,
+   "scale_nodes 1 agent success": 3,
+   "scale_pods 4 agent success": 3,
+   "scale_pods 8 agent success": 3
+  },
+  "agent_executed": 12,
+  "verified": 12,
+  "rolled_back": 0,
+  "list": [
+   {
+    "id": 200,
+    "t": "20:45:15",
+    "action": "scale_nodes",
+    "params": {
+     "delta": -1,
+     "instance_id": "i-06fd7037d87c8cece"
+    },
+    "by": "human",
+    "status": "success",
+    "verified": false,
+    "message": "i-06fd7037d87c8cece: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+   },
+   {
+    "id": 201,
+    "t": "20:46:13",
+    "action": "scale_pods",
+    "params": {
+     "replicas": 4
+    },
+    "by": "agent",
+    "status": "success",
+    "verified": true,
+    "message": "scaled web 3 -> 4 replicas"
+   },
+   {
+    "id": 202,
+    "t": "20:58:04",
+    "action": "scale_nodes",
+    "params": {
+     "delta": 1
+    },
+    "by": "agent",
+    "status": "success",
+    "verified": true,
+    "message": "ASG desired 1 -> 2"
+   },
+   {
+    "id": 203,
+    "t": "20:59:04",
+    "action": "scale_pods",
+    "params": {
+     "replicas": 8
+    },
+    "by": "agent",
+    "status": "success",
+    "verified": true,
+    "message": "scaled web 4 -> 8 replicas"
+   },
+   {
+    "id": 204,
+    "t": "21:37:36",
+    "action": "scale_nodes",
+    "params": {
+     "delta": -1
+    },
+    "by": "agent",
+    "status": "success",
+    "verified": true,
+    "message": "i-08afcb96f0a4dc845: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+   },
+   {
+    "id": 205,
+    "t": "21:42:04",
+    "action": "scale_pods",
+    "params": {
+     "replicas": 4
+    },
+    "by": "agent",
+    "status": "success",
+    "verified": true,
+    "message": "scaled web 8 -> 4 replicas"
+   },
+   {
+    "id": 206,
+    "t": "21:58:34",
+    "action": "scale_nodes",
+    "params": {
+     "delta": 1
+    },
+    "by": "agent",
+    "status": "success",
+    "verified": true,
+    "message": "ASG desired 1 -> 2"
+   },
+   {
+    "id": 207,
+    "t": "21:59:40",
+    "action": "scale_pods",
+    "params": {
+     "replicas": 8
+    },
+    "by": "agent",
+    "status": "success",
+    "verified": true,
+    "message": "scaled web 4 -> 8 replicas"
+   },
+   {
+    "id": 208,
+    "t": "22:39:13",
+    "action": "scale_nodes",
+    "params": {
+     "delta": -1
+    },
+    "by": "agent",
+    "status": "success",
+    "verified": true,
+    "message": "i-00d960d232ffa3f7c: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+   },
+   {
+    "id": 209,
+    "t": "22:43:38",
+    "action": "scale_pods",
+    "params": {
+     "replicas": 4
+    },
+    "by": "agent",
+    "status": "success",
+    "verified": true,
+    "message": "scaled web 8 -> 4 replicas"
+   },
+   {
+    "id": 210,
+    "t": "22:54:40",
+    "action": "scale_nodes",
+    "params": {
+     "delta": 1
+    },
+    "by": "agent",
+    "status": "success",
+    "verified": true,
+    "message": "ASG desired 1 -> 2"
+   },
+   {
+    "id": 211,
+    "t": "22:55:40",
+    "action": "scale_pods",
+    "params": {
+     "replicas": 8
+    },
+    "by": "agent",
+    "status": "success",
+    "verified": true,
+    "message": "scaled web 4 -> 8 replicas"
+   },
+   {
+    "id": 212,
+    "t": "23:39:43",
+    "action": "scale_nodes",
+    "params": {
+     "delta": -1
+    },
+    "by": "agent",
+    "status": "success",
+    "verified": true,
+    "message": "i-082265bc56f7bbd1f: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+   }
+  ]
+ },
+ "scale_ups": [
+  {
+   "t": "20:46:00",
+   "action": "scale_pods",
+   "params": {
+    "replicas": 4
+   },
+   "trigger": "rules_v2",
+   "proactive": false,
+   "action_id": 201,
+   "lead_s_vs_reactive_rules": null,
+   "rps_1m": 19.7195,
+   "p95_ms": 117
+  },
+  {
+   "t": "20:57:58",
+   "action": "scale_nodes",
+   "params": {
+    "delta": 1
+   },
+   "trigger": "rules_v2",
+   "proactive": false,
+   "action_id": 202,
+   "lead_s_vs_reactive_rules": null,
+   "rps_1m": 100.8865,
+   "p95_ms": 156
+  },
+  {
+   "t": "20:58:59",
+   "action": "scale_pods",
+   "params": {
+    "replicas": 8
+   },
+   "trigger": "rules_v2",
+   "proactive": false,
+   "action_id": 203,
+   "lead_s_vs_reactive_rules": null,
+   "rps_1m": 112.2012,
+   "p95_ms": 171
+  },
+  {
+   "t": "21:58:28",
+   "action": "scale_nodes",
+   "params": {
+    "delta": 1
+   },
+   "trigger": "rules_v2",
+   "proactive": false,
+   "action_id": 206,
+   "lead_s_vs_reactive_rules": null,
+   "rps_1m": 104.3316,
+   "p95_ms": 150
+  },
+  {
+   "t": "21:59:28",
+   "action": "scale_pods",
+   "params": {
+    "replicas": 8
+   },
+   "trigger": "rules_v2",
+   "proactive": false,
+   "action_id": 207,
+   "lead_s_vs_reactive_rules": null,
+   "rps_1m": 115.5778,
+   "p95_ms": 177
+  },
+  {
+   "t": "22:54:27",
+   "action": "scale_nodes",
+   "params": {
+    "delta": 1
+   },
+   "trigger": "forecast",
+   "proactive": true,
+   "action_id": 210,
+   "lead_s_vs_reactive_rules": 300,
+   "rps_1m": 38.9111,
+   "p95_ms": 117
+  },
+  {
+   "t": "22:55:28",
+   "action": "scale_pods",
+   "params": {
+    "replicas": 8
+   },
+   "trigger": "rules_v2",
+   "proactive": false,
+   "action_id": 211,
+   "lead_s_vs_reactive_rules": null,
+   "rps_1m": 48.3333,
+   "p95_ms": 120
+  }
+ ],
+ "proactive_scale_ups": 1,
+ "forecast_diagnosis": {
+  "scale_ups": [
+   {
+    "t": "20:46:00",
+    "action": "scale_pods",
+    "params": {
+     "replicas": 4
+    },
+    "usable": true,
+    "why_not_usable": null,
+    "projected_120s": 19.7,
+    "forecast_raw_peak": 43.83,
+    "forecast_conservative": 35.37,
+    "margin": 8.456,
+    "peak_in_s": 600,
+    "planned": 35.4,
+    "prev_10min_max_raw_forecast": null,
+    "prev_10min_max_conservative_forecast": null,
+    "prev_10min_max_projection": null
+   },
+   {
+    "t": "20:57:58",
+    "action": "scale_nodes",
+    "params": {
+     "delta": 1
+    },
+    "usable": true,
+    "why_not_usable": null,
+    "projected_120s": 126.7,
+    "forecast_raw_peak": 110.35,
+    "forecast_conservative": 101.89,
+    "margin": 8.456,
+    "peak_in_s": 600,
+    "planned": 126.7,
+    "prev_10min_max_raw_forecast": 109.57,
+    "prev_10min_max_conservative_forecast": 101.11,
+    "prev_10min_max_projection": 117.5
+   },
+   {
+    "t": "20:58:59",
+    "action": "scale_pods",
+    "params": {
+     "replicas": 8
+    },
+    "usable": true,
+    "why_not_usable": null,
+    "projected_120s": 136.9,
+    "forecast_raw_peak": 112.68,
+    "forecast_conservative": 109.17,
+    "margin": 3.51,
+    "peak_in_s": 30,
+    "planned": 136.9,
+    "prev_10min_max_raw_forecast": 112.75,
+    "prev_10min_max_conservative_forecast": 104.29,
+    "prev_10min_max_projection": 135.6
+   },
+   {
+    "t": "21:58:28",
+    "action": "scale_nodes",
+    "params": {
+     "delta": 1
+    },
+    "usable": true,
+    "why_not_usable": null,
+    "projected_120s": 131.2,
+    "forecast_raw_peak": 112.49,
+    "forecast_conservative": 104.03,
+    "margin": 8.456,
+    "peak_in_s": 600,
+    "planned": 131.2,
+    "prev_10min_max_raw_forecast": 110.91,
+    "prev_10min_max_conservative_forecast": 102.46,
+    "prev_10min_max_projection": 122.6
+   },
+   {
+    "t": "21:59:28",
+    "action": "scale_pods",
+    "params": {
+     "replicas": 8
+    },
+    "usable": true,
+    "why_not_usable": null,
+    "projected_120s": 141.3,
+    "forecast_raw_peak": 115.08,
+    "forecast_conservative": 111.57,
+    "margin": 3.51,
+    "peak_in_s": 30,
+    "planned": 141.3,
+    "prev_10min_max_raw_forecast": 112.49,
+    "prev_10min_max_conservative_forecast": 108.3,
+    "prev_10min_max_projection": 136.7
+   },
+   {
+    "t": "22:54:27",
+    "action": "scale_nodes",
+    "params": {
+     "delta": 1
+    },
+    "usable": true,
+    "why_not_usable": null,
+    "projected_120s": 49.0,
+    "forecast_raw_peak": 136.88,
+    "forecast_conservative": 128.95,
+    "margin": 7.931,
+    "peak_in_s": 570,
+    "planned": 128.9,
+    "prev_10min_max_raw_forecast": 130.88,
+    "prev_10min_max_conservative_forecast": 122.95,
+    "prev_10min_max_projection": 43.3
+   },
+   {
+    "t": "22:55:28",
+    "action": "scale_pods",
+    "params": {
+     "replicas": 8
+    },
+    "usable": true,
+    "why_not_usable": null,
+    "projected_120s": 62.8,
+    "forecast_raw_peak": 137.39,
+    "forecast_conservative": 129.45,
+    "margin": 7.931,
+    "peak_in_s": 570,
+    "planned": 129.4,
+    "prev_10min_max_raw_forecast": 140.91,
+    "prev_10min_max_conservative_forecast": 132.98,
+    "prev_10min_max_projection": 55.7
+   }
+  ],
+  "passes": 349,
+  "forecast_usable": 349,
+  "conservative_forecast_above_projection": 212,
+  "raw_above_projection_but_margin_pulled_below": 12
+ },
+ "safety_triggers": [],
+ "node_actions": [
+  {
+   "id": 200,
+   "t": "20:45:15",
+   "delta": -1,
+   "by": "human",
+   "message": "i-06fd7037d87c8cece: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+  },
+  {
+   "id": 202,
+   "t": "20:58:04",
+   "delta": 1,
+   "by": "agent",
+   "message": "ASG desired 1 -> 2",
+   "instance": "i-082265bc56f7bbd1f",
+   "asg_launch": "22:54:48",
+   "asg_in_service": "22:54:53",
+   "first_pass_with_worker_ready": "20:58:59",
+   "ready_after_s_pass_resolution": 54
+  },
+  {
+   "id": 204,
+   "t": "21:37:36",
+   "delta": -1,
+   "by": "agent",
+   "message": "i-08afcb96f0a4dc845: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+  },
+  {
+   "id": 206,
+   "t": "21:58:34",
+   "delta": 1,
+   "by": "agent",
+   "message": "ASG desired 1 -> 2",
+   "instance": "i-082265bc56f7bbd1f",
+   "asg_launch": "22:54:48",
+   "asg_in_service": "22:54:53",
+   "first_pass_with_worker_ready": "21:59:28",
+   "ready_after_s_pass_resolution": 53
+  },
+  {
+   "id": 208,
+   "t": "22:39:13",
+   "delta": -1,
+   "by": "agent",
+   "message": "i-00d960d232ffa3f7c: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+  },
+  {
+   "id": 210,
+   "t": "22:54:40",
+   "delta": 1,
+   "by": "agent",
+   "message": "ASG desired 1 -> 2",
+   "instance": "i-082265bc56f7bbd1f",
+   "asg_launch": "22:54:48",
+   "asg_in_service": "22:54:53",
+   "first_pass_with_worker_ready": "22:55:28",
+   "ready_after_s_pass_resolution": 48
+  },
+  {
+   "id": 212,
+   "t": "23:39:43",
+   "delta": -1,
+   "by": "agent",
+   "message": "i-082265bc56f7bbd1f: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+  }
+ ],
+ "spike": {
+  "start_utc": "23:31:06",
+  "end_utc": "23:34:26",
+  "pe
+2026-11-20T00:07:19Z finish: report written

@@ -35,3 +35,6 @@ time_utc,event,note
 2026-11-19T10:16:55Z,unisolate,temporary nodeSelectors removed
 2026-11-19T10:35:32Z,night3_undo,web spread, Locust pin, load-generator taint and label removed
 2026-11-19T10:35:50Z,unisolate,temporary nodeSelectors removed
+2026-11-19T19:36:47Z,night3_setup,ASG desired -> 2 (load generator + web worker)
+2026-11-19T19:37:52Z,night3_setup,load generator i-06ea39d719e144104 (tainted), web worker i-06fd7037d87c8cece, web spread per node, cycler 0
+2026-11-20T00:06:17Z,night3_undo,web spread, Locust pin, load-generator taint and label removed
