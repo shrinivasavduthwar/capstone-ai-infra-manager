@@ -13,3 +13,14 @@ ai-infra-manager/ml/models/*
 .cache/
 ai-infra-manager/frontend/dist/
 *.tsbuildinfo
+# secrets and keys (2026-11-20, before the first push)
+*.env
+!.env.example
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+.ssh/
+credentials
+.claude/settings.local.json

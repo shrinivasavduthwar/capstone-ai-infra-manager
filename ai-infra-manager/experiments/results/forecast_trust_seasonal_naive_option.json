@@ -1,0 +1,30 @@
+{
+ "seasonal_naive_val_p99": {
+  "max_error_ratio": 2.7,
+  "max_pattern_dev": 0.19,
+  "val_origins": 441
+ },
+ "day7_measured": {
+  "origins": 695,
+  "untrusted": 127
+ },
+ "at_20:57:58": {
+  "trusted": true,
+  "error_ratio": 0.2,
+  "pattern_dev": 0.03
+ },
+ "at_21:58:28": {
+  "trusted": true,
+  "error_ratio": 0.31,
+  "pattern_dev": 0.046
+ },
+ "at_22:54:27": {
+  "trusted": true,
+  "error_ratio": 0.62,
+  "pattern_dev": 0.173
+ },
+ "fault_phase": {
+  "origins": 97,
+  "untrusted": 97
+ }
+}
