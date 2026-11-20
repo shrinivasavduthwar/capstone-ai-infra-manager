@@ -1,0 +1,4 @@
+run,test,trace_start_utc,planned_end_utc,stop_at_utc,deadline_s,image,plan_sha256,plan_summary
+planbtest,1,2026-11-20T17:36:14Z,2026-11-20T18:01:29Z,2026-11-20T18:11:29Z,4515,shrinivas02/ai-manager:1356f35,605b676b9b10d209,"{'seconds': 1515, 'hours': 0.42, 'segments': {'warmup': 1, 'ramp': 1, 'node': 1, 'fault': 1, 'cooldown': 1}}"
+planbtest2,1,2026-11-20T17:39:37Z,2026-11-20T18:04:52Z,2026-11-20T18:14:52Z,4515,shrinivas02/ai-manager:1356f35,605b676b9b10d209,"{'seconds': 1515, 'hours': 0.42, 'segments': {'warmup': 1, 'ramp': 1, 'node': 1, 'fault': 1, 'cooldown': 1}}"
+planb1,0,2026-11-20T19:29:31Z,2026-11-21T03:33:01Z,2026-11-21T03:43:01Z,32010,shrinivas02/ai-manager:1356f35,290c1ca6be28ff17,"{'seconds': 29010, 'hours': 8.06, 'segments': {'warmup': 1, 'ramp': 24, 'node': 4, 'fault': 10, 'cooldown': 1}}"

@@ -77,8 +77,7 @@ spec:
       serviceAccountName: ai-manager-planb
       imagePullSecrets: [{name: dockerhub-pull}]
       terminationGracePeriodSeconds: 300
-      nodeSelector: {capstone/loadgen: "true"}               # never on the server (saturated) or a web worker (removed)
-      tolerations: [{key: capstone/loadgen, operator: Equal, value: "true", effect: NoSchedule}]
+      nodeSelector: {node-role.kubernetes.io/control-plane: "true"}   # the only node with the instance role (workers have no IAM profile)
       securityContext: {runAsNonRoot: true, runAsUser: 10001, seccompProfile: {type: RuntimeDefault}}
       containers:
         - name: driver

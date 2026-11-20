@@ -1,0 +1,34 @@
+{"time": "2026-11-20T17:34:46.029274+00:00", "event": "driver_start", "run": "planbtest2", "test": true, "trace_start": "2026-11-20T17:39:37+00:00", "planned_end": "2026-11-20T18:04:52+00:00", "segments": 5, "plan_seconds": 1515, "capacities": {"2": 105.9, "3": 157.3, "4": 225.8}}
+{"time": "2026-11-20T17:34:50.394749+00:00", "event": "setup_state", "asg_desired": 2, "loadgen": ["i-011b98cbba7ceb3ee"], "web_workers": ["i-0a81baafada7f1336"]}
+{"time": "2026-11-20T17:34:56.528026+00:00", "event": "action", "action": "scale_nodes", "params": {"delta": -1, "instance_id": "i-0a81baafada7f1336"}, "requested_by": "teardown", "status": "success", "action_id": 629, "message": "teardown (cooldown not applied): i-0a81baafada7f1336: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"}
+{"time": "2026-11-20T17:34:56.528134+00:00", "event": "worker_removed", "segment": "setup", "instance_id": "i-0a81baafada7f1336"}
+{"time": "2026-11-20T17:39:37.000126+00:00", "event": "segment_start", "segment": 0, "kind": "warmup", "start": 0, "end": 120, "web": 4}
+{"time": "2026-11-20T17:41:37.000113+00:00", "event": "segment_end", "segment": 0, "kind": "warmup"}
+{"time": "2026-11-20T17:41:37.000240+00:00", "event": "segment_start", "segment": 1, "kind": "ramp", "start": 120, "end": 555, "web": 4, "speed": "spike", "ramp_s": 15, "peak_rps": 316, "repeat": 1, "ramp_start_offset": 120}
+{"time": "2026-11-20T17:48:52.000116+00:00", "event": "segment_end", "segment": 1, "kind": "ramp"}
+{"time": "2026-11-20T17:48:52.000236+00:00", "event": "segment_start", "segment": 2, "kind": "node", "start": 555, "end": 1155, "web": 4, "web_after": 8, "timing": "at_capacity", "request_offset": 230, "capacity_cross_offset": 230, "peak_rps": 294, "repeat": 1, "remove_offset": 540, "ramp_s": 240, "hold_s": 180}
+{"time": "2026-11-20T17:52:42.000102+00:00", "event": "node_request", "segment": 2, "timing": "at_capacity"}
+{"time": "2026-11-20T17:52:43.787568+00:00", "event": "action", "action": "scale_nodes", "params": {"delta": 1}, "requested_by": "experiment", "status": "success", "action_id": 665, "message": "ASG desired 1 -> 2"}
+{"time": "2026-11-20T17:52:56.473650+00:00", "event": "node_instance", "segment": 2, "instance_id": "i-04a2541d2cd218137"}
+{"time": "2026-11-20T17:53:20.576877+00:00", "event": "node_ready", "segment": 2, "instance_id": "i-04a2541d2cd218137"}
+{"time": "2026-11-20T17:53:20.625917+00:00", "event": "web_scaled", "segment": 2, "replicas": 8}
+{"time": "2026-11-20T17:53:36.058257+00:00", "event": "pod_ready", "segment": 2, "pod": "web-5478968c6f-2qt77", "node": "i-04a2541d2cd218137", "created": "2026-11-20T17:53:20+00:00", "ready": "2026-11-20T17:53:35+00:00"}
+{"time": "2026-11-20T17:53:36.058638+00:00", "event": "pod_ready", "segment": 2, "pod": "web-5478968c6f-ccmqw", "node": "i-04a2541d2cd218137", "created": "2026-11-20T17:53:20+00:00", "ready": "2026-11-20T17:53:35+00:00"}
+{"time": "2026-11-20T17:53:39.083707+00:00", "event": "pod_ready", "segment": 2, "pod": "web-5478968c6f-m28js", "node": "i-04a2541d2cd218137", "created": "2026-11-20T17:53:20+00:00", "ready": "2026-11-20T17:53:36+00:00"}
+{"time": "2026-11-20T17:53:39.083795+00:00", "event": "pod_ready", "segment": 2, "pod": "web-5478968c6f-trwdf", "node": "i-04a2541d2cd218137", "created": "2026-11-20T17:53:20+00:00", "ready": "2026-11-20T17:53:36+00:00"}
+{"time": "2026-11-20T17:57:58.434629+00:00", "event": "action", "action": "scale_nodes", "params": {"delta": -1, "instance_id": "i-04a2541d2cd218137"}, "requested_by": "teardown", "status": "success", "action_id": 677, "message": "teardown (cooldown not applied): i-04a2541d2cd218137: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"}
+{"time": "2026-11-20T17:57:58.434907+00:00", "event": "worker_removed", "segment": 2, "instance_id": "i-04a2541d2cd218137"}
+{"time": "2026-11-20T17:58:52.000131+00:00", "event": "segment_end", "segment": 2, "kind": "node"}
+{"time": "2026-11-20T17:58:52.000336+00:00", "event": "segment_start", "segment": 3, "kind": "fault", "start": 1155, "end": 1395, "web": 4, "fault": "kill-pod", "load_rps": 60, "repeat": 1, "inject_offset": 60, "restore_offset": 180}
+{"time": "2026-11-20T17:59:52.003933+00:00", "event": "fault_start", "segment": 3, "fault": "kill-pod", "load_rps": 60, "repeat": 1}
+{"time": "2026-11-20T17:59:52.044430+00:00", "event": "fault_detail", "segment": 3, "pod": "web-5478968c6f-jhxzd"}
+{"time": "2026-11-20T17:59:52.044500+00:00", "event": "fault_injected", "segment": 3, "fault": "kill-pod"}
+{"time": "2026-11-20T18:01:52.000111+00:00", "event": "fault_restore", "segment": 3, "fault": "kill-pod"}
+{"time": "2026-11-20T18:01:52.095648+00:00", "event": "fault_end", "segment": 3, "fault": "kill-pod", "healthy": true}
+{"time": "2026-11-20T18:02:52.000160+00:00", "event": "segment_end", "segment": 3, "kind": "fault"}
+{"time": "2026-11-20T18:02:52.001642+00:00", "event": "segment_start", "segment": 4, "kind": "cooldown", "start": 1395, "end": 1515, "web": 3}
+{"time": "2026-11-20T18:04:52.000107+00:00", "event": "segment_end", "segment": 4, "kind": "cooldown"}
+{"time": "2026-11-20T18:04:52.000207+00:00", "event": "safe_state_begin", "reason": "finished"}
+{"time": "2026-11-20T18:04:52.090006+00:00", "event": "locust_log_saved", "lines": 132}
+{"time": "2026-11-20T18:04:52.416278+00:00", "event": "safe_state_end", "reason": "finished"}
+{"time": "2026-11-20T18:04:52.527920+00:00", "event": "driver_end", "reason": "finished"}
