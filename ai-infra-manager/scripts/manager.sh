@@ -27,6 +27,11 @@ for line in open(".env"):
     if not line or line.startswith("#") or "=" not in line:
         continue
     k, v = line.split("=", 1)
+    k, v = k.strip(), v.strip()
+    if v[:1] in ("'", '"') and v[:1] in v[1:]:          # quoted value: keep what is inside the quotes
+        v = v[1:v.index(v[0], 1)]
+    else:                                                # dotenv rule: " # ..." after a value is a comment
+        v = re.sub(r"\s+#.*$", "", v)                    # (kubectl --from-env-file would keep it)
     if k in skip:
         continue
     if k == "DATABASE_URL":                              # same user / password / db, in-cluster host
