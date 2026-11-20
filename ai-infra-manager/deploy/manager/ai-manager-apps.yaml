@@ -1,0 +1,79 @@
+# Loop + backend/dashboard (applied after the data migration: their startup creates empty tables).
+---
+# ---------- the agent loop (ONE pod; plus the lease in core/actions.py: never two loops acting) ----------
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ai-manager-loop, namespace: ai-manager, labels: {project: capstone}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: ai-manager-loop}}
+  template:
+    metadata: {labels: {app: ai-manager-loop, project: capstone}}
+    spec:
+      serviceAccountName: ai-manager-loop
+      imagePullSecrets: [{name: dockerhub-pull}]
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      tolerations: [{key: capstone/loadgen, operator: Equal, value: "true", effect: NoSchedule}]
+      affinity:      # next to Locust on the load-generator worker when there is one, else the server
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference: {matchExpressions: [{key: capstone/loadgen, operator: In, values: ["true"]}]}
+      containers:
+        - name: loop
+          image: ${IMAGE}
+          args: [python, -m, agents.loop, --mode, recommend, --policy, hybrid_p1, --interval, "30"]
+          envFrom: [{secretRef: {name: manager-secrets}}]
+          env:
+            - {name: LOOP_LOCATION, value: cluster}
+            - {name: PROMETHEUS_URL, value: "http://mon-kube-prometheus-stack-prometheus.monitoring:9090"}
+            - {name: HOME, value: /app/.cache}
+          resources: {requests: {cpu: 250m, memory: 768Mi}, limits: {cpu: "1", memory: 1536Mi}}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: cache, mountPath: /app/.cache}]
+      volumes: [{name: cache, emptyDir: {sizeLimit: 2Gi}}]
+---
+# ---------- backend API + dashboard: TLS NodePort 30800 (capstone-sg allows 30000-32767 from your range only) ----------
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ai-manager-backend, namespace: ai-manager, labels: {project: capstone}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: ai-manager-backend}}
+  template:
+    metadata: {labels: {app: ai-manager-backend, project: capstone}}
+    spec:
+      serviceAccountName: ai-manager-backend
+      automountServiceAccountToken: false
+      imagePullSecrets: [{name: dockerhub-pull}]
+      nodeSelector: {node-role.kubernetes.io/control-plane: "true"}
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: backend
+          image: ${IMAGE}
+          args: [python, -m, backend.main]
+          envFrom: [{secretRef: {name: manager-secrets}}]
+          env:
+            - {name: BACKEND_HOST, value: 0.0.0.0}
+            - {name: BACKEND_PORT, value: "8443"}
+            - {name: TLS_CERT, value: /tls/tls.crt}
+            - {name: TLS_KEY, value: /tls/tls.key}
+            - {name: PROMETHEUS_URL, value: "http://mon-kube-prometheus-stack-prometheus.monitoring:9090"}
+            - {name: HOME, value: /tmp}
+          ports: [{containerPort: 8443}]
+          readinessProbe: {httpGet: {path: /api/health, port: 8443, scheme: HTTPS}, periodSeconds: 10}
+          resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {cpu: 250m, memory: 384Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: tls, mountPath: /tls, readOnly: true}, {name: tmp, mountPath: /tmp}]
+      volumes:
+        - {name: tls, secret: {secretName: backend-tls}}
+        - {name: tmp, emptyDir: {sizeLimit: 64Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ai-manager-backend, namespace: ai-manager, labels: {project: capstone}}
+spec:
+  type: NodePort
+  selector: {app: ai-manager-backend}
+  ports: [{port: 8443, targetPort: 8443, nodePort: 30800}]

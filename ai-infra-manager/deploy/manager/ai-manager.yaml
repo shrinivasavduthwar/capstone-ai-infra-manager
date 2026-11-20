@@ -1,0 +1,99 @@
+# In-cluster ai-manager (plan a, docs/plan_a_incluster.md). Applied by scripts/manager.sh deploy, which fills
+# ${IMAGE}. Secrets are NOT in this file: ai-manager/manager-secrets (from .env), ai-manager/backend-tls
+# (self-signed), ai-manager/dockerhub-pull (created by the user). Namespace ai-manager (created separately).
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: ai-manager-loop, namespace: ai-manager, labels: {project: capstone}}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: ai-manager-backend, namespace: ai-manager, labels: {project: capstone}}
+automountServiceAccountToken: false        # the backend only reads Postgres: no Kubernetes access at all
+---
+# ---------- least-privilege RBAC for the loop: exactly what core/actions.py and the collectors call ----------
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: ai-manager-loop, labels: {project: capstone}}
+rules:
+  - {apiGroups: [""], resources: [nodes], verbs: [get, list, patch, delete]}   # read, cordon, stale Node cleanup
+  - {apiGroups: [""], resources: [nodes/proxy], verbs: [get]}                  # kubelet stats (/data disk)
+  - {apiGroups: [""], resources: [pods], verbs: [get, list]}                   # pods per node (drain, cost)
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: ai-manager-loop, labels: {project: capstone}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: ai-manager-loop}
+subjects: [{kind: ServiceAccount, name: ai-manager-loop, namespace: ai-manager}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: ai-manager-loop, namespace: demo, labels: {project: capstone}}
+rules:
+  - {apiGroups: [apps], resources: [deployments], verbs: [get, list, patch, update]}  # scale, rollback
+  - {apiGroups: [apps], resources: [deployments/scale], verbs: [get, patch]}
+  - {apiGroups: [apps], resources: [replicasets], verbs: [get, list]}
+  - {apiGroups: [""], resources: [pods], verbs: [delete]}                               # restart_pod
+  - {apiGroups: [""], resources: [pods/log], verbs: [get]}                              # login logs (brute force)
+  - {apiGroups: [""], resources: [pods/eviction], verbs: [create]}                      # drain
+  - {apiGroups: [""], resources: [events], verbs: [get, list]}
+  - {apiGroups: [""], resources: [configmaps], resourceNames: [web-blocklist], verbs: [get, update]}
+  - {apiGroups: [""], resources: [configmaps], resourceNames: [ai-manager-control], verbs: [get]}  # never written by the loop
+  - {apiGroups: [""], resources: [configmaps], verbs: [create]}                         # first block_ip only (RBAC cannot name a create)
+  - {apiGroups: [coordination.k8s.io], resources: [leases], resourceNames: [ai-manager-loop], verbs: [get, update]}
+  - {apiGroups: [coordination.k8s.io], resources: [leases], verbs: [create]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: ai-manager-loop, namespace: demo, labels: {project: capstone}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: ai-manager-loop}
+subjects: [{kind: ServiceAccount, name: ai-manager-loop, namespace: ai-manager}]
+---
+# ---------- PostgreSQL on the server (never terminated), 2 Gi local-path PVC ----------
+apiVersion: v1
+kind: Service
+metadata: {name: ai-manager-postgres, namespace: ai-manager, labels: {project: capstone}}
+spec:
+  selector: {app: ai-manager-postgres}
+  ports: [{port: 5432, targetPort: 5432}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: ai-manager-postgres, namespace: ai-manager, labels: {project: capstone}}
+spec:
+  serviceName: ai-manager-postgres
+  replicas: 1
+  selector: {matchLabels: {app: ai-manager-postgres}}
+  template:
+    metadata: {labels: {app: ai-manager-postgres, project: capstone}}
+    spec:
+      nodeSelector: {node-role.kubernetes.io/control-plane: "true"}
+      automountServiceAccountToken: false
+      securityContext: {fsGroup: 999, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: postgres
+          image: postgres:16.16-bookworm
+          env:
+            - {name: POSTGRES_USER, valueFrom: {secretKeyRef: {name: manager-secrets, key: POSTGRES_USER}}}
+            - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: manager-secrets, key: POSTGRES_PASSWORD}}}
+            - {name: POSTGRES_DB, valueFrom: {secretKeyRef: {name: manager-secrets, key: POSTGRES_DB}}}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+          ports: [{containerPort: 5432}]
+          readinessProbe: {exec: {command: [sh, -c, 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"']}, periodSeconds: 10}
+          resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: 500m, memory: 512Mi}}
+          volumeMounts: [{name: data, mountPath: /var/lib/postgresql/data}]
+  volumeClaimTemplates:
+    - metadata: {name: data, labels: {project: capstone}}
+      spec: {accessModes: [ReadWriteOnce], storageClassName: local-path, resources: {requests: {storage: 2Gi}}}
+---
+# only the loop and the backend may talk to Postgres (migration uses kubectl exec, not the network)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: postgres-clients-only, namespace: ai-manager, labels: {project: capstone}}
+spec:
+  podSelector: {matchLabels: {app: ai-manager-postgres}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchExpressions: [{key: app, operator: In, values: [ai-manager-loop, ai-manager-backend]}]}}]
+      ports: [{port: 5432}]
+---
