@@ -483,9 +483,15 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.mode == "autonomous" and not a.dry_run and not a.allow_autonomous:
         sys.exit("autonomous mode changes the cluster: add --dry-run, or --allow-autonomous after the user confirms")
+    # One active loop (laptop OR cluster): every pass first takes / renews the lease in core.actions, and
+    # core.actions refuses agent requests from a process without a fresh lease.
+    import socket
+    from core.actions import acquire_loop_lease
+    settings.require_loop_lease = True
+    holder = f"{settings.loop_location}/{socket.gethostname()}/{os.getpid()}"
     loop = Loop(mode=a.mode, dry_run=a.dry_run, out_path=a.out, policy=a.policy)
     end = time.time() + a.minutes * 60 if a.minutes else None
-    run(loop, a.interval, end, a.once)
+    run(loop, a.interval, end, a.once, guard=lambda: acquire_loop_lease(settings.loop_location, holder))
 
 
 def _print_pass(st, seconds):
@@ -500,7 +506,7 @@ def _print_pass(st, seconds):
               f"{(st.get('timings') or {}).get('collect_detail')}", flush=True)
 
 
-def run(loop, interval, end=None, once=False, now=time.time, sleep=time.sleep, report=_print_pass):
+def run(loop, interval, end=None, once=False, now=time.time, sleep=time.sleep, report=_print_pass, guard=None):
     """Run passes every `interval` s. A pass is never STARTED at or after `end` (epoch s), so a
     --minutes N run finishes within N minutes + one pass. Start and stop lines (with the PID)
     go to stdout, so the log shows that the run ended and a waiter can use `kill -0 <pid>`."""
@@ -508,11 +514,19 @@ def run(loop, interval, end=None, once=False, now=time.time, sleep=time.sleep, r
         return datetime.fromtimestamp(t, timezone.utc).strftime("%H:%M:%SZ")
     print(f"loop start pid={os.getpid()} mode={loop.mode} dry_run={loop.dry_run} interval={interval}s "
           f"until={stamp(end) if end else 'none'}", flush=True)
-    passes, reason = 0, "once"
+    passes, reason, idle_why = 0, "once", None
     while True:
         started = now()
-        report(loop.run_once(), now() - started)
-        passes += 1
+        g = guard() if guard else {"ok": True}
+        if g["ok"]:
+            if idle_why is not None:
+                print(f"{stamp(started)} ACTIVE again: {g['why']}", flush=True)
+                idle_why = None
+            report(loop.run_once(), now() - started)
+            passes += 1
+        elif g["why"] != idle_why:                    # idle: no pass, nothing collected or executed
+            print(f"{stamp(started)} IDLE (not the active loop): {g['why']}", flush=True)
+            idle_why = g["why"]
         if once:
             break
         next_start = started + interval

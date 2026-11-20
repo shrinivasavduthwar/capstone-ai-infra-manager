@@ -317,4 +317,4 @@ def test_loop_uses_only_execute_from_core_actions():
     tree = ast.parse((ROOT / "agents" / EXECUTOR).read_text())
     used = {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module == "core.actions"
             for a in n.names}
-    assert used == {"execute", "get_state"}
+    assert used == {"execute", "get_state", "acquire_loop_lease"}

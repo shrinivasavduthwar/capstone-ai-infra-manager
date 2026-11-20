@@ -309,3 +309,22 @@ trust gate from Night 3 validation (error ratio 2.7, pattern deviation 0.19; LST
 controller-induced feature shift in the LSTM (pipeline parity confirmed). Recorded in day5_ml.md. Planned
 2026-11-24/25: retrain the LSTM on demand-only, controller-invariant inputs with months of Wikipedia data, chosen on
 validation.
+
+## Fault c re-run at 3-4 pods (2026-11-20 12:03-12:10Z, `experiments/day7_fault_c.sh run`)
+
+Cluster change only, **no AWS change**: ASG stayed 0 (the loop ran with `MAX_NODES=0`, so core.actions would have
+rejected any worker add; none was proposed), web on the server, leak calls from the laptop through the NodePort.
+Events `day7c_events.csv`, loop `day7c_loop.jsonl/.log`, fault output `day7c_faults_cmd.log`.
+
+| time (UTC) | what |
+|---|---|
+| 12:03:33 | loop autonomous (hybrid_p1), web 3 pods |
+| 12:04:11 | agent: scale_pods 3 -> 4 (rules v2: fill the server's 4 slots) |
+| 12:05:33 | `faults.sh memory-leak`: v1-leaky rolled out, 60 x `/leak?mb=20` |
+| 12:06:40 | pass sees **2 pods OOMKilled** (repeated OOM) -> rollback `to_image v1.1, from_image v1-leaky` |
+| 12:06:45 | action 230 success: "rolled back to the known-good image shrinivas02/web:v1.1 (template of revision 46)" |
+| 12:06:59 | v1.1, all pods available (**86 s after the fault start; rollback 72 s after it**) |
+
+Day 4 (3 pods): rollback 35 s after the first OOMKilled; Day 7 fault phase (4 pods, old code): rollback at 23:55:36
+after a cooldown refusal. The 8-pod re-test above did not reach a repeated OOM (one pod, once), so this run is the
+valid live re-test of c with the fixed code. Afterwards web was set back to v1.1 x3 through core.actions.

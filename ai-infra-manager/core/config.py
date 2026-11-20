@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     cooldown_nodes_seconds: int = 120        # scale_nodes +1
     verify_after_seconds: int = 60
     # Day 7 fixes (fault regression 2026-11-19)
+    # One active loop (core/actions.py lease): the loop CLI sets require_loop_lease; LOOP_LOCATION = where it runs
+    loop_location: Literal["laptop", "cluster"] = "laptop"
+    require_loop_lease: bool = False
     pass_budget_seconds: float = 30.0        # a pass should finish within one interval; overruns are logged
     collector_timeout_seconds: float = 15.0  # cost / security / forecast / anomaly: the pass never waits longer
     trivy_timeout_seconds: int = 600         # background Trivy scan time box (container killed after this)

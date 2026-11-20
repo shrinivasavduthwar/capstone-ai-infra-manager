@@ -489,6 +489,89 @@ def stale_pending(session=None, older_than_s: int = 300) -> list[dict]:
         return out
 
 
+# ===================== one active agent loop (laptop OR cluster, never both) =====================
+#
+# ConfigMap demo/ai-manager-control  data.loop_location = laptop | cluster | none   (set by a human:
+#   ./scripts/manager.sh switch <where>; missing ConfigMap = "laptop", the pre-deployment default)
+# Lease     demo/ai-manager-loop     holderIdentity = "<location>/<host>/<pid>", 90 s, renewed every pass
+# A loop runs a pass only when loop_location names its own location AND it holds the lease (free, expired or
+# already its own). execute() refuses agent requests from a process whose lease is not fresh, so even a loop
+# started by mistake cannot act. Human and teardown requests are not affected.
+
+CONTROL_CM, LEASE_NAME, LEASE_SECONDS = "ai-manager-control", "ai-manager-loop", 90
+_LEASE = {"holder": None, "until": 0.0}
+
+
+def loop_location_allowed(control: dict | None, location: str) -> tuple[bool, str]:
+    where = (control or {}).get("loop_location", "laptop")
+    if where not in ("laptop", "cluster", "none"):
+        return False, f"{CONTROL_CM}.loop_location={where!r} is not laptop|cluster|none: no loop may run"
+    if where != location:
+        return False, f"{CONTROL_CM}.loop_location={where}: the {location} loop stays idle"
+    return True, f"{CONTROL_CM}.loop_location={where}"
+
+
+def lease_decision(lease: dict | None, holder: str, now: float) -> tuple[bool, str]:
+    """Pure: may `holder` take / renew the lease? lease = {"holder", "renew": epoch, "duration"} or None."""
+    if not lease or not lease.get("holder"):
+        return True, "lease free"
+    if lease["holder"] == holder:
+        return True, "lease renewed"
+    left = lease["renew"] + lease["duration"] - now
+    if left <= 0:
+        return True, f"lease taken over from {lease['holder']} (expired {-left:.0f} s ago)"
+    return False, f"lease held by {lease['holder']} for {left:.0f} s more"
+
+
+def acquire_loop_lease(location: str, holder: str) -> dict:
+    """Called by the agent loop before every pass. Returns {"ok", "why"}; ok=False -> skip the pass."""
+    from kubernetes.client import V1Lease, V1LeaseSpec, V1ObjectMeta
+    try:
+        cm = core_api().read_namespaced_config_map(CONTROL_CM, NS).data or {}
+    except client.ApiException as e:
+        if e.status != 404:
+            return {"ok": False, "why": f"control ConfigMap unreadable: {e.status}"}
+        cm = None
+    ok, why = loop_location_allowed(cm, location)
+    if not ok:
+        _LEASE.update(holder=None, until=0.0)
+        return {"ok": False, "why": why}
+    coord = client.CoordinationV1Api()
+    now = datetime.now(timezone.utc)
+    try:
+        cur = coord.read_namespaced_lease(LEASE_NAME, NS)
+        sp = cur.spec
+        lease = {"holder": sp.holder_identity, "duration": sp.lease_duration_seconds or LEASE_SECONDS,
+                 "renew": (sp.renew_time or sp.acquire_time or now).timestamp()}
+    except client.ApiException as e:
+        if e.status != 404:
+            return {"ok": False, "why": f"lease unreadable: {e.status}"}
+        cur, lease = None, None
+    ok, lwhy = lease_decision(lease, holder, now.timestamp())
+    if not ok:
+        _LEASE.update(holder=None, until=0.0)
+        return {"ok": False, "why": f"{why}; {lwhy}"}
+    spec = V1LeaseSpec(holder_identity=holder, lease_duration_seconds=LEASE_SECONDS, renew_time=now,
+                       acquire_time=now if not lease or lease["holder"] != holder else None)
+    try:
+        if cur is None:
+            coord.create_namespaced_lease(NS, V1Lease(metadata=V1ObjectMeta(name=LEASE_NAME), spec=spec))
+        else:
+            cur.spec.holder_identity, cur.spec.lease_duration_seconds, cur.spec.renew_time = holder, LEASE_SECONDS, now
+            if spec.acquire_time:
+                cur.spec.acquire_time = now
+            coord.replace_namespaced_lease(LEASE_NAME, NS, cur)      # resourceVersion: a racing writer gets 409
+    except client.ApiException as e:
+        _LEASE.update(holder=None, until=0.0)
+        return {"ok": False, "why": f"{why}; lease write refused ({e.status}): another loop got it first"}
+    _LEASE.update(holder=holder, until=time.time() + LEASE_SECONDS - 15)
+    return {"ok": True, "why": f"{why}; {lwhy}"}
+
+
+def holds_loop_lease() -> bool:
+    return bool(_LEASE["holder"]) and time.time() < _LEASE["until"]
+
+
 # ===================== the one entry point =====================
 
 def execute(action: str, params: dict | None = None, requested_by: str = "human",
@@ -515,6 +598,9 @@ def execute(action: str, params: dict | None = None, requested_by: str = "human"
         try:
             state = get_state(action)
             row.before = state
+            if requested_by == "agent" and settings.require_loop_lease and not holds_loop_lease():
+                raise Rejected("this process does not hold the active-loop lease (demo/ai-manager-loop): "
+                               "another loop may be active, nothing done")
             check_guardrails(action, params, state)
             teardown = requested_by == "teardown"
             if teardown:
