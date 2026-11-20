@@ -497,6 +497,20 @@ def run_trivy(ref: str, cache_key: str, timeout_s: int | None = None) -> dict:
     the container has a name and is killed when the time box runs out."""
     TRIVY_CACHE.mkdir(parents=True, exist_ok=True)
     timeout_s = timeout_s or settings.trivy_timeout_seconds
+    import shutil
+    if shutil.which("docker") is None and shutil.which("trivy"):
+        # Inside the cluster (no Docker daemon): the trivy binary from the manager image scans the image straight
+        # from the registry (--image-src remote). Same JSON, same time box (subprocess kills it after timeout_s).
+        try:
+            res = subprocess.run(["trivy", "image", "--image-src", "remote", "--cache-dir", str(TRIVY_CACHE / "db"),
+                                  "--quiet", "--format", "json", "--scanners", "vuln", ref],
+                                 capture_output=True, text=True, timeout=timeout_s)
+        except subprocess.TimeoutExpired:
+            raise RuntimeError(f"trivy scan of {ref} exceeded its {timeout_s} s time box (killed)")
+        if res.returncode != 0:
+            raise RuntimeError(f"trivy exit {res.returncode}: {res.stderr[-300:]}")
+        _cache_path(cache_key).write_text(res.stdout)
+        return json.loads(res.stdout)
     name = f"im-trivy-{abs(hash(cache_key)) % 10**8}"
     try:
         res = subprocess.run(["docker", "run", "--rm", "--name", name, "-v", "trivy-db:/root/.cache", TRIVY_IMAGE,

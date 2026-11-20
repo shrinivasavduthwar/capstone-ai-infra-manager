@@ -33,6 +33,7 @@ WebSocket /ws/events?token=         pushes new rows as they are written: metrics
                                     success, verified), agent_report (incl. forecast + security)
 """
 import asyncio
+import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -428,6 +429,30 @@ async def events(ws: WebSocket, token: str = "", since_minutes: float = 0):
         return
 
 
+# Dashboard (in-cluster deployment, plan a): the built frontend (frontend/dist) is served by this same process,
+# so one TLS NodePort carries both. Every /api and /ws route is matched first; anything else falls back to
+# index.html (client-side routing). The dashboard itself shows nothing without a JWT login.
+DIST = Path(os.environ.get("DASHBOARD_DIST", Path(__file__).resolve().parent.parent / "frontend" / "dist"))
+if (DIST / "index.html").exists():
+    from fastapi.responses import FileResponse
+    from fastapi.staticfiles import StaticFiles
+    if (DIST / "assets").exists():
+        app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def dashboard(path: str):
+        if path.startswith(("api/", "ws/")):
+            raise HTTPException(404, "not found")
+        f = (DIST / path).resolve()
+        if path and f.is_file() and DIST.resolve() in f.parents:
+            return FileResponse(f)
+        return FileResponse(DIST / "index.html")
+
+
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("backend.main:app", host="127.0.0.1", port=8000)
+    # BACKEND_HOST / BACKEND_PORT / TLS_CERT / TLS_KEY: in the cluster 0.0.0.0:8443 with the self-signed cert;
+    # on the laptop the defaults (127.0.0.1:8000, plain HTTP, local only).
+    tls = {"ssl_certfile": os.environ["TLS_CERT"], "ssl_keyfile": os.environ["TLS_KEY"]} if os.environ.get("TLS_CERT") else {}
+    uvicorn.run("backend.main:app", host=os.environ.get("BACKEND_HOST", "127.0.0.1"),
+                port=int(os.environ.get("BACKEND_PORT", "8000")), **tls)
