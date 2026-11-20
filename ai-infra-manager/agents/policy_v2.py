@@ -133,6 +133,11 @@ class ScalingPolicyV2:
         web_workers = max(0, (s.get("asg_desired") or 0) - loadgen)
         joining = max(0, web_workers - workers_ready)
         fc = ((inp["monitoring"].findings or {}).get("forecast") if inp.get("monitoring") is not None else None)
+        if fc and fc.get("usable") and fc.get("trusted") is False:
+            # Trust gate (Day 7 fix): proactive scaling only when the forecaster is right NOW. An untrusted
+            # forecast is treated exactly like no forecast (rules, PPO features, reasons): reactive only.
+            fc = {**fc, "usable": False, "forecast_untrusted": True,
+                  "why": f"forecast not trusted now: {fc.get('why_untrusted')}: reactive only"}
         return {"rps_1m": rps, "rps_5m": d.get("rps_5m") or rps, "p95": d.get("p95"), "forecast": fc,
                 "spec": s.get("replicas_spec") or 0, "workers": web_workers, "workers_ready": workers_ready,
                 "workers_joining": joining, "pods_by_node": list(cv.get("pods_by_node") or [s.get("replicas_available") or 0, 0]),

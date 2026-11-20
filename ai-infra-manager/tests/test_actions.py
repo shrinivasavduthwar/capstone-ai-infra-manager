@@ -16,6 +16,7 @@ from core import actions
 from core.db import Action, init_db
 
 STATE = {"replicas_spec": 3, "replicas_available": 3, "image": "x/web:v1", "revision": "2",
+         "known_good": ["x/web:v0"],
          "asg_desired": 1, "asg_instances": ["i-1"], "asg_former_instances": ["i-old"]}
 
 

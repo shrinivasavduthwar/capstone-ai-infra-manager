@@ -69,7 +69,7 @@ def test_failure_detection_and_recovery(name):
     for f in report.findings["failures"]:
         assert set(f) >= {"type", "target", "evidence", "first_seen", "severity"}
         assert f["first_seen"] <= now.isoformat()
-    rec = recovery.run(report)
+    rec = recovery.run(report, known_good=["shrinivas02/web:v0-good"])
     assert (rec.proposed_action or {}).get("action") == top
     for p in rec.findings["proposals"]:
         assert p["reasons"] and p["for_failures"]
@@ -94,7 +94,8 @@ def test_crash_rollback_reasons_use_real_values():
 CTX_AFTER_ROLLBACK = {   # live 2026-11-17 16:41:40, after the agent rolled v2-broken back to v1.1
     "current_rs": "web-56989f56cf", "current_image": "shrinivas02/web:v1.1",
     "previous_image": "shrinivas02/web:v2-broken", "current_revision": "24",
-    "current_rs_created": "2026-11-17T16:33:24+00:00", "image_changed_recently": True}
+    "current_rs_created": "2026-11-17T16:33:24+00:00", "image_changed_recently": True,
+    "known_good": ["shrinivas02/web:v1.1", "shrinivas02/web:v1"]}
 OLD_CRASH = {"type": "crash_loop", "target": "web-796bd8644c-c47c7", "severity": "critical",
              "evidence": {"restarts": 1, "last_exit_code": 1}, "first_seen": "2026-11-17T16:41:09+00:00"}
 

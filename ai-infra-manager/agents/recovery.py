@@ -4,6 +4,8 @@ It never changes anything and must never import core.actions (a test checks this
 The decision agent (Day 4) decides; core.actions executes.
 
 Rules
+  rollback         always TO the last known-good image (passed verification), with from_image = the
+                   image seen now; no known-good image other than the running one -> wait + human
   crash_loop       image changed recently -> rollback; otherwise restart_pod (low confidence)
   image_pull       image changed recently -> rollback; otherwise wait for a human
   oom_killed       repeated (>= 2 restarts or >= 2 pods): new image -> rollback, else restart_pod;
@@ -28,6 +30,23 @@ def proposal(action, params, reasons, failures, confidence, followup=None):
     return {"action": action, "params": params, "reasons": reasons, "confidence": confidence,
             "for_failures": [f"{f['type']}:{f['target']}" for f in failures],
             "followup": followup}
+
+
+def rollback_or_wait(what, extra, failures, confidence, ctx):
+    """A rollback goes TO the last KNOWN-GOOD image (passed verification in the loop), never just to the
+    previous revision, and names the image it saw (from_image) so core.actions refuses it if the deployment
+    changed before it runs (Day 7: a 5-min-late rollback restored v2-broken). No known-good image other than
+    the running one -> wait for a human."""
+    current = ctx.get("current_image")
+    target = next((g for g in ctx.get("known_good") or [] if g != current), None)
+    if target is None:
+        return proposal("wait", {}, what + extra + [
+            "no known-good image (one that passed verification) other than the running one is recorded, "
+            "so there is no safe rollback target"], failures, 0.5,
+            followup="a human should choose the image to roll back to")
+    return proposal("rollback", {"to_image": target, "from_image": current},
+                    what + extra + [f"roll back to the last known-good image {target} (passed verification)"],
+                    failures, confidence)
 
 
 def image_change_reason(ctx):
@@ -67,9 +86,9 @@ def propose(failures: list[dict], ctx: dict) -> list[dict]:
         what = [f"{f['target']} in CrashLoopBackOff (restarts {f['evidence']['restarts']}, "
                 f"last exit code {f['evidence']['last_exit_code']})" for f in crash]
         if recent_image:
-            out.append(proposal("rollback", {}, what + [image_change_reason(ctx),
+            out.append(rollback_or_wait(what, [image_change_reason(ctx),
                                 "the crash started with the new image, so the old image is the safe state"],
-                                crash, 0.9))
+                                crash, 0.9, ctx))
         else:
             out.append(proposal("restart_pod", {"pod": crash[0]["target"]}, what + [
                 "no recent image change, so a rollback would not help; a restart may clear a bad state"],
@@ -79,8 +98,8 @@ def propose(failures: list[dict], ctx: dict) -> list[dict]:
     if pull:
         what = [f"{f['target']}: {f['evidence']['reason']} for {f['evidence']['image']}" for f in pull]
         if recent_image and ctx.get("previous_image"):
-            out.append(proposal("rollback", {}, what + [image_change_reason(ctx),
-                                "the new image cannot be pulled; the previous image is known to work"], pull, 0.9))
+            out.append(rollback_or_wait(what, [image_change_reason(ctx),
+                                "the new image cannot be pulled"], pull, 0.9, ctx))
         else:
             out.append(proposal("wait", {}, what + ["no recent image change to roll back"], pull, 0.5,
                                 followup="a human should check the image name and registry"))
@@ -93,8 +112,8 @@ def propose(failures: list[dict], ctx: dict) -> list[dict]:
                 for f in oom]
         repeated = restarts >= 2 or len(oom) >= 2
         if repeated and recent_image:
-            out.append(proposal("rollback", {}, what + ["repeated OOM", image_change_reason(ctx),
-                                "a memory leak that arrived with the new image"], oom, 0.8))
+            out.append(rollback_or_wait(what, ["repeated OOM", image_change_reason(ctx),
+                                "a memory leak that arrived with the new image"], oom, 0.8, ctx))
         elif repeated:
             worst = max(oom, key=lambda f: f["evidence"]["restarts"])
             out.append(proposal("restart_pod", {"pod": worst["target"]}, what + [
@@ -170,9 +189,10 @@ def propose(failures: list[dict], ctx: dict) -> list[dict]:
     return out
 
 
-def run(failure_report: AgentReport) -> AgentReport:
+def run(failure_report: AgentReport, known_good: list[str] | None = None) -> AgentReport:
+    """known_good: known-good images, most recently verified first (the loop reads them from the DB)."""
     failures = failure_report.findings.get("failures", [])
-    ctx = failure_report.findings.get("context", {})
+    ctx = {**failure_report.findings.get("context", {}), "known_good": known_good or []}
     proposals = sorted(propose(failures, ctx), key=lambda p: (PRIORITY[p["action"]], -p["confidence"]))
     top = proposals[0] if proposals else None
     return AgentReport(

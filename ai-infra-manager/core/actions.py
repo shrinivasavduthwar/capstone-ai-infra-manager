@@ -83,7 +83,7 @@ def check_guardrails(action: str, params: dict, state: dict) -> None:
     if action not in ALLOWED_ACTIONS:
         raise Rejected(f"unknown action '{action}' (allowed: {', '.join(ALLOWED_ACTIONS)})")
     allowed_params = {"scale_pods": {"replicas"}, "scale_nodes": {"delta", "instance_id"},
-                      "replace_node": {"instance_id"}, "restart_pod": {"pod"}, "rollback": set(),
+                      "replace_node": {"instance_id"}, "restart_pod": {"pod"}, "rollback": {"to_image", "from_image"},
                       "block_ip": {"ip", "ttl_minutes"}, "wait": {"seconds"}}[action]
     extra = set(params) - allowed_params
     if extra:
@@ -120,6 +120,8 @@ def check_guardrails(action: str, params: dict, state: dict) -> None:
             raise Rejected(f"restart_pod only restarts '{DEP}-*' pods, got {pod!r}")
     elif action == "block_ip":
         check_block_ip(params, state)
+    elif action == "rollback":
+        rollback_target(params, state)
     elif action == "wait" and "seconds" in params:
         if not 0 <= _int(params, "seconds") <= 300:
             raise Rejected("wait seconds must be 0-300")
@@ -152,6 +154,31 @@ def check_block_ip(params: dict, state: dict, now: datetime | None = None) -> No
         raise Rejected(f"{ip} is already blocked until {active[str(ip)]}")
     if len(active) >= settings.block_ip_max_entries:
         raise Rejected(f"blocklist full: {len(active)} active entries (max {settings.block_ip_max_entries})")
+
+
+def rollback_target(params: dict, state: dict) -> str:
+    """The image a rollback goes TO: always a KNOWN-GOOD image (one that passed verification in the agent
+    loop, table known_good), never just "the previous revision" (Day 7: a late `rollout undo` restored
+    v2-broken). to_image, if given, must be known-good; otherwise the most recently verified known-good image
+    that is not the running one. from_image, if given, must still be the running image (else the decision
+    is stale and nothing is done)."""
+    current = state.get("image")
+    if params.get("from_image") is not None and params["from_image"] != current:
+        raise Rejected(f"stale rollback: the deployment now runs {current}, the decision was made for "
+                       f"{params['from_image']}; nothing done")
+    good = state.get("known_good") or []
+    if params.get("to_image") is not None:
+        target = params["to_image"]
+        if target not in good:
+            raise Rejected(f"{target} is not a known-good image (verified: {good or 'none yet'})")
+    else:
+        target = next((g for g in good if g != current), None)
+        if target is None:
+            raise Rejected("no known-good image other than the running one has been recorded yet; "
+                           "a human must choose the rollback target")
+    if target == current:
+        raise Rejected(f"the deployment already runs the known-good image {current}")
+    return target
 
 
 def check_teardown(action: str, params: dict) -> None:
@@ -213,6 +240,10 @@ def get_state(action: str | None = None) -> dict:
     group = asg_client().describe_auto_scaling_groups(
         AutoScalingGroupNames=[settings.asg_name])["AutoScalingGroups"][0]
     extra = {"blocklist": read_blocklist(), "protected_cidrs": protected_cidrs()} if action == "block_ip" else {}
+    if action == "rollback":
+        from core.db import known_good_images
+        with get_session(SESSION_FACTORY) as s:
+            extra["known_good"] = known_good_images(s)
     return {
         **extra,
         "replicas_spec": dep.spec.replicas,
@@ -220,6 +251,7 @@ def get_state(action: str | None = None) -> dict:
         "image": dep.spec.template.spec.containers[0].image,
         "node_selector": dep.spec.template.spec.node_selector,
         "revision": (dep.metadata.annotations or {}).get("deployment.kubernetes.io/revision"),
+        "replicas_updated": dep.status.updated_replicas or 0,
         "asg_desired": group["DesiredCapacity"],
         "asg_instances": [i["InstanceId"] for i in group["Instances"]],
         "asg_former_instances": former_asg_instances([i["InstanceId"] for i in group["Instances"]]),
@@ -260,21 +292,30 @@ def do_restart_pod(params, state):
 
 
 def do_rollback(params, state):
-    """Like `kubectl rollout undo`: copy the previous ReplicaSet's pod template."""
+    """Roll back TO the known-good image (rollback_target): copy the pod template of the newest ReplicaSet
+    that runs it. Right before acting the Deployment is read again and must still run the image the checks
+    saw (and from_image); the replace carries that read's resourceVersion, so a change in between makes the
+    API server refuse it (409) instead of overwriting it."""
     rev = "deployment.kubernetes.io/revision"
-    sets = [rs for rs in apps_api().list_namespaced_replica_set(NS, label_selector=f"app={DEP}").items
-            if any(o.kind == "Deployment" and o.name == DEP for o in rs.metadata.owner_references or [])]
-    sets.sort(key=lambda rs: int(rs.metadata.annotations.get(rev, 0)), reverse=True)
-    if len(sets) < 2:
-        raise Rejected("no previous revision to roll back to")
-    previous = sets[1]
-    template = previous.spec.template
-    template.metadata.labels.pop("pod-template-hash", None)
+    target = rollback_target(params, state)
     dep = apps_api().read_namespaced_deployment(DEP, NS)
+    live = dep.spec.template.spec.containers[0].image
+    if live != state.get("image"):
+        raise Rejected(f"stale rollback: the deployment changed to {live} after the checks "
+                       f"(saw {state.get('image')}); nothing done")
+    rollback_target(params, {**state, "image": live})          # re-check against the live image
+    sets = [rs for rs in apps_api().list_namespaced_replica_set(NS, label_selector=f"app={DEP}").items
+            if any(o.kind == "Deployment" and o.name == DEP for o in rs.metadata.owner_references or [])
+            and rs.spec.template.spec.containers[0].image == target]
+    if not sets:
+        raise Rejected(f"no ReplicaSet of {DEP} runs the known-good image {target}")
+    good = max(sets, key=lambda rs: int(rs.metadata.annotations.get(rev, 0)))
+    template = good.spec.template
+    template.metadata.labels.pop("pod-template-hash", None)
     dep.spec.template = template
-    apps_api().replace_namespaced_deployment(DEP, NS, dep)
-    return (f"rolled back to revision {previous.metadata.annotations.get(rev)} "
-            f"(image {template.spec.containers[0].image})")
+    apps_api().replace_namespaced_deployment(DEP, NS, dep)      # dep.metadata.resource_version = the read above
+    return (f"rolled back to the known-good image {target} (template of revision "
+            f"{good.metadata.annotations.get(rev)}), from {live}")
 
 
 def _pods_on(node: str) -> list:

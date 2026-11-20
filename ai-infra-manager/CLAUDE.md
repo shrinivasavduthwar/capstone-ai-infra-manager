@@ -348,12 +348,18 @@ number must be in the records) or fall back to the records' own text. `python -m
   forecast-driven (day 3, lead 300 s); days 1-2 the LSTM under-predicted the ramp (peak 110-113 < 124.8 threshold).
   Drivers: `experiments/day7_live.sh` (run/watchdog/safe-stop/collect), `experiments/day7_finish.sh` (collect, faults,
   teardown, report), `python -m experiments.day7_report`.
-- **Open bugs found by the Day 7 fault regression (not fixed yet):** (1) Trivy runs synchronously in the loop's
-  collect step (one pass took 311 s after a cache expiry); (2) `rollback` acts on decision-time state (rollout undo)
-  and rolled back to v2-broken after a reset happened meanwhile: it should target a named known-good revision and
-  refuse if the deployment changed; (3) brute-force pre-filter uses Prometheus increase()/rate(), which miss a
-  per-pod counter series born at its full value (300 failures inside one scrape -> ~1 seen): fault f not detected;
-  (4) the forecaster added a worker at a steady 60 req/s off the daily pattern (false proactive scale-up).
+- **Day 7 fault-regression bugs, FIXED in code 2026-11-20 (tests `tests/test_day7_fixes.py`; live re-test
+  prepared in `experiments/day7_retest.sh`, not run yet; details in day7_live.md):**
+  (1) Trivy runs in the background (`security.ImageScanner`: digest cache, tag->digest map, time box, never blocks);
+  optional collectors time-boxed (`collector_timeout_seconds`), pass budget (`pass_budget_seconds`) with logged
+  `overrun`. (2) Rollback only TO a known-good image (table `known_good`, recorded by the loop after
+  `known_good_after_seconds` healthy); params `to_image` / `from_image`; core.actions refuses stale decisions and
+  re-reads the Deployment before acting (resourceVersion). No known-good target -> recovery proposes wait + human.
+  (3) Brute force from the app's login logs every pass (`security.LoginWindow`, sliding 10-min window per IP,
+  incremental per-pod cursor); Prometheus is evidence only. No app change (no v1.2). (4) Forecast trust gate
+  (`forecast_night3.trust_check`): backtest error ratio > 2.2 or pattern deviation > 0.19 (Night 3 val p99) ->
+  untrusted -> policy treats it as no forecast ("reactive only"). On Day 7 data it blocks the fault-phase false
+  scale-up and keeps day 3's real one, but marks 46 % of measured passes untrusted (not loosened).
 
 ## Trace day allocation (German Wikipedia hourly pageviews, CC0) - keep these apart
 

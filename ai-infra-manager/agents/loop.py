@@ -62,6 +62,7 @@ class LoopState(TypedDict, total=False):
     decision_id: int
     action: dict | None
     verification: list
+    known_good: dict | None        # known-good image tracking (rollback target), see track_known_good
     errors: Annotated[dict, operator.or_]          # parallel nodes may each add errors
     timings: Annotated[dict, operator.or_]         # ms per node (decision latency = timings["decision"])
 
@@ -82,7 +83,8 @@ def live_state(snapshot: dict) -> dict:
     s = get_state()
     workers = snapshot.get("worker_nodes") or {}
     return {"replicas_spec": s["replicas_spec"], "replicas_available": s["replicas_available"],
-            "image": s["image"], "asg_desired": s["asg_desired"],
+            "image": s["image"], "revision": s.get("revision"), "replicas_updated": s.get("replicas_updated"),
+            "asg_desired": s["asg_desired"],
             # only workers web can run on (the load-generator worker is excluded)
             "workers_ready": workers.get("k8s_ready_web", workers.get("k8s_ready", 0)),
             # requested from the ASG but not Ready in k3s yet (a scale_nodes +1 in progress)
@@ -117,6 +119,12 @@ class Loop:
         self.policy = policy or settings.decision_policy
         self.decider = DecisionAgent(policy=self.policy, mode=self.mode, model_path=settings.hybrid_model)
         self.pending: list[dict] = []                         # actions waiting for verification
+        from concurrent.futures import ThreadPoolExecutor
+        self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="collect")
+        self._inflight: dict = {}                             # collector -> Future still running
+        self._started: dict = {}
+        self._last: dict = {}                                 # collector -> (time, last good result)
+        self._good_since: tuple[str, datetime] | None = None  # (image, since) for known-good recording
         from core.db import get_session, init_db
         if session_factory is None:
             init_db()
@@ -127,32 +135,69 @@ class Loop:
     # -- nodes --
 
     def n_collect(self, st: LoopState) -> dict:
-        errors, out = {}, {}
+        errors, out, detail = {}, {}, {}
         for key in ("snapshot", "observation"):
+            t0 = time.perf_counter()
             try:
                 out[key] = self.collectors[key]()
             except Exception as e:
                 errors[key] = f"{type(e).__name__}: {e}"
                 out[key] = {}
+            detail[key] = round((time.perf_counter() - t0) * 1000, 1)
         out["now"] = self.clock()
         for key, coll in (("demand", "demand"), ("state", "state")):
+            t0 = time.perf_counter()
             try:
                 out[key] = self.collectors[coll](out["snapshot"])
             except Exception as e:
                 errors[key] = f"{type(e).__name__}: {e}"
                 out[key] = {}
+            detail[key] = round((time.perf_counter() - t0) * 1000, 1)
+        # Optional collectors run time-boxed: the pass never waits longer than collector_timeout_seconds
+        # for one of them (Day 7: a Trivy scan inside the security collector held a pass for 311 s).
         for key, coll in (("cost_obs", "cost"), ("security_obs", "security"),
                           ("forecast", "forecast"), ("anomaly", "anomaly")):
             if coll not in self.collectors:                    # forecast / anomaly are optional
                 out[key] = None
                 continue
-            try:
-                out[key] = self.collectors[coll]()
-            except Exception as e:
-                errors[key] = f"{type(e).__name__}: {e}"
-                out[key] = None
+            t0 = time.perf_counter()
+            out[key], err = self._bounded(coll, self.collectors[coll])
+            if err:
+                errors[key] = err
+            detail[key] = round((time.perf_counter() - t0) * 1000, 1)
         out["errors"] = errors
+        out["timings"] = {"collect_detail": detail}
         return out
+
+    def _bounded(self, key: str, fn: Callable) -> tuple[Any, str | None]:
+        """Run fn in a background thread and wait at most collector_timeout_seconds. On a timeout the
+        call keeps running (it is not started again while it runs) and this pass uses the previous result
+        of that collector (None if there is none), saying so in the errors."""
+        from concurrent.futures import TimeoutError as FutTimeout
+        timeout = settings.collector_timeout_seconds
+        fut = self._inflight.get(key)
+        if fut is not None and not fut.done():
+            prev = self._last.get(key)
+            return (prev[1] if prev else None,
+                    f"still running from an earlier pass ({time.monotonic() - self._started[key]:.0f} s): "
+                    + (f"using the result from {prev[0]:%H:%M:%S}" if prev else "no result yet"))
+        if fut is not None and fut.done():                     # finished after its pass gave up on it
+            self._inflight.pop(key)
+        fut = self._pool.submit(fn)
+        self._inflight[key], self._started[key] = fut, time.monotonic()
+        try:
+            res = fut.result(timeout=timeout)
+        except FutTimeout:
+            prev = self._last.get(key)
+            return (prev[1] if prev else None,
+                    f"timed out after {timeout:.0f} s (still running in the background): "
+                    + (f"using the result from {prev[0]:%H:%M:%S}" if prev else "no result"))
+        except Exception as e:
+            self._inflight.pop(key, None)
+            return None, f"{type(e).__name__}: {e}"
+        self._inflight.pop(key, None)
+        self._last[key] = (datetime.now(timezone.utc), res)
+        return res, None
 
     def n_monitoring(self, st):
         return {"monitoring": monitoring.evaluate(st["snapshot"], st.get("forecast"), st.get("anomaly"))}
@@ -175,7 +220,13 @@ class Loop:
         return {"security": security.evaluate(st["security_obs"], st["now"])}
 
     def n_recovery(self, st):
-        return {"recovery": recovery.run(st["failure"])}
+        from core.db import get_session, known_good_images
+        try:
+            with get_session(self.session_factory) as s:
+                good = known_good_images(s)
+        except Exception:
+            good = []                                         # no target -> recovery proposes wait + human
+        return {"recovery": recovery.run(st["failure"], known_good=good)}
 
     def n_decision(self, st):
         from agents.policy_v2 import cluster_view
@@ -237,7 +288,49 @@ class Loop:
             self.mark_verified(p["action_id"], event)
             events.append(event)
         self.pending = keep
-        return {"verification": events}
+        return {"verification": events, "known_good": self.track_known_good(st)}
+
+    POD_FAILURES = ("crash_loop", "oom_killed", "image_pull")
+
+    def track_known_good(self, st) -> dict:
+        """Record the running image as KNOWN GOOD once it has passed verification: rollout complete (all
+        replicas updated and available), no crash / OOM / image-pull failure, p95 within the SLA, held
+        continuously for known_good_after_seconds. Rollbacks only ever go TO such an image (core.actions)."""
+        state, now = st.get("state") or {}, st["now"]
+        image, spec = state.get("image"), state.get("replicas_spec") or 0
+        fails = [f for f in st["failure"].findings.get("failures", []) if f.get("type") in self.POD_FAILURES]
+        p95 = (st.get("demand") or {}).get("p95")
+        problems = []
+        if not image or spec < 1:
+            problems.append("no web deployment state")
+        if state.get("replicas_available") != spec:
+            problems.append(f"{state.get('replicas_available')} of {spec} available")
+        if state.get("replicas_updated") is not None and state.get("replicas_updated") != spec:
+            problems.append(f"rollout not complete ({state.get('replicas_updated')} of {spec} updated)")
+        if fails:
+            problems.append(", ".join(f"{f['type']} {f['target']}" for f in fails[:3]))
+        if p95 is not None and p95 > settings.sla_p95_seconds:
+            problems.append(f"p95 {p95 * 1000:.0f} ms above the SLA")
+        if problems:
+            self._good_since = None
+            return {"image": image, "healthy": False, "why": problems}
+        if self._good_since is None or self._good_since[0] != image:
+            self._good_since = (image, now)
+        held = (now - self._good_since[1]).total_seconds()
+        out = {"image": image, "healthy": True, "healthy_for_s": round(held), "recorded": False}
+        if held >= settings.known_good_after_seconds:
+            from core.db import KnownGood, get_session
+            with get_session(self.session_factory) as s:
+                row = s.query(KnownGood).filter_by(image=image).one_or_none()
+                if row is None:
+                    row = KnownGood(image=image, first_verified=now)
+                    s.add(row)
+                row.revision, row.last_verified = state.get("revision"), now
+                row.evidence = {"healthy_for_s": round(held), "replicas": spec,
+                                "p95_ms": None if p95 is None else round(p95 * 1000)}
+                s.commit()
+            out["recorded"] = True
+        return out
 
     @staticmethod
     def worse(before: dict, after: dict, state: dict) -> list[str]:
@@ -324,7 +417,7 @@ class Loop:
         def node(st):
             t0 = time.perf_counter()
             out = fn(st) or {}
-            return {**out, "timings": {name: round((time.perf_counter() - t0) * 1000, 1)}}
+            return {**out, "timings": {**(out.get("timings") or {}), name: round((time.perf_counter() - t0) * 1000, 1)}}
         return node
 
     def run_once(self) -> dict:
@@ -333,6 +426,17 @@ class Loop:
     @staticmethod
     def summary(st: dict) -> dict:
         d, mon, fail = st["decision"], st["monitoring"], st["failure"]
+        tim = st.get("timings") or {}
+        pass_ms = round(sum(v for k, v in tim.items() if k != "log" and isinstance(v, (int, float))), 1)
+        budget_ms = settings.pass_budget_seconds * 1000
+        overrun = None
+        if pass_ms > budget_ms:                       # logged (summary, DB row, stdout); never silently absorbed
+            slow = sorted(((k, v) for k, v in {**tim.get("collect_detail", {}),
+                                               **{k: v for k, v in tim.items() if isinstance(v, (int, float))
+                                                  and k not in ("collect", "log")}}.items()),
+                          key=lambda kv: -kv[1])[:3]
+            overrun = {"pass_ms": pass_ms, "budget_ms": budget_ms, "over_ms": round(pass_ms - budget_ms, 1),
+                       "slowest": [f"{k} {v / 1000:.1f} s" for k, v in slow]}
         return {
             "time": st["now"].isoformat(),
             "demand": {k: (round(v, 4) if isinstance(v, float) else v) for k, v in st["demand"].items()},
@@ -357,10 +461,12 @@ class Loop:
             "errors": st.get("errors"),
             "policy": st["details"].get("policy"),
             "scaling": st["details"].get("scaling"),
-            "timings": {**(st.get("timings") or {}),
+            "timings": {**tim,
                         # collect .. verify (the log node runs after this summary is built)
-                        "pass_ms": round(sum(v for k, v in (st.get("timings") or {}).items() if k != "log"), 1),
+                        "pass_ms": pass_ms,
                         "decide_ms": st["details"].get("decide_ms")},
+            "overrun": overrun,
+            "known_good": st.get("known_good"),
         }
 
 
@@ -389,6 +495,9 @@ def _print_pass(st, seconds):
           f"spec={st['state'].get('replicas_spec')} -> {d.action} {d.params} "
           f"[{(st.get('action') or {}).get('status', '-')}] ({seconds:.1f} s, decision "
           f"{(st.get('timings') or {}).get('decision', 0):.0f} ms)", flush=True)
+    if seconds > settings.pass_budget_seconds:
+        print(f"PASS OVERRUN {seconds:.1f} s > budget {settings.pass_budget_seconds:.0f} s; collect detail (ms): "
+              f"{(st.get('timings') or {}).get('collect_detail')}", flush=True)
 
 
 def run(loop, interval, end=None, once=False, now=time.time, sleep=time.sleep, report=_print_pass):

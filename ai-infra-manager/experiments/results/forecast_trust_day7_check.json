@@ -1,0 +1,94 @@
+{
+ "thresholds": {
+  "max_error_ratio": 2.2,
+  "max_pattern_dev": 0.19
+ },
+ "measured_days": {
+  "origins": 695,
+  "untrusted": 322,
+  "untrusted_by_error": 270,
+  "untrusted_by_pattern": 79,
+  "day1_untrusted": "106 of 214",
+  "day2_untrusted": "90 of 240",
+  "day3_untrusted": "125 of 240"
+ },
+ "at_scale_ups": {
+  "20:57:58": {
+   "utc": "20:57:57",
+   "error_ratio": 3.71,
+   "pattern_dev": 0.03,
+   "trusted": "False",
+   "why_untrusted": "recent forecast error 24.1 req/s = 3.7x the validation MAE (limit 2.2x)"
+  },
+  "21:58:28": {
+   "utc": "21:58:27",
+   "error_ratio": 3.26,
+   "pattern_dev": 0.046,
+   "trusted": "False",
+   "why_untrusted": "recent forecast error 21.2 req/s = 3.3x the validation MAE (limit 2.2x)"
+  },
+  "22:54:27": {
+   "utc": "22:54:27",
+   "error_ratio": 1.04,
+   "pattern_dev": 0.173,
+   "trusted": "True",
+   "why_untrusted": NaN
+  }
+ },
+ "day3_10min_before_proactive": {
+  "untrusted": "20 of 41",
+  "max_error_ratio": 3.5,
+  "max_pattern_dev": 0.266
+ },
+ "spike_window_untrusted": "31 of 39",
+ "fault_phase": {
+  "origins": 97,
+  "untrusted": 97,
+  "at_00:01:55": {
+   "utc": "00:01:45",
+   "error_ratio": 2.0,
+   "pattern_dev": 0.564,
+   "trusted": "False",
+   "why_untrusted": "demand is not following the daily pattern (deviation 56% from the same time one day earlier, limit 19%)"
+  }
+ },
+ "at_ppo_removals": {
+  "21:37:29": {
+   "utc": "21:37:27",
+   "error_ratio": 1.49,
+   "pattern_dev": 0.037,
+   "trusted": "True",
+   "why_untrusted": NaN
+  },
+  "22:38:48": {
+   "utc": "22:38:42",
+   "error_ratio": 4.35,
+   "pattern_dev": 0.149,
+   "trusted": "False",
+   "why_untrusted": "recent forecast error 28.3 req/s = 4.3x the validation MAE (limit 2.2x)"
+  },
+  "23:39:15": {
+   "utc": "23:39:12",
+   "error_ratio": 9.18,
+   "pattern_dev": 0.198,
+   "trusted": "False",
+   "why_untrusted": "recent forecast error 59.7 req/s = 9.2x the validation MAE (limit 2.2x); demand is not following the daily pattern (deviation 20% from the same time one day earlier, limit 19%)"
+  }
+ },
+ "at_rules_pod_scaledowns": {
+  "21:41:58": {
+   "utc": "21:41:57",
+   "error_ratio": 0.72,
+   "pattern_dev": 0.058,
+   "trusted": "True",
+   "why_untrusted": NaN
+  },
+  "22:43:23": {
+   "utc": "22:43:12",
+   "error_ratio": 1.78,
+   "pattern_dev": 0.224,
+   "trusted": "False",
+   "why_untrusted": "demand is not following the daily pattern (deviation 22% from the same time one day earlier, limit 19%)"
+  }
+ }
+}

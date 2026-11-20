@@ -14,11 +14,13 @@ Checks
   s3           account-level Block Public Access off; per bucket: public policy, public ACL grants,
                bucket Block Public Access off
   pods         namespaces we own: privileged / host namespaces, may run as root, missing limits
-  brute-force  per-IP failure rate from Prometheus (a LOWER BOUND: counters reset when pods are
-               replaced) confirmed with exact counts from the app's JSON login log lines:
+  brute-force  exact per-IP counts from the app's JSON login log lines, read from every web pod on every
+               pass into a 10-min sliding window (LoginWindow; Day 7 fix: Prometheus missed a burst inside
+               one scrape). Prometheus rate/increase are evidence only (a LOWER BOUND).
                confirmed = >= bf_confirm_failures failures in the window AND failure ratio >= 0.5
                (Locust's 5% typos from its pod IP are not an attack) -> propose block_ip
-  images       Trivy scan of every running image digest (cached by digest). Verdict:
+  images       Trivy scan of every running image digest, in the BACKGROUND (ImageScanner: cached by
+               digest, time-boxed; a pass never waits for a scan). Verdict:
                block = EOSL OS or a CRITICAL with a fix available; warn = unfixed CRITICAL or a
                fixable HIGH; ok otherwise. Raw totals are not used (CLAUDE.md, Trivy note).
 Vetoes (findings["vetoes"]; the decision agent applies them last)
@@ -400,52 +402,205 @@ def collect_pods() -> list[dict]:
     return out
 
 
-def collect_brute_force() -> dict:
-    from core.metrics import LOGIN_FAILURES, core_api, prom_vector
-    ns = settings.k8s_namespace
-    rate = {m.get("source_ip", "?"): v for m, v in prom_vector(LOGIN_FAILURES)}
-    inc = {m.get("source_ip", "?"): v for m, v in prom_vector(
-        f'sum by (source_ip) (increase(login_failures_total{{namespace="{ns}"}}[{BF_WINDOW_MINUTES}m]))')}
-    suspects = {ip for ip, v in rate.items() if (v or 0) >= settings.th_login_fail_rate[0]}
-    suspects |= {ip for ip, v in inc.items() if (v or 0) >= BF_CONFIRM_FAILURES}
-    counts, pods = {}, []
-    if suspects:                                   # exact counts only when there is something to confirm
-        since = datetime.now(timezone.utc) - timedelta(minutes=BF_WINDOW_MINUTES)
-        for p in core_api().list_namespaced_pod(ns, label_selector=f"app={settings.k8s_deployment}").items:
-            if p.status.phase != "Running":
+class LoginWindow:
+    """Exact per-IP login outcomes over the last BF_WINDOW_MINUTES, from the app's own JSON login lines,
+    read from EVERY running web pod on EVERY pass (Day 7 fix).
+
+    Before, the app logs were only read for IPs that Prometheus flagged first. Fault f (2026-11-19) sent 300
+    failed logins inside one 15-s scrape; each pod's login_failures_total{source_ip} series was born at its
+    full value, and rate()/increase() take a new series' first sample as the baseline, so Prometheus saw ~1
+    failure and the logs were never read. Now the logs are the primary source and Prometheus is evidence only.
+
+    Incremental: per pod a cursor (time of the last line read); later passes read only the last
+    (now - cursor + 60 s) of that pod's log and keep lines newer than the cursor, so a pass reads about one
+    interval of log, not the whole window. Events stay in the window after their pod is gone (a replaced
+    pod's counters reset, its already-read log lines do not)."""
+
+    def __init__(self, window_s: float = BF_WINDOW_MINUTES * 60):
+        self.window_s = window_s
+        self.events: list[tuple[datetime, str, bool]] = []     # (time, ip, success)
+        self.cursor: dict[str, datetime] = {}
+
+    def since_seconds(self, pod: str, now: datetime) -> int:
+        c = self.cursor.get(pod)
+        if c is None:
+            return int(self.window_s)
+        return int(max(60, min(self.window_s, (now - c).total_seconds() + 60)))
+
+    def ingest(self, pod: str, text: str) -> int:
+        """Add one pod's log text; returns the number of new login events."""
+        last, n = self.cursor.get(pod), 0
+        for line in text.splitlines():
+            if '"event": "login"' not in line:
                 continue
-            pods.append(p.metadata.name)
-            text = core_api().read_namespaced_pod_log(p.metadata.name, ns, since_seconds=BF_WINDOW_MINUTES * 60)
-            for line in text.splitlines():
-                if '"event": "login"' not in line:
-                    continue
-                try:
-                    e = json.loads(line)
-                except ValueError:
-                    continue
-                if e.get("source_ip") not in suspects or datetime.fromisoformat(e["time"]) < since:
-                    continue
-                c = counts.setdefault(e["source_ip"], {"failures": 0, "successes": 0})
-                c["successes" if e.get("success") else "failures"] += 1
-    return {"prom_rate": rate, "prom_increase": inc, "log_counts": counts, "log_pods": pods}
+            try:
+                e = json.loads(line[line.index("{"):])
+                t = datetime.fromisoformat(e["time"])
+            except (ValueError, KeyError):
+                continue
+            if last is not None and t <= last:
+                continue                                       # already read on an earlier pass
+            self.events.append((t, e.get("source_ip", "?"), bool(e.get("success"))))
+            self.cursor[pod] = max(self.cursor.get(pod, t), t)
+            n += 1
+        return n
+
+    def counts(self, now: datetime) -> dict[str, dict]:
+        cut = now - timedelta(seconds=self.window_s)
+        self.events = [ev for ev in self.events if ev[0] >= cut]
+        out: dict[str, dict] = {}
+        for _, ip, ok in self.events:
+            c = out.setdefault(ip, {"failures": 0, "successes": 0})
+            c["successes" if ok else "failures"] += 1
+        return out
+
+    def forget_pods(self, running: list[str]) -> None:
+        for pod in [p for p in self.cursor if p not in running]:
+            self.cursor.pop(pod)
 
 
-def trivy_scan(ref: str, cache_key: str, max_age_hours: float = 24.0) -> dict:
-    """Trivy JSON for an image, cached on disk by digest (a digest never changes)."""
+LOGINS = LoginWindow()
+
+
+def collect_brute_force(window: LoginWindow | None = None, now: datetime | None = None) -> dict:
+    from core.metrics import LOGIN_FAILURES, core_api, prom_vector
+    ns, window = settings.k8s_namespace, window or LOGINS
+    now = now or datetime.now(timezone.utc)
+    pods, errors = [], {}
+    for p in core_api().list_namespaced_pod(ns, label_selector=f"app={settings.k8s_deployment}").items:
+        if p.status.phase != "Running":
+            continue
+        pods.append(p.metadata.name)
+        try:
+            window.ingest(p.metadata.name, core_api().read_namespaced_pod_log(
+                p.metadata.name, ns, since_seconds=window.since_seconds(p.metadata.name, now)))
+        except Exception as e:                                 # one unreadable pod does not hide the others
+            errors[p.metadata.name] = f"{type(e).__name__}: {e}"
+    window.forget_pods(pods)
+    out = {"log_counts": window.counts(now), "log_pods": pods, "log_errors": errors,
+           "source": "app login logs, every pass (sliding window); Prometheus = evidence only"}
+    try:                                                       # evidence only (lower bound, misses bursts)
+        out["prom_rate"] = {m.get("source_ip", "?"): v for m, v in prom_vector(LOGIN_FAILURES)}
+        out["prom_increase"] = {m.get("source_ip", "?"): v for m, v in prom_vector(
+            f'sum by (source_ip) (increase(login_failures_total{{namespace="{ns}"}}[{BF_WINDOW_MINUTES}m]))')}
+    except Exception as e:
+        out["prom_rate"], out["prom_increase"], errors["prometheus"] = {}, {}, f"{type(e).__name__}: {e}"
+    return out
+
+
+def _cache_path(cache_key: str):
+    return TRIVY_CACHE / f"{cache_key.replace(':', '_').replace('/', '_')}.json"
+
+
+def run_trivy(ref: str, cache_key: str, timeout_s: int | None = None) -> dict:
+    """One Trivy scan in Docker (BLOCKING: only the background scanner and the CLI call this). Time-boxed:
+    the container has a name and is killed when the time box runs out."""
     TRIVY_CACHE.mkdir(parents=True, exist_ok=True)
-    path = TRIVY_CACHE / f"{cache_key.replace(':', '_').replace('/', '_')}.json"
-    if path.exists() and (cache_key.startswith("sha256") or time.time() - path.stat().st_mtime < max_age_hours * 3600):
-        return json.loads(path.read_text())
-    res = subprocess.run(["docker", "run", "--rm", "-v", "trivy-db:/root/.cache", TRIVY_IMAGE, "image", "--quiet",
-                          "--format", "json", "--scanners", "vuln", ref], capture_output=True, text=True, timeout=900)
+    timeout_s = timeout_s or settings.trivy_timeout_seconds
+    name = f"im-trivy-{abs(hash(cache_key)) % 10**8}"
+    try:
+        res = subprocess.run(["docker", "run", "--rm", "--name", name, "-v", "trivy-db:/root/.cache", TRIVY_IMAGE,
+                              "image", "--quiet", "--format", "json", "--scanners", "vuln", ref],
+                             capture_output=True, text=True, timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        subprocess.run(["docker", "kill", name], capture_output=True, timeout=30)
+        raise RuntimeError(f"trivy scan of {ref} exceeded its {timeout_s} s time box (killed)")
     if res.returncode != 0:
         raise RuntimeError(f"trivy exit {res.returncode}: {res.stderr[-300:]}")
-    path.write_text(res.stdout)
+    _cache_path(cache_key).write_text(res.stdout)
     return json.loads(res.stdout)
 
 
-def collect_images(scan: bool = True) -> list[dict]:
-    """The running web image (by digest) and the previous revision's image (the rollback target)."""
+def trivy_scan(ref: str, cache_key: str, max_age_hours: float = 24.0) -> dict:
+    """Blocking cached scan, for the CLI (`python -m agents.security`) only. The loop uses ImageScanner."""
+    path = _cache_path(cache_key)
+    if path.exists() and (cache_key.startswith("sha256") or time.time() - path.stat().st_mtime < max_age_hours * 3600):
+        return json.loads(path.read_text())
+    return run_trivy(ref, cache_key)
+
+
+class ImageScanner:
+    """Trivy scans OFF the loop's critical path (Day 7 fix: one pass waited 311 s for a scan).
+
+    result(ref, key) never blocks: it returns the cached report (by digest: valid forever; by tag: used
+    even when older than max_age, then refreshed in the background) or None while a scan is pending.
+    At most one scan runs at a time (one worker thread), each time-boxed (settings.trivy_timeout_seconds).
+    A tag -> digest map remembers the digest of every image seen running, so the previous revision's image
+    (known only by tag) is looked up by digest and never re-scanned just because a tag cache expired."""
+
+    def __init__(self, runner=None, cache_dir=None, max_age_hours: float = 24.0):
+        from concurrent.futures import ThreadPoolExecutor
+        self.runner = runner or run_trivy
+        self.cache_dir = cache_dir or TRIVY_CACHE
+        self.max_age_s = max_age_hours * 3600
+        self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="trivy")
+        self.futures: dict = {}
+        self.errors: dict[str, str] = {}
+
+    def _path(self, key):
+        return self.cache_dir / f"{key.replace(':', '_').replace('/', '_')}.json"
+
+    def digests(self) -> dict:
+        p = self.cache_dir / "tag_digests.json"
+        try:
+            return json.loads(p.read_text()) if p.exists() else {}
+        except ValueError:
+            return {}
+
+    def remember_digest(self, tag: str, digest: str) -> None:
+        d = self.digests()
+        if d.get(tag) != digest:
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
+            (self.cache_dir / "tag_digests.json").write_text(json.dumps({**d, tag: digest}, indent=1))
+
+    def _schedule(self, ref: str, key: str) -> None:
+        f = self.futures.get(key)
+        if f is not None and not f.done():
+            return
+        self.futures[key] = fut = self.pool.submit(self.runner, ref, key)
+
+        def done(f, key=key):
+            e = f.exception()
+            if e is None:
+                self.errors.pop(key, None)
+            else:
+                self.errors[key] = f"{type(e).__name__}: {e}"
+        fut.add_done_callback(done)
+
+    def pending(self) -> list[str]:
+        return [k for k, f in self.futures.items() if not f.done()]
+
+    def result(self, ref: str, key: str) -> tuple[dict | None, str]:
+        """(Trivy JSON or None, how it was obtained). Never waits for a scan."""
+        p = self._path(key)
+        if p.exists():
+            try:
+                data = json.loads(p.read_text())
+            except ValueError:
+                data = None
+            if data is not None:
+                if not key.startswith("sha256") and time.time() - p.stat().st_mtime > self.max_age_s:
+                    self._schedule(ref, key)
+                    return data, "cache (tag, older than max age: refresh running in the background)"
+                return data, "cache"
+        self._schedule(ref, key)
+        err = self.errors.get(key)
+        return None, ("last background scan failed: " + err if err else "scan pending in the background")
+
+
+SCANNER: ImageScanner | None = None
+
+
+def scanner() -> ImageScanner:
+    global SCANNER
+    if SCANNER is None:
+        SCANNER = ImageScanner()
+    return SCANNER
+
+
+def collect_images(scan: bool = True, image_scanner: ImageScanner | None = None) -> list[dict]:
+    """The running web image (by digest) and the previous revision's image (the rollback target).
+    Scans never block: an image whose scan is pending has summary None (reported as not scanned yet)."""
     from core.metrics import core_api
     from kubernetes import client
     ns, dep = settings.k8s_namespace, settings.k8s_deployment
@@ -468,9 +623,21 @@ def collect_images(scan: bool = True) -> list[dict]:
         elif images:                                   # same tag as now: same verdict
             images.append({**images[0], "role": "previous"})
     if scan:
+        sc = image_scanner or scanner()
         for img in images:
+            if img["role"] == "current" and img.get("digest"):
+                sc.remember_digest(img["ref"], img["digest"])
+        known = sc.digests()
+        for img in images:
+            key = img.get("digest") or known.get(img["ref"]) or img["pull"]
+            pull = img["pull"] if img.get("digest") or img["ref"] not in known else f"{img['ref'].split(':')[0]}@{key}"
             try:
-                img["summary"] = trivy_verdict(trivy_scan(img["pull"], img["digest"] or img["pull"]))
+                data, how = sc.result(pull, key)
+                img["scan"] = how
+                if data is None:
+                    img["summary"], img["error"] = None, how
+                else:
+                    img["summary"] = trivy_verdict(data)
             except Exception as e:
                 img["summary"], img["error"] = None, f"{type(e).__name__}: {e}"
     return images

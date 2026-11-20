@@ -60,6 +60,15 @@ class Settings(BaseSettings):
     cooldown_scale_down_seconds: int = 240   # scale_pods down and scale_nodes -1
     cooldown_nodes_seconds: int = 120        # scale_nodes +1
     verify_after_seconds: int = 60
+    # Day 7 fixes (fault regression 2026-11-19)
+    pass_budget_seconds: float = 30.0        # a pass should finish within one interval; overruns are logged
+    collector_timeout_seconds: float = 15.0  # cost / security / forecast / anomaly: the pass never waits longer
+    trivy_timeout_seconds: int = 600         # background Trivy scan time box (container killed after this)
+    known_good_after_seconds: int = 300      # a revision is "known good" after this long healthy (rollback target)
+    # Forecast trust gate (proactive scaling only when the forecaster is right NOW). Thresholds chosen on
+    # Night 3 VALIDATION days (ml/forecast_night3.py `trust`), see experiments/results/day7_live.md.
+    forecast_trust_max_error_ratio: float = 2.2     # backtest MAE (last 10 min) / mean validation MAE (val p99)
+    forecast_trust_max_pattern_dev: float = 0.19    # |last 10 min - same 10 min one day earlier| / level (val p99)
 
     # Monitoring thresholds: (warning, critical). A value >= threshold gets that status.
     th_cpu_util: tuple[float, float] = (0.70, 0.90)        # cores used / cores requested

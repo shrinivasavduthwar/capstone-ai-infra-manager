@@ -12,7 +12,7 @@ from sqlalchemy.pool import StaticPool
 
 from agents import loop as loop_mod
 from core import actions
-from core.db import Action, AgentReportRow, DecisionRow, OpenFailure, init_db
+from core.db import Action, AgentReportRow, DecisionRow, KnownGood, OpenFailure, init_db
 
 FIX = Path(__file__).parent / "fixtures"
 COST = json.loads((FIX / "cost_obs_live.json").read_text())
@@ -36,6 +36,7 @@ class World:
         self.cost = json.loads(json.dumps(COST))
         self.security = json.loads(json.dumps(SECURITY))
         self.security_error = False
+        self.known_good = ["shrinivas02/web:v1"]      # images that passed verification (rollback targets)
 
     def collectors(self):
         def sec():
@@ -53,12 +54,16 @@ def env(monkeypatch, tmp_path):
     init_db(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     world = World()
+    with factory() as s:
+        for img in world.known_good:
+            s.add(KnownGood(image=img))
+        s.commit()
     calls = []
     monkeypatch.setattr(actions, "SESSION_FACTORY", factory)
     monkeypatch.setattr(actions, "get_state", lambda action=None: {
         "replicas_spec": world.state["replicas_spec"], "replicas_available": world.state["replicas_available"],
-        "image": "x/web:v1", "revision": "2", "asg_desired": 1, "asg_instances": ["i-035bda9bdbcd225e6"],
-        "asg_former_instances": [], "blocklist": None, "protected_cidrs": []})
+        "image": world.state["image"], "revision": "2", "asg_desired": 1, "asg_instances": ["i-035bda9bdbcd225e6"],
+        "asg_former_instances": [], "blocklist": None, "protected_cidrs": [], "known_good": list(world.known_good)})
     monkeypatch.setattr(actions, "audit_to_s3", lambda row: f"actions/test/{row.id}.json")
     monkeypatch.setattr(actions, "OPERATIONS", {n: (lambda p, s, n=n: calls.append((n, p)) or f"ran {n}")
                                                  for n in actions.ALLOWED_ACTIONS})
@@ -106,6 +111,7 @@ def test_wait_is_not_sent_to_actions(env):
 def test_autonomous_rollback_is_not_reproposed_on_the_next_pass(env):
     w = env["world"]
     w.observation, now = obs("crash_loop_new_image")
+    w.state["image"] = "shrinivas02/web:v2-broken"
     lp, clock = env["make"]("autonomous")
     clock["t"] = now
     assert lp.run_once()["action"]["status"] == "success"

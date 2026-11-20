@@ -129,6 +129,25 @@ class OpenFailure(Base):
     finding: Mapped[dict] = mapped_column(JSON, default=dict)    # latest full finding
 
 
+class KnownGood(Base):
+    """Images of the web Deployment that PASSED verification (Day 7 fix): the rollout was complete
+    (all replicas updated + available), no crash / OOM / image-pull failure, p95 within the SLA, held
+    for settings.known_good_after_seconds. Written by the agent loop (a DB row, not an infrastructure
+    change); read by core.actions' rollback, which only ever rolls back TO the newest such image."""
+    __tablename__ = "known_good"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    image: Mapped[str] = mapped_column(String(200), unique=True)
+    revision: Mapped[str | None] = mapped_column(String(20))
+    first_verified: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    last_verified: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
+    evidence: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+def known_good_images(session) -> list[str]:
+    """Known-good web images, most recently verified first."""
+    return [r.image for r in session.query(KnownGood).order_by(KnownGood.last_verified.desc()).all()]
+
+
 class Experiment(Base):
     __tablename__ = "experiments"
     id: Mapped[int] = mapped_column(primary_key=True)

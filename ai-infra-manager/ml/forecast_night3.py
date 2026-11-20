@@ -321,6 +321,44 @@ def fetch_history(end, steps):
     return pd.DataFrame([{"timestamp": t, **{f: cols[f].get(t) for f in BASE}} for t in stamps])
 
 
+def trust_check(rr: np.ndarray, X: np.ndarray, pred_fn, margins, day: int = DAY) -> dict:
+    """Is the forecaster right NOW? Two checks on the last N_OUT steps (10 min), past data only:
+
+    error_ratio  backtest: the same model, run as of 10 min ago, against what then happened; its MAE divided
+                 by the mean validation MAE (the live margin). High = the model is currently wrong.
+    pattern_dev  mean |last 10 min - the same 10 min one compressed day earlier| / max(10, recent level).
+                 High = demand is not following the daily pattern the model (seasonal input) relies on.
+
+    rr: request rate, X: model input features (FEATS), both 15-s steps ending NOW, length >= day + N_OUT."""
+    n = len(rr)
+    if n < day + N_OUT or n < N_IN + N_OUT:
+        return {"trusted": False, "why_untrusted": f"not enough history to check the recent forecast error "
+                                                   f"({n} of {day + N_OUT} samples)"}
+    t0 = n - 1 - N_OUT                                         # "now" 10 min ago
+    x0 = X[t0 - N_IN + 1: t0 + 1][None].astype(np.float32)
+    seas0 = rr[t0 + 1 - day: t0 + 1 - day + N_OUT][None].astype(np.float32)
+    pred0 = np.asarray(pred_fn(x0, seas0))[0]
+    actual = rr[t0 + 1:]
+    err = float(np.abs(pred0 - actual).mean())
+    ratio = err / float(np.mean(margins))
+    recent, ago = rr[-N_OUT:], rr[-N_OUT - day: -day]
+    dev = float(np.abs(recent - ago).mean() / max(10.0, float(recent.mean())))
+    return {"backtest_mae": round(err, 2), "error_ratio": round(ratio, 2), "pattern_dev": round(dev, 3)}
+
+
+def judge_trust(t: dict, max_ratio: float, max_dev: float) -> dict:
+    if "error_ratio" not in t:
+        return t
+    why = []
+    if t["error_ratio"] > max_ratio:
+        why.append(f"recent forecast error {t['backtest_mae']:.1f} req/s = {t['error_ratio']:.1f}x the validation "
+                   f"MAE (limit {max_ratio:g}x)")
+    if t["pattern_dev"] > max_dev:
+        why.append(f"demand is not following the daily pattern (deviation {t['pattern_dev']:.0%} from the same "
+                   f"time one day earlier, limit {max_dev:.0%})")
+    return {**t, "trusted": not why, "why_untrusted": "; ".join(why) or None}
+
+
 def predict_live(now: datetime | None = None, fetch=fetch_history, model: str | None = None,
                  loader=None) -> dict:
     """Forecast the next 10 min from Prometheus. Needs ONE compressed day of history (240
@@ -331,7 +369,7 @@ def predict_live(now: datetime | None = None, fetch=fetch_history, model: str | 
     day_s, origin = settings.forecast_day_seconds, settings.forecast_day_origin_epoch
     day = int(day_s // 15)
     end = (now or datetime.now(timezone.utc)).replace(microsecond=0)
-    hist = fetch(end, day)
+    hist = fetch(end, day + N_OUT)              # + 10 min: the trust check backtests the model 10 min ago
     out = {"model": model, "made_at": end.isoformat(), "horizon_s": N_OUT * 15, "history_points": len(hist),
            "history_needed": day}
     vals = hist.dropna(subset=["request_rate"]) if len(hist) else hist
@@ -349,27 +387,77 @@ def predict_live(now: datetime | None = None, fetch=fetch_history, model: str | 
         return {**out, "usable": False,
                 "why": f"past day's demand {day_mean:.1f} req/s is below the range the model was trained on "
                        f"(>= {MIN_DAY_MEAN_RPS:g}): no forecast, reactive only"}
-    h = hist.sort_values("timestamp").tail(day).reset_index(drop=True)
-    h[BASE] = h[BASE].astype(float).ffill().bfill().fillna(0.0)    # e.g. no p95 when there is no traffic
-    h["p95_latency"] = h["p95_latency"].clip(upper=2.0)
-    pos = ((h["timestamp"] - origin) % day_s) / day_s
-    h["sin"], h["cos"] = np.sin(2 * np.pi * pos), np.cos(2 * np.pi * pos)
+    hf = hist.sort_values("timestamp").reset_index(drop=True)
+    hf[BASE] = hf[BASE].astype(float).ffill().bfill().fillna(0.0)  # e.g. no p95 when there is no traffic
+    hf["p95_latency"] = hf["p95_latency"].clip(upper=2.0)
+    pos = ((hf["timestamp"] - origin) % day_s) / day_s
+    hf["sin"], hf["cos"] = np.sin(2 * np.pi * pos), np.cos(2 * np.pi * pos)
+    h = hf.tail(day).reset_index(drop=True)
     seas = h["request_rate"].to_numpy(np.float32)[:N_OUT][None, :]          # one day before t+1..t+40
     x = h[FEATS].to_numpy(np.float32)[-N_IN:][None, :]
     if model == "seasonal_naive":
-        pred = seas[0]
+        pred_fn = lambda xx, ss: ss                                         # noqa: E731
     else:
         net, meta = (loader or load_model)()
-        pred = predict(net, meta, x, seas)[0]
+        pred_fn = lambda xx, ss: predict(net, meta, xx, ss)                 # noqa: E731
+    pred = np.asarray(pred_fn(x, seas))[0]
     if not np.isfinite(pred).all():
         return {**out, "usable": False, "why": "forecast not finite: no forecast, reactive only"}
     m = json.loads(MARGINS_JSON.read_text())[model]
     k = int(pred.argmax())
     rps_now = float(x[0, -1, 0])
+    # contiguous recent history only (a gap would shift the "one day earlier" alignment)
+    steps = hf["timestamp"].diff().iloc[-(day + N_OUT) + 1:] if len(hf) >= day + N_OUT else None
+    if steps is None or (steps > 20).any():
+        trust = {"trusted": False, "why_untrusted": "not enough contiguous history to check the recent forecast "
+                                                    f"error ({len(hf)} of {day + N_OUT} samples)"}
+    else:
+        tail = hf.tail(day + N_OUT)
+        trust = judge_trust(trust_check(tail["request_rate"].to_numpy(np.float32), tail[FEATS].to_numpy(np.float32),
+                                        pred_fn, m, day),
+                            settings.forecast_trust_max_error_ratio, settings.forecast_trust_max_pattern_dev)
     return {**out, "usable": True, "rps": [round(float(v), 2) for v in pred], "rps_now": round(rps_now, 2),
             "rps_peak": round(float(pred[k]), 2), "peak_in_s": (k + 1) * 15, "val_mae_at_peak": m[k],
             "demand_peak_conservative": round(max(0.0, float(pred[k]) - m[k]), 2),
-            "complete": True, "fresh": True}
+            "complete": True, "fresh": True, **trust}
+
+
+TRUST_JSON = ROOT / "experiments" / "results" / "forecast_trust_calibration.json"
+
+
+def trust_stats(df: pd.DataFrame, ts, pred_fn, margins) -> pd.DataFrame:
+    """trust_check at every origin t (t = "now") of a recorded run, past data only."""
+    rr, X = df["request_rate"].to_numpy(np.float32), df[FEATS].to_numpy(np.float32)
+    rows = []
+    for t in ts:
+        if t + 1 < DAY + N_OUT:
+            continue
+        r = trust_check(rr[: t + 1], X[: t + 1], pred_fn, margins)
+        rows.append({"t": int(t), **r})
+    return pd.DataFrame(rows)
+
+
+def trust_calibrate():
+    """Choose the trust-gate thresholds on Night 3 VALIDATION days (8-9) only: the 99th percentile of each
+    statistic there, rounded up, so the gate keeps the forecast on ~99 % of normal validation origins. Train
+    days are reported for reference. Nothing else (test days, Night 4, Day 7 live data) is used to choose."""
+    df = load()
+    net, meta = load_model()
+    m = json.loads(MARGINS_JSON.read_text())["lstm_night3"]
+    pred_fn = lambda x, s: predict(net, meta, x, s)            # noqa: E731
+    out = {}
+    for split in ("train", "val"):
+        st = trust_stats(df, origins(df, split), pred_fn, m)
+        out[split] = {"origins": len(st),
+                      **{f"{c}_p{q}": round(float(np.percentile(st[c], q)), 3)
+                         for c in ("error_ratio", "pattern_dev") for q in (50, 90, 95, 99)},
+                      **{f"{c}_max": round(float(st[c].max()), 3) for c in ("error_ratio", "pattern_dev")}}
+    v = out["val"]
+    out["chosen"] = {"max_error_ratio": float(np.ceil(v["error_ratio_p99"] * 10) / 10),
+                     "max_pattern_dev": float(np.ceil(v["pattern_dev_p99"] * 100) / 100),
+                     "rule": "99th percentile on Night 3 validation days, rounded up"}
+    TRUST_JSON.write_text(json.dumps(out, indent=1))
+    print(json.dumps(out, indent=1))
 
 
 def load_model():
@@ -398,4 +486,4 @@ if __name__ == "__main__":
         print(json.dumps({k: v for k, v in predict_live(model=sys.argv[2] if len(sys.argv) > 2 else None).items()
                           if k != "rps"}, indent=1))
     else:
-        {"select": select, "test": test, "margins": margins}[cmd]()
+        {"select": select, "test": test, "margins": margins, "trust": trust_calibrate}[cmd]()

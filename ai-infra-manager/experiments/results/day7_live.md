@@ -160,3 +160,94 @@ Day 4 entry (ignored by the app).
   worker's end times are in the cost numbers.
 - Not collected: Locust's failure count during the fault phase (Locust's env change restarts its pod; the trace
   log was saved before that).
+
+## Fixes after the fault regression (2026-11-20, code and tests only; NOT yet re-tested live)
+
+No AWS or cluster change was made for these fixes (the cluster stayed at web v1.1 x3, ASG 0). The only cluster
+access was a read-only Prometheus export of the fault-phase minutes (port-forward, then stopped) for the trust check.
+Tests: `tests/test_day7_fixes.py` (one test file per fix below, plus a replay of the fault-b sequence); full suite
+result in the commit message.
+
+### 1. The loop never waits for a security scan (finding 1a)
+
+- `agents/security.py` `ImageScanner`: Trivy runs in a **background thread** (one scan at a time), cached by
+  **digest** (valid forever); a tag-only image (the previous revision) is looked up through a tag -> digest map of
+  every image seen running, so it is never re-scanned because a tag cache expired (the 311-s pass). A stale tag cache
+  is still used while a refresh runs in the background. Each scan is **time-boxed** (`trivy_timeout_seconds` 600; the
+  container is named and killed). While a scan is pending the image is reported "not scanned yet" (no veto from it
+  until its scan finishes: a known limitation).
+- `agents/loop.py`: the optional collectors (cost, security, forecast, anomaly) are **time-boxed**
+  (`collector_timeout_seconds` 15): after that the pass continues with that collector's previous result (or none)
+  and says so in `errors`; a call still running is never started twice.
+- **Per-pass time budget** (`pass_budget_seconds` 30 = one interval): an overrun is written to the pass summary
+  (`overrun`: pass ms, over ms, the 3 slowest steps) and printed as `PASS OVERRUN ...`; `timings.collect_detail`
+  now has the time of every collector.
+
+### 2. Rollback only to a known-good image, re-checked (finding 1b)
+
+- New table `known_good`: the loop records the running image once it has **passed verification**: rollout complete
+  (all replicas updated and available), no crash-loop / OOM / image-pull failure, p95 within the SLA, held for
+  `known_good_after_seconds` (300 s) continuously. Recorded in every mode (recommend too).
+- The recovery agent proposes `rollback {to_image: <newest known-good image that is not running>, from_image:
+  <the image it saw>}`; with no such image it proposes **wait + a human** instead of "the previous revision".
+- `core/actions.py`: a rollback goes only TO a known-good image (`rollback_target`); it is refused when
+  `from_image` is no longer running (**stale decision**), when the target is not known-good, or when it already
+  runs. `do_rollback` reads the Deployment again right before acting, re-checks, copies the template of the newest
+  ReplicaSet with the target image, and replaces with the resourceVersion it just read (a change in between ->
+  409, nothing overwritten). Replayed in a test: the 23:46 decision (from v2-broken) executed after the 23:51:07
+  reset is refused, and a bare `rollback {}` can no longer reach a non-known-good image.
+
+### 3. Brute force from the app's login logs every pass (finding 2)
+
+- `agents/security.py` `LoginWindow`: the app's JSON login lines are read from **every running web pod on every
+  pass** into a 10-min **sliding window per IP**; per pod a cursor (time of the last line read) so a pass reads
+  only about one interval of log (60-90 s) and overlapping reads are not counted twice; events of a replaced pod
+  stay counted. Prometheus `rate`/`increase` are kept as evidence only. Test: the measured burst (65 + 76 + 77 + 82
+  = 300 failures in ~3 s, Prometheus 1.09) -> 300 counted, `block_ip 198.51.100.77` proposed.
+- **No app change was needed**, so no v1.2 image was built or pushed.
+
+### 4. Proactive scaling only when the forecaster is trustworthy now (fault-phase false scale-up)
+
+- `ml/forecast_night3.py` `trust_check`, run with every live forecast (history is fetched 10 min longer):
+  `error_ratio` = MAE of the same model run as of 10 min ago against what then happened, divided by the mean
+  validation MAE; `pattern_dev` = |last 10 min - the same 10 min one compressed day earlier| / level.
+  Untrusted when error_ratio > **2.2** or pattern_dev > **0.19**, or when there is not enough contiguous history.
+- `agents/policy_v2.py`: an untrusted forecast is treated exactly like no forecast (rules, PPO features, twin
+  planning): reactive only, and the reasons say `forecast not trusted now: <why>: reactive only`.
+- **Thresholds chosen on Night 3 VALIDATION days only** (`python -m ml.forecast_night3 trust` ->
+  `forecast_trust_calibration.json`; fixed rule: 99th percentile there, rounded up). Val p99: error ratio 2.148,
+  pattern deviation 0.186 (train p99: 3.08 / 0.285).
+- **Check (not tuning) on the Day 7 live data** (`forecast_trust_day7_check.json`, LSTM, same thresholds):
+
+| what | result |
+|---|---|
+| fault phase (steady 60 req/s), 97 forecasts | **97 untrusted**; at 00:01:45 pattern deviation 56 % -> the false worker add would not happen |
+| day 3 22:54:27 (the one real proactive scale-up) | **trusted** (error ratio 1.04, pattern 0.173) -> kept |
+| day 1 20:57:58 / day 2 21:58:28 worker adds (projection-driven) | untrusted (error ratio 3.7 / 3.3) -> unchanged, they were reactive anyway |
+| measured days, all 695 forecasts | **322 untrusted (46 %)**: 270 by error ratio, 79 by pattern (day 1 106/214, day 2 90/240, day 3 125/240) |
+| PPO worker removals 21:37 / 22:38 / 23:39 | trusted / untrusted / untrusted |
+
+- Cost of the gate, stated plainly: the live error of the LSTM on these Night 4 days was often above 2.2x its
+  Night 3 validation MAE, so with the validation-chosen threshold the forecast is switched off for about half of the
+  measured passes. The decisions that mattered are kept (the one proactive scale-up) or blocked (the false one), but
+  PPO would have seen "no forecast" at 2 of its 3 worker removals; with "no forecast" it plans on current demand,
+  which tends to keep the worker longer (safer, possibly costlier). PPO's actual choice under the gate was not
+  replayed (needs the live re-test). The threshold was NOT loosened on this data.
+
+## Live re-test (prepared, not run)
+
+`experiments/day7_retest.sh plan` prints every change; `run` (full, ~1 h 50 min) or `run --faults-only` (~55 min).
+
+| phase | what | checks |
+|---|---|---|
+| setup | `night3.sh setup`: **ASG 0 -> 2** (load-generator + web worker), web 8 spread | app reachable from the laptop |
+| 0:00-1:00 (full run only) | Locust trace day 0 (Night 4 day 8), loop **recommend** | v1.1 recorded known-good; forecaster gets one day of history |
+| 1:00-1:12 (full run only) | Locust steady 60 req/s, loop **recommend** | trust gate untrusted, no proactive recommendation (fix 4 live) |
+| 1:12-1:45 | loop **autonomous**: faults b, c, f; nothing is reset by the script | b, c: rollback TO v1.1; f: block_ip within ~2 passes; no pass overrun (fix 1) |
+| 1:45 | teardown: web v1.1 x3, Locust/cycler 0, workers removed via core.actions --teardown, **ASG 0** | - |
+
+AWS changes: only `set-desired-capacity 2` at setup and the audited worker removals at teardown; during the
+autonomous phase the agent may remove the web worker or (only if demand needed it) add one, within the 2-worker
+guardrail (no third instance possible). Cost (c7i-flex.large $0.08479/h + IPv4 $0.005/h + 20 GB gp3 = $0.0923/h
+per worker, `.cache/prices.json`): full run at most 2 workers x ~1.85 h = **~3.7 worker-hours ~ $0.34**;
+`--faults-only` 2 x ~0.95 h = **~1.9 worker-hours ~ $0.18**. The server runs anyway. No new Docker image.

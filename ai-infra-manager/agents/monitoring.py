@@ -49,7 +49,8 @@ INFO_ONLY = ("cpu_cores", "request_rate", "memory_bytes", "net_rx_bytes", "net_t
 
 
 FORECAST_KEYS = ("model", "usable", "why", "made_at", "horizon_s", "rps_now", "rps_peak", "peak_in_s",
-                 "demand_peak_conservative", "val_mae_at_peak", "complete", "fresh")
+                 "demand_peak_conservative", "val_mae_at_peak", "complete", "fresh",
+                 "trusted", "why_untrusted", "backtest_mae", "error_ratio", "pattern_dev")
 
 
 def summarize_forecast(fc: dict | None) -> dict | None:

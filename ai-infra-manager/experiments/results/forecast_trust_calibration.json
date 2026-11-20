@@ -1,0 +1,33 @@
+{
+ "train": {
+  "origins": 1601,
+  "error_ratio_p50": 0.94,
+  "error_ratio_p90": 1.8,
+  "error_ratio_p95": 2.22,
+  "error_ratio_p99": 3.08,
+  "pattern_dev_p50": 0.075,
+  "pattern_dev_p90": 0.171,
+  "pattern_dev_p95": 0.235,
+  "pattern_dev_p99": 0.285,
+  "error_ratio_max": 3.88,
+  "pattern_dev_max": 0.303
+ },
+ "val": {
+  "origins": 441,
+  "error_ratio_p50": 0.94,
+  "error_ratio_p90": 1.6,
+  "error_ratio_p95": 1.77,
+  "error_ratio_p99": 2.148,
+  "pattern_dev_p50": 0.073,
+  "pattern_dev_p90": 0.116,
+  "pattern_dev_p95": 0.147,
+  "pattern_dev_p99": 0.186,
+  "error_ratio_max": 2.36,
+  "pattern_dev_max": 0.195
+ },
+ "chosen": {
+  "max_error_ratio": 2.2,
+  "max_pattern_dev": 0.19,
+  "rule": "99th percentile on Night 3 validation days, rounded up"
+ }
+}
