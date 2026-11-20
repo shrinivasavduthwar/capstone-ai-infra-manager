@@ -1,0 +1,28 @@
+14:16:19Z switch: loop_location=cluster (the other loop goes IDLE at its next pass; a lease held elsewhere expires within 90 s)
+deployment.apps/ai-manager-loop unchanged
+deployment.apps/ai-manager-backend unchanged
+service/ai-manager-backend unchanged
+14:16:23Z rollouts complete; loop pod on ip-172-31-37-28
+14:16:24Z dashboard: /api/health 200, / <title>Infra Manager</title>, /api/passes without login 401, plain http 000
+14:17:54Z starting a LAPTOP loop on purpose (recommend, 3 min): it must stay IDLE
+14:21:03Z laptop loop: 1 IDLE line(s), 0 pass(es); first line: 14:18:32Z IDLE (not the active loop): ai-manager-control.loop_location=cluster: the laptop loop stays idle
+14:21:05Z minute 1: lease holder cluster/ai-manager-loop-76b68fcf58-x5ftv/1, renewed 2026-11-20T14:20:37.742704Z, loop restarts 0
+14:22:08Z minute 2: lease holder cluster/ai-manager-loop-76b68fcf58-x5ftv/1, renewed 2026-11-20T14:21:37.743113Z, loop restarts 0
+14:23:12Z minute 3: lease holder cluster/ai-manager-loop-76b68fcf58-x5ftv/1, renewed 2026-11-20T14:23:07.743244Z, loop restarts 0
+14:24:15Z minute 4: lease holder cluster/ai-manager-loop-76b68fcf58-x5ftv/1, renewed 2026-11-20T14:24:07.743318Z, loop restarts 0
+14:25:18Z minute 5: lease holder cluster/ai-manager-loop-76b68fcf58-x5ftv/1, renewed 2026-11-20T14:25:07.744999Z, loop restarts 0
+14:26:19Z minute 6: lease holder cluster/ai-manager-loop-76b68fcf58-x5ftv/1, renewed 2026-11-20T14:26:07.743875Z, loop restarts 0
+14:27:21Z minute 7: lease holder cluster/ai-manager-loop-76b68fcf58-x5ftv/1, renewed 2026-11-20T14:27:07.743940Z, loop restarts 0
+14:28:22Z minute 8: lease holder cluster/ai-manager-loop-76b68fcf58-x5ftv/1, renewed 2026-11-20T14:28:07.744103Z, loop restarts 0
+14:29:23Z minute 9: lease holder cluster/ai-manager-loop-76b68fcf58-x5ftv/1, renewed 2026-11-20T14:29:07.744357Z, loop restarts 0
+14:30:24Z minute 10: lease holder cluster/ai-manager-loop-76b68fcf58-x5ftv/1, renewed 2026-11-20T14:30:07.744464Z, loop restarts 0
+14:31:24Z minute 11: lease holder cluster/ai-manager-loop-76b68fcf58-x5ftv/1, renewed 2026-11-20T14:31:07.744706Z, loop restarts 0
+14:32:25Z minute 12: lease holder cluster/ai-manager-loop-76b68fcf58-x5ftv/1, renewed 2026-11-20T14:32:07.745160Z, loop restarts 0
+14:33:26Z minute 13: lease holder cluster/ai-manager-loop-76b68fcf58-x5ftv/1, renewed 2026-11-20T14:33:07.745454Z, loop restarts 0
+14:34:27Z minute 14: lease holder cluster/ai-manager-loop-76b68fcf58-x5ftv/1, renewed 2026-11-20T14:34:07.745657Z, loop restarts 0
+14:35:29Z minute 15: lease holder cluster/ai-manager-loop-76b68fcf58-x5ftv/1, renewed 2026-11-20T14:35:07.745801Z, loop restarts 0
+14:36:29Z distinct lease holders in 15 min: cluster/ai-manager-loop-76b68fcf58-x5ftv/1 
+db: passes|p50 s|max s|overruns|passes with errors|modes|mode: 40|1.4|5.6|0|0|1|recommend
+14:36:30Z cluster loop log: 44 passes in the last 400 lines, 0 overruns, 0 error lines
+14:36:31Z actions requested by the cluster loop since 2026-11-20T14:16:22Z: 40 (recommended)
+14:36:32Z web: shrinivas02/web:v1.1 3/3, ASG 0

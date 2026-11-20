@@ -106,3 +106,53 @@ a pass. Vulnerability DB cached in an emptyDir (re-downloaded after a pod restar
 
 Cost: $0/h extra for instances (server and load-generator worker already exist during experiments); a 2 Gi +
 0.1 Gi PVC on the existing EBS volume ($0); registry A $0. Work: about half a day.
+
+---
+
+# DEPLOYED 2026-11-20 (recommend mode)
+
+## What was done
+
+| step | result |
+|---|---|
+| image | built OFFLINE from the local venv's wheels (`scripts/venv_wheels.py`, `wheels/` git-ignored, BuildKit bind mount: no PyPI, never a layer), pushed to the **private** repo as `shrinivas02/ai-manager:1356f35` (digest `sha256:fb8c1c41...5452ddc41d`, upload 8 min 16 s). Before and after the push the anonymous Docker Hub API returned 404 and an anonymous pull token got no access. Inside: uid 10001, no .env / keys / kubeconfig / wheels; trivy 0.76.2; torch 2.15.0+cpu; dashboard built; 71 model files |
+| AWS (approved) | launch template `capstone-worker-lt` **version 2** = default (only change: IMDSv2 hop limit 2); the ASG uses `$Default`. Nothing else changed on AWS |
+| secrets | `ai-manager/manager-secrets` from .env (dashboard passwords and PROMETHEUS_URL left out; DATABASE_URL pointed at the in-cluster Postgres; values never shown); `ai-manager/backend-tls` self-signed for the server's public IP, SHA-256 fingerprint `35:30:31:49:EE:52:96:06:A1:65:67:85:EE:52:43:24:95:35:EB:BD:DC:76:5F:8D:94:E3:7B:50:BE:6B:BC:A0`; `ai-manager/dockerhub-pull` by the user |
+| Postgres + migration | StatefulSet on the server, 2 Gi local-path PVC; **row counts identical** laptop vs cluster: actions 229, agent_reports 6075, decisions 1011, experiments 0, known_good 1, loop_passes 576, metrics 576, open_failures 0, users 2. The laptop Postgres is unchanged (backup) |
+| first start | both pods crashed: `kubectl --from-env-file` keeps dotenv inline comments (`MODE=recommend   # ...`). Fixed in `manager.sh secrets` (strip ` # ...`, quotes), Secret re-applied, restarted |
+
+## 15-min recommend-mode check (`scripts/manager_check.sh`, results in `experiments/results/manager_check/`)
+
+ASG 0, web v1.1 x3, loop_location = cluster.
+
+| check | result |
+|---|---|
+| dashboard over TLS from the laptop | `/api/health` 200, `/` serves the dashboard ("Infra Manager"), `/api/passes` without login **401**, plain HTTP on 30800 refused (000) |
+| laptop loop started on purpose (3 min) | **IDLE**: "ai-manager-control.loop_location=cluster: the laptop loop stays idle", 0 passes |
+| lease holder, sampled every minute for 15 min | always the same single holder `cluster/ai-manager-loop-76b68fcf58-x5ftv/1`; loop restarts 0 |
+| in-cluster passes (DB, 20 min) | 40 passes, p50 **1.4 s** (laptop: 9-14 s; Prometheus is local now), max 5.6 s, 0 overruns, 0 passes with errors, mode recommend only |
+| actions | 40 requests, all `recommended` (nothing executed in recommend mode) |
+| Trivy without Docker | remote scans done in the background in the pod (running v1.1 by digest + the rollback-target image); vulnerability DB 1.7 GB -> cache volume raised 2 -> 4 Gi |
+| loop pod replaced (that change) | new pod IDLE until the old pod's lease expired (90 s), then ACTIVE at 14:38:37: never two active loops |
+
+## How to open the dashboard
+
+From your machine (your IP range is the only one `capstone-sg` allows on 30000-32767):
+`https://<server public IP>:30800` (the EIP in `target-app/.state`). The certificate is self-signed: accept it once
+after checking the fingerprint above. Log in with `viewer` or `operator` (passwords in your `.env`). Plain HTTP is
+refused.
+
+## Switch the loop
+
+- Back to the laptop: `./scripts/manager.sh switch laptop`, then start the laptop loop as before (e.g.
+  `day7_live.sh` / `.venv/bin/python -m agents.loop ...`). The cluster loop goes IDLE at its next pass; the laptop
+  loop takes the lease when the cluster's lease expires (<= 90 s). The laptop loop still needs the Prometheus
+  port-forward and writes to the LAPTOP Postgres (the two databases are separate from now on: migrate again
+  if the laptop should continue with the cluster's history).
+- To the cluster: `./scripts/manager.sh switch cluster`.
+- Nobody: `./scripts/manager.sh switch none`.
+- Mode of the cluster loop: `./scripts/manager.sh mode recommend|autonomous` (autonomous adds --allow-autonomous;
+  only after your go-ahead for an experiment). Status: `./scripts/manager.sh status`.
+- Note: on the server the loop shares 2 vCPU with web; for experiments, start the load-generator worker first
+  (`night3.sh setup`) and restart the loop (`kubectl -n ai-manager rollout restart deploy/ai-manager-loop`) so it
+  moves next to Locust (preferred affinity).

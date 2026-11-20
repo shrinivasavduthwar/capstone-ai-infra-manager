@@ -361,6 +361,17 @@ number must be in the records) or fall back to the records' own text. `python -m
   untrusted -> policy treats it as no forecast ("reactive only"). On Day 7 data it blocks the fault-phase false
   scale-up and keeps day 3's real one, but marks 46 % of measured passes untrusted (not loosened).
 
+## In-cluster manager (plan a, deployed 2026-11-20)
+
+`docs/plan_a_incluster.md` (design, results, how-to). Namespace `ai-manager`: loop (Deployment x1, Recreate,
+LOOP_LOCATION=cluster, recommend mode), backend + dashboard (TLS NodePort 30800, JWT), Postgres StatefulSet (2 Gi
+local-path PVC on the server; laptop data migrated, counts identical). Image `shrinivas02/ai-manager:<sha>` in a
+PRIVATE Docker Hub repo only (`docker build --build-context wheels=wheels`, wheels from `scripts/venv_wheels.py`).
+`scripts/manager.sh secrets|tls|base|migrate|apps|switch|mode|status`; check: `scripts/manager_check.sh`.
+**One active loop:** ConfigMap `demo/ai-manager-control` (laptop|cluster|none; missing = laptop) + Lease
+`demo/ai-manager-loop` (90 s) in core/actions.py; agent requests without a fresh lease are refused. Worker launch
+template v2 = IMDSv2 hop limit 2 (pods can use the instance role). The laptop and cluster Postgres are separate.
+
 ## Trace day allocation (German Wikipedia hourly pageviews, CC0) - keep these apart
 
 | use | real days | file | notes |

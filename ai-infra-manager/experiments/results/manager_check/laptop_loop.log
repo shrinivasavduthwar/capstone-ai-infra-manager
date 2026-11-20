@@ -1,0 +1,3 @@
+loop start pid=84434 mode=recommend dry_run=False interval=30.0s until=14:21:32Z
+14:18:32Z IDLE (not the active loop): ai-manager-control.loop_location=cluster: the laptop loop stays idle
+loop stop pid=84434 passes=0 reason=time limit at=14:21:02Z

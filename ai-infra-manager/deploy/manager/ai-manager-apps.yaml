@@ -32,7 +32,7 @@ spec:
           resources: {requests: {cpu: 250m, memory: 768Mi}, limits: {cpu: "1", memory: 1536Mi}}
           securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
           volumeMounts: [{name: cache, mountPath: /app/.cache}]
-      volumes: [{name: cache, emptyDir: {sizeLimit: 2Gi}}]
+      volumes: [{name: cache, emptyDir: {sizeLimit: 4Gi}}]   # Trivy vulnerability DB ~1.7 GB (measured)
 ---
 # ---------- backend API + dashboard: TLS NodePort 30800 (capstone-sg allows 30000-32767 from your range only) ----------
 apiVersion: apps/v1
