@@ -1,8 +1,12 @@
+# syntax=docker/dockerfile:1.7
 # ai-manager image (plan a): agent loop + backend API + built dashboard + trivy binary.
 # PRIVATE registry only (shrinivas02/ai-manager is a private Docker Hub repo): the image contains the code and the
 # trained models (ml/models, git-ignored). It never contains secrets: .env / *.env are excluded (.dockerignore);
 # every secret comes from the Kubernetes Secret ai-manager/manager-secrets at run time.
-#   docker build -t shrinivas02/ai-manager:<git-sha> .        (from ai-infra-manager/)
+#   .venv/bin/python scripts/venv_wheels.py wheels/          (repack the local venv: offline, same versions)
+#   docker build --build-context wheels=wheels -t shrinivas02/ai-manager:<git-sha> .   (from ai-infra-manager/)
+# Python packages are installed OFFLINE from those wheels (the venv every test runs against), through a BuildKit
+# bind mount: they are never an image layer and nothing is downloaded from PyPI.
 
 FROM node:22.12-bookworm-slim AS dashboard
 WORKDIR /f
@@ -18,8 +22,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 RUN useradd --uid 10001 --create-home app
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0 \
- && pip install -r requirements.txt
+RUN --mount=type=bind,from=wheels,target=/wheels \
+    pip install --no-index --find-links /wheels -r requirements.txt
 COPY --from=trivy /usr/local/bin/trivy /usr/local/bin/trivy
 COPY --chown=10001:10001 . .
 COPY --from=dashboard --chown=10001:10001 /f/dist /app/frontend/dist

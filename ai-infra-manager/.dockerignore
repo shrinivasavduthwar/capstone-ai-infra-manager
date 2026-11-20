@@ -21,3 +21,5 @@ experiments/results/*.log
 experiments/results/*.jsonl
 experiments/results/day7_metrics.csv
 .git
+# offline wheels come in through a named build context (bind mount), never a layer
+wheels

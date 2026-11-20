@@ -24,3 +24,4 @@ id_ed25519*
 .ssh/
 credentials
 .claude/settings.local.json
+ai-infra-manager/wheels/
