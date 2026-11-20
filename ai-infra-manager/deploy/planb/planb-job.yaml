@@ -1,0 +1,97 @@
+# Plan (b) driver: a Job in ai-manager running experiments/planb.py (mounted from ConfigMap planb-code) in the
+# ai-manager image. Filled by experiments/planb.sh: ${IMAGE} ${RUN} ${TRACE_START} ${TEST} ${DEADLINE}.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: ai-manager-planb, namespace: ai-manager, labels: {project: capstone}}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: ai-manager-planb, labels: {project: capstone}}
+rules:
+  - {apiGroups: [""], resources: [nodes], verbs: [get, list, patch, delete]}     # core.actions node add / drain / cleanup
+  - {apiGroups: [""], resources: [pods], verbs: [get, list]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: ai-manager-planb, labels: {project: capstone}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: ai-manager-planb}
+subjects: [{kind: ServiceAccount, name: ai-manager-planb, namespace: ai-manager}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: ai-manager-planb, namespace: demo, labels: {project: capstone}}
+rules:
+  - {apiGroups: [apps], resources: [deployments], verbs: [get, list, patch, update]}  # replicas, fault images
+  - {apiGroups: [apps], resources: [deployments/scale], verbs: [get, patch]}
+  - {apiGroups: [apps], resources: [replicasets], verbs: [get, list]}
+  - {apiGroups: [""], resources: [pods], verbs: [get, list, delete]}                 # kill-pod, leftovers
+  - {apiGroups: [""], resources: [pods/exec], verbs: [create, get]}                  # fill-disk (dd into /data)
+  - {apiGroups: [""], resources: [pods/eviction], verbs: [create]}                   # drain (core.actions)
+  - {apiGroups: [""], resources: [events], verbs: [get, list]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: ai-manager-planb, namespace: demo, labels: {project: capstone}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: ai-manager-planb}
+subjects: [{kind: ServiceAccount, name: ai-manager-planb, namespace: ai-manager}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: ai-manager-planb, namespace: loadgen, labels: {project: capstone}}
+rules:
+  - {apiGroups: [apps], resources: [deployments, deployments/scale], verbs: [get, patch]}   # safe state: Locust / cycler 0
+  - {apiGroups: [""], resources: [pods, pods/log], verbs: [get, list]}                     # Locust log -> S3 before stop
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: ai-manager-planb, namespace: loadgen, labels: {project: capstone}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: ai-manager-planb}
+subjects: [{kind: ServiceAccount, name: ai-manager-planb, namespace: ai-manager}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: ai-manager-planb, namespace: ai-manager, labels: {project: capstone}}
+rules:
+  - {apiGroups: [""], resources: [configmaps], verbs: [get, create, update]}     # planb-status (partial saves)
+  - {apiGroups: [""], resources: [pods], verbs: [get]}                            # the driver reads its own pod spec
+  - {apiGroups: [batch], resources: [jobs], verbs: [create]}                      # the end-of-night teardown Job
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: ai-manager-planb, namespace: ai-manager, labels: {project: capstone}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: ai-manager-planb}
+subjects: [{kind: ServiceAccount, name: ai-manager-planb, namespace: ai-manager}]
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {name: planb-${RUN}, namespace: ai-manager, labels: {project: capstone, app: ai-manager-planb}}
+spec:
+  backoffLimit: 0                       # never restart a half-run schedule (the safe state ran on exit)
+  activeDeadlineSeconds: ${DEADLINE}    # hard stop; SIGTERM -> safe state
+  ttlSecondsAfterFinished: 604800
+  template:
+    metadata: {labels: {app: ai-manager-planb, project: capstone}}
+    spec:
+      restartPolicy: Never
+      serviceAccountName: ai-manager-planb
+      imagePullSecrets: [{name: dockerhub-pull}]
+      terminationGracePeriodSeconds: 300
+      nodeSelector: {capstone/loadgen: "true"}               # never on the server (saturated) or a web worker (removed)
+      tolerations: [{key: capstone/loadgen, operator: Equal, value: "true", effect: NoSchedule}]
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: driver
+          image: ${IMAGE}
+          command: [python, /app/experiments/planb_code/planb.py, run]
+          envFrom: [{secretRef: {name: manager-secrets}}]
+          env:
+            - {name: RUN, value: "${RUN}"}
+            - {name: TRACE_START, value: "${TRACE_START}"}
+            - {name: TEST, value: "${TEST}"}
+            - {name: TEARDOWN_AT_END, value: "${TEARDOWN}"}   # 0 for the test (the full run reuses the worker)
+            - {name: HOME, value: /tmp}
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: 500m, memory: 768Mi}}
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: code, mountPath: /app/experiments/planb_code, readOnly: true}]
+      volumes: [{name: code, configMap: {name: planb-code}}]

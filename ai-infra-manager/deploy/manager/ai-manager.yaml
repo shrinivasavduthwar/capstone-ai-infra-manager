@@ -94,6 +94,6 @@ spec:
   podSelector: {matchLabels: {app: ai-manager-postgres}}
   policyTypes: [Ingress]
   ingress:
-    - from: [{podSelector: {matchExpressions: [{key: app, operator: In, values: [ai-manager-loop, ai-manager-backend]}]}}]
+    - from: [{podSelector: {matchExpressions: [{key: app, operator: In, values: [ai-manager-loop, ai-manager-backend, ai-manager-planb]}]}}]
       ports: [{port: 5432}]
 ---
