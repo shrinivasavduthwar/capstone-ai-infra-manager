@@ -251,3 +251,53 @@ autonomous phase the agent may remove the web worker or (only if demand needed i
 guardrail (no third instance possible). Cost (c7i-flex.large $0.08479/h + IPv4 $0.005/h + 20 GB gp3 = $0.0923/h
 per worker, `.cache/prices.json`): full run at most 2 workers x ~1.85 h = **~3.7 worker-hours ~ $0.34**;
 `--faults-only` 2 x ~0.95 h = **~1.9 worker-hours ~ $0.18**. The server runs anyway. No new Docker image.
+
+## Forecaster parity check (2026-11-20, offline)
+
+`python -m ml.forecast_parity` (-> `forecast_parity_day7.json`) replays the measured Day 7 demand through the
+LIVE path (`predict_live` with a fake Prometheus fetch over the recorded rows, origin = TRACE_START, day 3600 s)
+and through the OFFLINE evaluation path (`windows()` + `predict()`, as night4_eval) at all 661 measured origins.
+
+- **No pipeline bug.** Identical model inputs: max difference **0.0** for every one of the 6 input features
+  (request rate, cpu_cores, p95, node CPU busy, sin, cos = time of day) and for the 40 seasonal values; outputs
+  differ by at most 0.005 req/s. The forecasts the loop actually recorded live match the replay closely
+  (rps_now MAE 1.65, peak MAE 1.96: Prometheus at query time vs the later export). The Day 7 trace equals Night 4
+  days 8-11 step for step (same time-of-day alignment, shift 0). New test: `tests/test_forecast_parity.py`
+  (live vs offline inputs and outputs for the same data; time of day follows `forecast_day_origin_epoch`).
+- **Where the live error comes from** (`python -m ml.forecast_parity attribution` -> `forecast_parity_attribution.json`):
+  on the SAME trace days, served demand in the two runs differs by only MAE 1.5 req/s, yet the LSTM's MAE is
+  **10.32 on the Night 4 run and 16.51 on the Day 7 run** (seasonal naive: 9.27 / 10.17). Putting Day 7's columns
+  into the Night 4 frame one at a time: request rate 11.09, cpu_cores 10.52, **node_cpu_busy 13.65, p95 12.53**,
+  all three side features together **15.78**. The LSTM was trained with 8 pods spread over two nodes; in Day 7 the
+  agent ran 3-8 pods and moved web on and off the server, which changes server CPU busy and p95 at the same
+  demand. The model reads those configuration-dependent features as demand signals (a train/serve skew created
+  by the agent's own actions). Seasonal naive uses demand only and is unaffected.
+- Not fixed in code (it is a modelling choice, not a bug). Options for the user: (a) live forecaster
+  `seasonal_naive` (one setting); with its own trust gate chosen the same way on Night 3 validation (p99: error
+  ratio 2.7, pattern 0.19) it would be untrusted in **127 of 695** Day 7 measured passes (LSTM: 322), still 97/97
+  untrusted in the fault phase, and trusted at all three worker adds (`forecast_trust_seasonal_naive_option.json`);
+  (b) retrain the LSTM on request rate + time of day only (needs a new selection protocol and unused evaluation days).
+
+## Live re-test of the fixes (2026-11-20 09:56-11:33Z, `experiments/day7_retest.sh run`)
+
+Events `day7r_events.csv`, loop `day7r_loop.jsonl/.log`, fault output `day7r_faults_cmd.log`, driver `day7r_driver.log`.
+Setup ASG 0 -> 2 at 09:56:38Z; trace day 0 (loop recommend) 09:59-10:59; steady 60 req/s (recommend) 10:59-11:11;
+loop autonomous 11:11:46; teardown 11:31:51-11:32:30.
+
+| check | result |
+|---|---|
+| known-good recording (fix 2) | `shrinivas02/web:v1.1` recorded at 10:04:00 (rev 41), re-verified until 11:11:30; v2-broken and v1-leaky never recorded |
+| b broken-deploy 11:13:25 | **rollback 30 s later** (pass 11:13:55, action 225): `to_image v1.1, from_image v2-broken`, "rolled back to the known-good image ... (template of revision 41)"; v1.1, all pods available 45 s after the fault; verified. (Day 7: 6 min 16 s and then a stale rollback to v2-broken) |
+| c memory-leak 11:16:54 | **no rollback**, by design: with 8 pods the 60 leak calls (20 MB each) were spread out and only ONE pod was OOMKilled, once (11:18:25); the recovery rule for a single OOM is "wait (the kubelet already restarted the container)". Repeated OOMs (the rollback trigger) need fewer pods, as in Day 4 (3 pods) and the Day 7 fault phase (4 pods). Not a valid re-test of the c rollback; v1-leaky stayed until the teardown |
+| f brute-force 11:29:11 | **block_ip 198.51.100.77 25 s later** (pass 11:29:25, action 226); Day 7: not detected |
+| trust gate (fix 4), steady phase | 22 of 22 passes untrusted, 0 proactive recommendations; whole run: 150 usable forecasts, 150 untrusted, 0 proactive scale-ups. Caveat: the forecaster only became usable after one day of history, i.e. from the steady phase on, so "trusted on a normal day" was not exercised live |
+| loop never blocked (fix 1) | 186 passes, pass p50 9.1 s, max 25.2 s, **0 overruns** (budget 30 s), 0 collector time-outs; security collector max 10.0 s |
+| teardown | web v1.1 3/3, Locust and cycler 0, both workers removed via core.actions --teardown (actions 227, 228), **ASG 0**, no pending actions |
+
+Cost: 2 x c7i-flex.large, launched 09:56:51, terminated 11:32:35 / 11:33:10 = **3.20 worker-hours x $0.0923 = $0.30**
+(approved <= $0.34). AWS changes were only the approved ones (ASG 0 -> 2, the two audited removals); the agent made
+no scale_nodes change.
+
+Open: a fair live re-test of fault c needs web at 3-4 pods (the leak concentrated on fewer pods). It does not need
+the workers (faults.sh sends the leak calls from the laptop), so it could run on the server alone without an AWS
+change, but it is a cluster change and needs the user's go-ahead.
