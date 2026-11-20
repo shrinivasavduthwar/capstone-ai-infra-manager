@@ -43,7 +43,10 @@ class Settings(BaseSettings):
     # Live demand forecast (ml/forecast_night3.py). "lstm_night3" = LSTM with time of day + seasonal
     # input (Night 3); "seasonal_naive" = the value one (compressed) day earlier. Needs one full day
     # of history in Prometheus, otherwise there is no forecast (reactive scaling only).
-    forecaster: Literal["lstm_night3", "seasonal_naive"] = "lstm_night3"
+    # Since 2026-11-20 seasonal_naive: the LSTM's inputs include configuration-dependent features (server CPU busy,
+    # p95) that shift when the agent itself moves / scales pods (controller-induced feature shift, measured on Day 7:
+    # MAE 10.3 -> 16.5 on the same days; pipeline parity confirmed, ml/forecast_parity.py). lstm_night3 stays selectable.
+    forecaster: Literal["lstm_night3", "seasonal_naive"] = "seasonal_naive"
     # Live scaling policy (Day 7): hybrid_p1 = rules v2 + forecast own scale-up (+ twin safety override),
     # PPO owns worker removal (chosen on validation, confirmed on Night 4); rules_v2 = one setting away;
     # rules = the Day 4 capacity model (v1). Missing / failing PPO -> rules v2 for scale-down, said in the reasons.
@@ -67,8 +70,10 @@ class Settings(BaseSettings):
     known_good_after_seconds: int = 300      # a revision is "known good" after this long healthy (rollback target)
     # Forecast trust gate (proactive scaling only when the forecaster is right NOW). Thresholds chosen on
     # Night 3 VALIDATION days (ml/forecast_night3.py `trust`), see experiments/results/day7_live.md.
-    forecast_trust_max_error_ratio: float = 2.2     # backtest MAE (last 10 min) / mean validation MAE (val p99)
-    forecast_trust_max_pattern_dev: float = 0.19    # |last 10 min - same 10 min one day earlier| / level (val p99)
+    # per model: (max error_ratio = backtest MAE of the last 10 min / mean validation MAE,
+    #             max pattern_dev = |last 10 min - same 10 min one day earlier| / level), both val p99 rounded up
+    forecast_trust_thresholds: dict[str, tuple[float, float]] = {"lstm_night3": (2.2, 0.19),
+                                                                  "seasonal_naive": (2.7, 0.19)}
 
     # Monitoring thresholds: (warning, critical). A value >= threshold gets that status.
     th_cpu_util: tuple[float, float] = (0.70, 0.90)        # cores used / cores requested

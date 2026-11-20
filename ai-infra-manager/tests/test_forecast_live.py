@@ -74,3 +74,21 @@ def test_decision_says_reactive_only_without_history():
 def test_decision_names_the_live_model():
     d, _ = decide(with_ml(inputs(rps=100.0, rps5=95.0, p95=0.15, spec=3), {**FC, "model": "seasonal_naive"}))
     assert "forecast (seasonal naive)" in text(d)
+
+
+def test_live_default_is_seasonal_naive_with_its_own_validation_gate():
+    """2026-11-20: live forecaster = seasonal_naive (controller-induced feature shift in the LSTM); each model's
+    trust thresholds must equal its Night 3 VALIDATION calibration (experiments/results/forecast_trust_calibration.json)."""
+    import json
+    from core.config import settings
+    cal = json.loads((f3.ROOT / "experiments" / "results" / "forecast_trust_calibration.json").read_text())
+    assert settings.forecaster == "seasonal_naive"
+    for model, (ratio, dev) in settings.forecast_trust_thresholds.items():
+        assert (ratio, dev) == (cal[model]["chosen"]["max_error_ratio"], cal[model]["chosen"]["max_pattern_dev"])
+
+
+def test_lstm_stays_selectable(monkeypatch):
+    from core.config import settings
+    monkeypatch.setattr(settings, "forecaster", "lstm_night3")
+    r = f3.predict_live(NOW, fetch=fetch_of(history()), loader=tiny_model)
+    assert r["usable"] and r["model"] == "lstm_night3"

@@ -83,7 +83,8 @@ def test_time_of_day_follows_the_origin(monkeypatch):
     for origin in (START, START + f3.DAY * 15 // 4):
         monkeypatch.setattr(settings, "forecast_day_origin_epoch", float(origin))
         cap.clear()
-        f3.predict_live(end, fetch=lambda e, steps: df.tail(steps).reset_index(drop=True), loader=tiny_model)
+        f3.predict_live(end, fetch=lambda e, steps: df.tail(steps).reset_index(drop=True), model="lstm_night3",
+                        loader=tiny_model)
         pos = ((df["timestamp"].iloc[-1] - origin) % (f3.DAY * 15)) / (f3.DAY * 15)
         assert cap[0][0, -1, 4] == pytest.approx(np.sin(2 * np.pi * pos), abs=1e-5)
         assert cap[0][0, -1, 5] == pytest.approx(np.cos(2 * np.pi * pos), abs=1e-5)

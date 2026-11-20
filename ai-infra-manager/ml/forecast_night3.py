@@ -415,7 +415,7 @@ def predict_live(now: datetime | None = None, fetch=fetch_history, model: str | 
         tail = hf.tail(day + N_OUT)
         trust = judge_trust(trust_check(tail["request_rate"].to_numpy(np.float32), tail[FEATS].to_numpy(np.float32),
                                         pred_fn, m, day),
-                            settings.forecast_trust_max_error_ratio, settings.forecast_trust_max_pattern_dev)
+                            *settings.forecast_trust_thresholds[model])
     return {**out, "usable": True, "rps": [round(float(v), 2) for v in pred], "rps_now": round(rps_now, 2),
             "rps_peak": round(float(pred[k]), 2), "peak_in_s": (k + 1) * 15, "val_mae_at_peak": m[k],
             "demand_peak_conservative": round(max(0.0, float(pred[k]) - m[k]), 2),
@@ -438,26 +438,29 @@ def trust_stats(df: pd.DataFrame, ts, pred_fn, margins) -> pd.DataFrame:
 
 
 def trust_calibrate():
-    """Choose the trust-gate thresholds on Night 3 VALIDATION days (8-9) only: the 99th percentile of each
-    statistic there, rounded up, so the gate keeps the forecast on ~99 % of normal validation origins. Train
+    """Choose the trust-gate thresholds PER MODEL on Night 3 VALIDATION days (8-9) only: the 99th percentile of
+    each statistic there, rounded up, so the gate keeps the forecast on ~99 % of normal validation origins. Train
     days are reported for reference. Nothing else (test days, Night 4, Day 7 live data) is used to choose."""
     df = load()
     net, meta = load_model()
-    m = json.loads(MARGINS_JSON.read_text())["lstm_night3"]
-    pred_fn = lambda x, s: predict(net, meta, x, s)            # noqa: E731
+    fns = {"lstm_night3": lambda x, s: predict(net, meta, x, s), "seasonal_naive": lambda x, s: s}
     out = {}
-    for split in ("train", "val"):
-        st = trust_stats(df, origins(df, split), pred_fn, m)
-        out[split] = {"origins": len(st),
-                      **{f"{c}_p{q}": round(float(np.percentile(st[c], q)), 3)
-                         for c in ("error_ratio", "pattern_dev") for q in (50, 90, 95, 99)},
-                      **{f"{c}_max": round(float(st[c].max()), 3) for c in ("error_ratio", "pattern_dev")}}
-    v = out["val"]
-    out["chosen"] = {"max_error_ratio": float(np.ceil(v["error_ratio_p99"] * 10) / 10),
-                     "max_pattern_dev": float(np.ceil(v["pattern_dev_p99"] * 100) / 100),
-                     "rule": "99th percentile on Night 3 validation days, rounded up"}
+    for model, pred_fn in fns.items():
+        m = json.loads(MARGINS_JSON.read_text())[model]
+        res = {}
+        for split in ("train", "val"):
+            st = trust_stats(df, origins(df, split), pred_fn, m)
+            res[split] = {"origins": len(st),
+                          **{f"{c}_p{q}": round(float(np.percentile(st[c], q)), 3)
+                             for c in ("error_ratio", "pattern_dev") for q in (50, 90, 95, 99)},
+                          **{f"{c}_max": round(float(st[c].max()), 3) for c in ("error_ratio", "pattern_dev")}}
+        v = res["val"]
+        res["chosen"] = {"max_error_ratio": float(np.ceil(v["error_ratio_p99"] * 10) / 10),
+                         "max_pattern_dev": float(np.ceil(v["pattern_dev_p99"] * 100) / 100),
+                         "rule": "99th percentile on Night 3 validation days, rounded up"}
+        out[model] = res
     TRUST_JSON.write_text(json.dumps(out, indent=1))
-    print(json.dumps(out, indent=1))
+    print(json.dumps({k: v["chosen"] for k, v in out.items()}, indent=1))
 
 
 def load_model():

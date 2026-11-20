@@ -301,3 +301,11 @@ no scale_nodes change.
 Open: a fair live re-test of fault c needs web at 3-4 pods (the leak concentrated on fewer pods). It does not need
 the workers (faults.sh sends the leak calls from the laptop), so it could run on the server alone without an AWS
 change, but it is a cluster change and needs the user's go-ahead.
+
+## Live forecaster switched to seasonal naive (2026-11-20)
+
+Decision after the parity check above: setting `forecaster = seasonal_naive` (LSTM still selectable), with its own
+trust gate from Night 3 validation (error ratio 2.7, pattern deviation 0.19; LSTM keeps 2.2 / 0.19). Reason: the
+controller-induced feature shift in the LSTM (pipeline parity confirmed). Recorded in day5_ml.md. Planned
+2026-11-24/25: retrain the LSTM on demand-only, controller-invariant inputs with months of Wikipedia data, chosen on
+validation.

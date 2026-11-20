@@ -413,7 +413,9 @@ with the Night 3 metrics (MAE/RMSE, early warning P/R/lead, flash sales anticipa
   time of day + seasonal input 6.91 (best on val, 6.50 vs 7.44), last value 30.88, linear trend
   45.84. Both seasonal models warned of 6/6 capacity crossings ~10 min ahead and every flash sale
   9-10 min ahead; the non-seasonal baselines anticipated no flash sale. Details: day5_ml.md.
-- **Live forecaster = Night 3 LSTM** (`ml/forecast_night3.predict_live`, setting `forecaster`:
+- **Live forecaster = seasonal naive since 2026-11-20** (was the Night 3 LSTM; switched for a controller-induced
+  feature shift in the LSTM's CPU/p95 inputs, see day5_ml.md; trust thresholds per model in
+  `forecast_trust_thresholds`; LSTM retrain on demand-only inputs planned 11-24/25). (`ml/forecast_night3.predict_live`, setting `forecaster`:
   `lstm_night3` | `seasonal_naive`). Needs one compressed day (`forecast_day_seconds`, 3600) of
   history, fresh data and a past-day mean >= 10 req/s; otherwise no forecast and the reasons say
   "reactive only". Margin = per-step validation MAE (`night3_forecast_margins.json`). The Night 2

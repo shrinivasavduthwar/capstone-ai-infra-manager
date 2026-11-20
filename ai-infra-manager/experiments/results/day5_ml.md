@@ -158,6 +158,21 @@ Early warning, all thresholds: 54 capacity crossings (2/3/4 pods = 11/22/21).
 - Both anticipate every flash sale ~9-10 min ahead. The non-seasonal baselines do not.
 - **Live forecaster stays the Night 3 LSTM** (decided on validation, 2026-11-18). Seasonal naive remains
   one setting away (`FORECASTER=seasonal_naive`).
+- **2026-11-20: live forecaster switched to seasonal naive** (setting `forecaster`; `lstm_night3` stays selectable).
+  Reason: a **controller-induced feature shift** in the LSTM, found in the Day 7 live test. Pipeline parity was
+  confirmed (`ml/forecast_parity.py`, `tests/test_forecast_parity.py`: the live and offline paths build identical
+  inputs, max difference 0.0; outputs within 0.005 req/s). But on the SAME trace days (Night 4 days 9-11) the
+  LSTM's MAE was 10.32 in the Night 4 run (8 pods spread, no agent) and 16.51 in the Day 7 run (the agent ran
+  3-8 pods and moved web on and off the server), while served demand differed by only MAE 1.5 req/s. Swapping
+  Day 7's server CPU busy and p95 into the Night 4 inputs reproduces most of it (15.78): the LSTM reads these
+  configuration-dependent features as demand, and the agent's own scaling changes them. Seasonal naive uses
+  demand only (9.27 vs 10.17 on the same days). Its trust gate was chosen the same way on Night 3 validation
+  (p99: error ratio 2.7, pattern deviation 0.19); on Day 7 data it would be untrusted in 127 of 695 measured
+  passes (LSTM: 322). PPO's training forecast was also seasonal naive minus its MAE (ml/rl.py), so live and
+  training now match.
+- **Planned 2026-11-24/25:** retrain the LSTM on demand-only, controller-invariant inputs (request rate + time of
+  day + seasonal input; no CPU / p95 / node features) with months of Wikipedia pageview data, and choose between it
+  and seasonal naive on validation only.
 - **Limit:** compressed days of one website (German Wikipedia), at 8 fixed pods.
 
 ## Case 2: Night 2 - random spikes, saturated server (the first Day 5 evaluation)
