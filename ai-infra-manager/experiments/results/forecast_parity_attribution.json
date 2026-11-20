@@ -1,0 +1,31 @@
+{
+ "same_days_night4_run": {
+  "lstm_mae": 10.32,
+  "seasonal_naive_mae": 9.27
+ },
+ "same_days_day7_run": {
+  "lstm_mae": 16.51,
+  "seasonal_naive_mae": 10.17
+ },
+ "served_request_rate_day7_vs_night4_mae": 1.5,
+ "night4_run_with_day7_request_rate": {
+  "lstm_mae": 11.09,
+  "seasonal_naive_mae": 10.17
+ },
+ "night4_run_with_day7_cpu_cores": {
+  "lstm_mae": 10.52,
+  "seasonal_naive_mae": 9.27
+ },
+ "night4_run_with_day7_node_cpu_busy": {
+  "lstm_mae": 13.65,
+  "seasonal_naive_mae": 9.27
+ },
+ "night4_run_with_day7_p95_latency": {
+  "lstm_mae": 12.53,
+  "seasonal_naive_mae": 9.27
+ },
+ "night4_run_with_day7_cpu_cores+node_cpu_busy+p95_latency": {
+  "lstm_mae": 15.78,
+  "seasonal_naive_mae": 9.27
+ }
+}

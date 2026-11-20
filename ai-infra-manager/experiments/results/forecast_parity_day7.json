@@ -1,0 +1,86 @@
+{
+ "origins": 661,
+ "window_utc": [
+  "2026-11-19T20:46:00+00:00",
+  "2026-11-19T23:39:42+00:00"
+ ],
+ "A_vs_B": {
+  "x_max_abs_diff_per_feature": {
+   "request_rate": 0.0,
+   "cpu_cores": 0.0,
+   "p95_latency": 0.0,
+   "node_cpu_busy": 0.0,
+   "sin": 0.0,
+   "cos": 0.0
+  },
+  "seas_max_abs_diff": 0.0,
+  "pred_max_abs_diff": 0.005
+ },
+ "C_live_recorded_vs_replay": {
+  "passes": 326,
+  "rps_now_mae": 1.65,
+  "rps_now_max_abs": 16.36,
+  "peak_mae": 1.959,
+  "peak_max_abs": 14.67,
+  "peak_in_s_equal_share": 0.862,
+  "history_points_live": []
+ },
+ "error_day7_offline_path": {
+  "mae": 17.65,
+  "mae_at_10min": 23.31
+ },
+ "error_day7_seasonal_naive": {
+  "mae": 11.4,
+  "mae_at_10min": 12.45
+ },
+ "error_night4_offline_reference": {
+  "lstm_tod_seasonal": 8.95,
+  "seasonal_naive": 10.36,
+  "source": "experiments/results/day6v2_night4.json"
+ },
+ "error_by_day": {
+  "day1": {
+   "mae": 15.43,
+   "mae_at_10min": 17.56,
+   "seasonal_naive": 6.64
+  },
+  "day2": {
+   "mae": 16.37,
+   "mae_at_10min": 21.78,
+   "seasonal_naive": 8.98
+  },
+  "day3": {
+   "mae": 21.04,
+   "mae_at_10min": 30.18,
+   "seasonal_naive": 18.33
+  }
+ },
+ "day_to_day_change_mean_abs": 11.4,
+ "counterfactual_8pod_features": {
+  "mae": 15.08,
+  "mae_at_10min": 20.69,
+  "how": "cpu_cores, node_cpu_busy, p95 replaced by Night 4's linear fit on request_rate (8 pods spread)"
+ },
+ "counterfactual_constant_side_features": {
+  "mae": 32.44,
+  "mae_at_10min": 47.04
+ },
+ "feature_shift_vs_night4_8pods": {
+  "cpu_cores": {
+   "day7_mean": 2.03,
+   "night4_fit_at_day7_rps_mean": 2.122,
+   "mean_residual": -0.093
+  },
+  "node_cpu_busy": {
+   "day7_mean": 0.692,
+   "night4_fit_at_day7_rps_mean": 0.627,
+   "mean_residual": 0.065
+  },
+  "p95_latency": {
+   "day7_mean": 0.138,
+   "night4_fit_at_day7_rps_mean": 0.133,
+   "mean_residual": 0.005
+  }
+ },
+ "locust_target_lines": 959
+}
