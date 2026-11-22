@@ -1,0 +1,35 @@
+# Only the ai-manager loop and the experiment driver Jobs may reach the EC2 instance metadata endpoint
+# (169.254.169.254 = the instance role's credentials). Every other pod in these namespaces: all egress except IMDS.
+# hostNetwork pods (node-exporter, some k3s system pods) are not subject to NetworkPolicies.
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: deny-imds-egress, namespace: demo, labels: {project: capstone}}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress: [{to: [{ipBlock: {cidr: 0.0.0.0/0, except: [169.254.169.254/32]}}]}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: deny-imds-egress, namespace: loadgen, labels: {project: capstone}}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress: [{to: [{ipBlock: {cidr: 0.0.0.0/0, except: [169.254.169.254/32]}}]}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: deny-imds-egress, namespace: monitoring, labels: {project: capstone}}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress: [{to: [{ipBlock: {cidr: 0.0.0.0/0, except: [169.254.169.254/32]}}]}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: deny-imds-egress, namespace: ai-manager, labels: {project: capstone}}
+spec:
+  podSelector: {matchExpressions: [{key: app, operator: NotIn, values: [ai-manager-loop, ai-manager-planb]}]}
+  policyTypes: [Egress]
+  egress: [{to: [{ipBlock: {cidr: 0.0.0.0/0, except: [169.254.169.254/32]}}]}]

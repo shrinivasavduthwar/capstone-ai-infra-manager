@@ -1,0 +1,6 @@
+{"time": "2026-11-21T03:33:05.473428+00:00", "step": "removed", "what": "demo/web topologySpreadConstraints"}
+{"time": "2026-11-21T03:33:05.481342+00:00", "step": "removed", "what": "loadgen/locust nodeSelector"}
+{"time": "2026-11-21T03:33:05.494845+00:00", "step": "removed", "what": "loadgen/locust tolerations"}
+{"time": "2026-11-21T03:33:05.591161+00:00", "step": "untainted", "node": "i-011b98cbba7ceb3ee"}
+{"time": "2026-11-21T03:33:08.384403+00:00", "step": "worker_removed", "instance_id": "i-011b98cbba7ceb3ee", "status": "failed", "action_id": 1836, "message": "ForbiddenException: (403)\nReason: Forbidden\nHTTP response headers: HTTPHeaderDict({'Audit-Id': '44955609-7a67-4f67-a86c-11811b7ce3ca', 'Cache-Control': 'no-cach"}
+{"time": "2026-11-21T03:33:08.599161+00:00", "step": "end", "asg_desired": 1, "asg_instances": ["i-011b98cbba7ceb3ee"], "web": "shrinivas02/web:v1.1", "replicas": "3/3"}

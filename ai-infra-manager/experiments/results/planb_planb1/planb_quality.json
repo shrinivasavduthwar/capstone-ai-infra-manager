@@ -1,0 +1,35 @@
+{
+ "run": "planb1",
+ "test": false,
+ "segments_planned": 40,
+ "segments_started": 40,
+ "segments_completed": 40,
+ "driver_end": "finished",
+ "samples": 1934,
+ "by_kind": {
+  "ramp": {
+   "runs": 24,
+   "completed": 24,
+   "sample_gaps_over_37s": 0,
+   "samples_without_p95": 0
+  },
+  "node": {
+   "runs": 4,
+   "completed": 4,
+   "sample_gaps_over_37s": 0,
+   "samples_without_p95": 0
+  },
+  "fault": {
+   "runs": 10,
+   "completed": 10,
+   "sample_gaps_over_37s": 0,
+   "samples_without_p95": 0
+  }
+ },
+ "problems": [],
+ "actions": {
+  "total": 8,
+  "not_success": []
+ },
+ "ok": true
+}
