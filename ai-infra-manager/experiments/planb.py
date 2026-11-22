@@ -224,7 +224,7 @@ def save(final=False):
             w.writerows(SAMPLES)
         n_ev, n_s = len(EVENTS), len(SAMPLES)
     s3 = boto3.client("s3", region_name=settings.aws_region)
-    base = f"experiments/planb/{RUN}/"
+    base = f"{os.getenv("SAVE_PREFIX", "experiments/planb")}/{RUN}/"
     s3.put_object(Bucket=settings.audit_bucket, Key=base + "planb_events.jsonl", Body=ev_text.encode())
     s3.put_object(Bucket=settings.audit_bucket, Key=base + "planb_samples.csv", Body=buf.getvalue().encode())
     c = k8s()

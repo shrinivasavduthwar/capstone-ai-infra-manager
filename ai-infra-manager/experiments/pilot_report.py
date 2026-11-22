@@ -1,0 +1,74 @@
+"""Pilot report (laptop): per method, measured day D only.
+
+    python -m experiments.pilot_report experiments/results/pilot_<run>     -> pilot_report.json (+ printed table)
+
+From planb_samples.csv (15-s samples with method / phase / ASG), planb_events.jsonl, asg_activities.json and the
+in-cluster audit rows (db_actions.csv). SLA violation = 15 s x samples with p95 > 300 ms. Web-worker time =
+15 s x samples x (ASG instances - 1 load generator). Price from .cache/prices.json (EC2 Pricing API) if present.
+"""
+import json
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def price():
+    p = ROOT / ".cache" / "prices.json"
+    try:
+        d = json.loads(p.read_text())
+        node = d.get("c7i-flex.large") or next(v for k, v in d.items() if "c7i" in k)
+        hourly = node if isinstance(node, (int, float)) else node.get("usd_per_hour")
+        return float(hourly) + 0.005 + 20 * 0.0912 / 730          # + public IPv4 + 20 GB gp3 (as day7_report)
+    except Exception:
+        return 0.0923
+
+
+def main(d):
+    d = Path(d)
+    s = pd.read_csv(d / "planb_samples.csv")
+    evs = [json.loads(l) for l in open(d / "planb_events.jsonl")]
+    usd = price()
+    out = {"price_worker_usd_per_hour": round(usd, 5), "methods": {}}
+    for m in ("a", "b", "c"):
+        x = s[(s.get("method") == m) & (s.get("phase") == "D")]
+        if x.empty:
+            continue
+        web_workers = (x["asg_instances"].fillna(1) - 1).clip(lower=0)
+        spec = x["replicas_spec"].ffill()
+        evm = [e for e in evs if e.get("method") == m or (e.get("event") == "action" and False)]
+        acts = {"pod_changes": int((spec.diff().fillna(0) != 0).sum()),
+                "pods_max": int(spec.max()), "pods_min": int(spec.min()),
+                "worker_changes": int((x["asg_instances"].ffill().diff().fillna(0) != 0).sum()),
+                "threshold_scale_events": sum(1 for e in evs if e["event"] == "threshold_scale"
+                                              and x["time"].iloc[0] <= e["time"] <= x["time"].iloc[-1])}
+        first_worker = x[web_workers > 0]["time"].head(1).tolist()
+        out["methods"][m] = {
+            "samples": int(len(x)), "from": x["time"].iloc[0], "to": x["time"].iloc[-1],
+            "sla_violation_s": int(15 * (x["p95"] > 0.300).sum()),
+            "p95_median_ms": round(1000 * float(x["p95"].median()), 1), "p95_max_ms": round(1000 * float(x["p95"].max()), 1),
+            "served_rps_mean": round(float(x["rps"].mean()), 1), "errors_5xx_mean": round(float(x["errors_5xx"].fillna(0).mean()), 3),
+            "web_worker_hours": round(float(15 * web_workers.sum() / 3600), 3),
+            "web_worker_usd": round(float(15 * web_workers.sum() / 3600 * usd), 4),
+            "first_web_worker_sample": first_worker[0] if first_worker else None,
+            "actions": acts}
+    db = d / "db_actions.csv"
+    if db.exists():
+        a = pd.read_csv(db)
+        for m, v in out["methods"].items():
+            w = a[(a["ts"] >= v["from"]) & (a["ts"] <= v["to"]) & (a["requested_by"] == "agent")]
+            v["agent_actions"] = w.groupby(["action", "status"]).size().to_dict() if len(w) else {}
+            v["agent_actions"] = {f"{k[0]} {k[1]}": int(n) for k, n in v["agent_actions"].items()}
+    (d / "pilot_report.json").write_text(json.dumps(out, indent=1, default=str))
+    print(f"{'method':8}{'SLA s':>8}{'p95 med':>9}{'p95 max':>9}{'rps':>7}{'worker h':>10}{'USD':>8}{'pods':>8}{'pod chg':>9}{'node chg':>10}")
+    for m, v in out["methods"].items():
+        print(f"{m:8}{v['sla_violation_s']:>8}{v['p95_median_ms']:>9}{v['p95_max_ms']:>9}{v['served_rps_mean']:>7}"
+              f"{v['web_worker_hours']:>10}{v['web_worker_usd']:>8}{v['actions']['pods_min']:>4}-{v['actions']['pods_max']:<3}"
+              f"{v['actions']['pod_changes']:>9}{v['actions']['worker_changes']:>10}")
+    return out
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])
