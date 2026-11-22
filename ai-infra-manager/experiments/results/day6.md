@@ -675,3 +675,34 @@ Day 6 v1 plan (`ml.rl eval night4`, twin v1), SLA min / worker $:
 - **Twin numbers only.** The live Day 7 test is the first real check of hybrid X=1.
 - **Decision for Day 7:** live policy = hybrid X=1 (rules v2 + Night 3 LSTM own scale-up with the safety
   override; PPO decides scale-down / node removal). Rules v2 stays one setting away.
+
+## Twin v3 (2026-11-22): plan (b) data, train / validate by repeat
+
+`python -m ml.twin_v3 fit` -> `twin_v3.json` (results), `ml/models/twin_v3.json`. v1 (`twin.json`) and v2
+(`twin_v2.json`) are kept unchanged. Data: `planb_planb1` (24 ramp runs = 4 speeds x 2/3/4 pods x 2 repeats, 4 node
+adds under load). Replay = TwinSim driven by the measured 1-min demand with the real pod / node changes at their
+real times. Fit on **repeat 1 only** (12 ramps + 2 node runs), held out: repeat 2, Day 4 a / a2, Day 7, Night 3 val.
+
+- Stage 1 (v2 structure, v2 grid and rule): repeat 1 picks **exactly v2's transient terms** (k_ramp 3, lag 1.0,
+  no pod warm-up), 433.8 ms train MAE: the new data confirms v2's transient terms.
+- Stage 2 (steady-state queueing core, transient fixed): per-pod capacity x 0.8, b1 x 0.5, u_max 0.95 -> 332.4 ms
+  train MAE. **All three values are at the edge of the grid** (the optimum may lie beyond; not extended).
+
+Held-out p95 MAE (ms) and SLA recall / precision (p95 > 300 ms per sample):
+
+| replay | v1 | v2 | **v3** | v3 SLA recall / precision |
+|---|---|---|---|---|
+| plan (b) repeat 2, all (n = 353 breaches) | 481.1 | 435.3 | **325.5** | 0.969 / 0.737 |
+| plan (b) repeat 2, ramps | 585.7 | 524.6 | **300.5** | 0.981 / 0.930 |
+| ramps slow / medium / fast / spike | 524 / 551 / 660 / 696 | 464 / 497 / 604 / 613 | **238 / 312 / 378 / 333** | |
+| plan (b) repeat 2, node adds | 218.0 | **211.0** | 388.3 | 0.833 / 0.203 |
+| Day 4 a (24 breaches) | 212.0 | 112.6 | **69.3** | 1.000 / 0.960 |
+| Day 4 a2 (5 breaches) | 45.8 | **26.4** | 26.7 | **0.400** / 0.333 (v1, v2: 0 of 5) |
+| Day 7 live (1 breach) | **6.2** | 9.7 | 12.4 | 0 / 0 (8 false) |
+| Night 3 val, steady (0 breaches) | **2.9** | 6.2 | 9.0 | - (3 false) |
+
+- v3 is much better in overload and fast ramps (the plan (b) ramps, Day 4 a) and is the first twin to predict
+  some of a2's breaches (2 of 5); it is worse at steady load (Night 3, Day 7: more false SLA alarms) and in the
+  node-add runs (over-predicts the overload before the worker takes traffic).
+- **Not adopted for the decision agent yet** (v1 stays the what-if twin). RL is not retrained. Next: a v3 grid that
+  extends past the edge, and a regime split (steady vs overload) so v3 does not trade steady accuracy for overload.
