@@ -339,3 +339,31 @@ Sample reason lines (21:01:46, scale_nodes +1, recommended):
 - forecast (LSTM): peak 155.64 req/s in 75 s, minus its validation MAE 21.625 = 134.01 req/s - not above current demand, so current demand is used
 - needs 5 pods, more than the 4 the nodes can run now (the server saturates at 4 pods / ~226 req/s)
 - anomaly score 0.7875 (threshold 0.6876): ANOMALOUS, unusual p95_latency=0.6493, ... - evidence only, never acts alone
+
+## Case 3 (plan c): 11 months of real Wikipedia traffic, demand-only LSTM (2026-11-22, offline)
+
+`python -m ml.forecast_longterm download|select|test` (results `longterm_forecast_select.json`,
+`longterm_forecast_test.json`). de.wikipedia hourly pageviews 2025-11-01..2026-10-11 (8,280 hours, CC0), local
+Europe/Berlin days, the same compressed-day transform as the traces (345 days x 240 steps, flash sale 12:30, AR(1)
+noise). Never downloaded: Night 4 + warm-up (10-12..24), DST 10-25..11-01, Night 3 (11-02..13), reserved 11-14..21.
+Splits fixed before training: train 2025-11-03..2026-08-16 (287 days), validation 08-17..09-13 (28), **fresh test
+09-14..10-11 (28), run once**. Demand-only LSTM = request rate + time of day + seasonal input (no CPU / p95 / node
+features: controller-invariant), 3 seeds; validation MAE 3.376 / 3.497 / 3.502 (seed 7 chosen, 28 epochs).
+The live Night 3 LSTM cannot be evaluated here (it needs cluster features pageview data does not have).
+
+| model | val MAE | **test MAE** | test MAE at 10 min | test warn P / R | onsets warned | mean lead |
+|---|---|---|---|---|---|---|
+| **lstm_demand_only** (chosen on validation) | 3.38 | **4.12** | 5.33 | 0.974 / 0.948 | 91 / 92 | 570 s |
+| seasonal naive weekly (7 days before) | 4.65 | 4.53 | 4.53 | 0.939 / 0.942 | 88 / 92 | 591 s |
+| seasonal naive (daily) | 6.24 | 6.92 | 6.95 | 0.892 / 0.915 | 86 / 92 | 580 s |
+| last value | | 27.43 | 44.78 | - / 0.0 | 0 / 92 | - |
+| moving average | | 35.41 | 49.32 | 0.098 / 0.019 | 1 / 92 | 240 s |
+| linear trend | | 41.92 | 67.26 | 0.435 / 0.405 | 32 / 92 | 354 s |
+
+- Over 11 months the demand-only LSTM has the lowest MAE on the fresh test (4.12 vs 4.53 weekly seasonal naive,
+  6.92 daily seasonal naive) and the best early-warning precision/recall; at the 10-min point weekly seasonal naive
+  is better (4.53 vs 5.33).
+- Flash sales: every seasonal model anticipates 28 / 28 (~585 s) because the synthetic flash sale is at the same
+  time every day; this is not evidence of skill on real flash sales.
+- **The live forecaster is unchanged** (seasonal_naive). Using the demand-only LSTM live would need its own trust-gate
+  calibration and a live check; not done.
