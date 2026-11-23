@@ -166,6 +166,8 @@ def test_outcome_rules():
     # recovery needs every app copy ready at the end
     assert judge("rollback", window=W(150, 140, ready=3, spec=4))["state"] == "didnt"
     assert judge("rollback", window=W(150, 140))["state"] == "worked"
+    dip = W(150, 140) + W(145, start=150, ready=3, spec=4)          # all ready, then a one-pass dip
+    assert judge("rollback", window=dip)["state"] == "worked"
 
 
 def test_outcome_block_ip():

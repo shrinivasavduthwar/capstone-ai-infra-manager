@@ -131,8 +131,11 @@ def history(s, t0: datetime, t1: datetime, now: datetime, include_steps: bool = 
             out.append(b)
         if b["data"]["expiresAt"] and E.to_dt(b["data"]["expiresAt"]) <= t1:
             out.append(E.ev("block.expired", b["data"]["expiresAt"], {"ip": b["data"]["ip"], "actionId": a.id}))
-    for r in s.query(InfraEvent).filter(InfraEvent.ts >= t0, InfraEvent.ts <= t1).order_by(InfraEvent.ts).all():
-        out.append(infra_event(r))
+    try:
+        for r in s.query(InfraEvent).filter(InfraEvent.ts >= t0, InfraEvent.ts <= t1).order_by(InfraEvent.ts).all():
+            out.append(infra_event(r))
+    except Exception:          # a database from before infra_events existed (older backend): no recorded infra events
+        s.rollback()
     out += prom_ticks(prom_series)
     out.sort(key=lambda e: e["ts"])
     return out

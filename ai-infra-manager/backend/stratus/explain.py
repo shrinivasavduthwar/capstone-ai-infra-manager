@@ -31,6 +31,7 @@ DECIDED_BY = {
     "twin_safety": "Twin safety override",
     "rules_v2": "Safety rule",
     "sla": "Safety rule",
+    "capacity": "Capacity rule (Day 4 rules)",
     "security": "Fault handler (security agent)",
     "recovery": "Fault handler (recovery agent)",
     "human": "Operator",
@@ -42,6 +43,7 @@ DECIDED_BY_DETAIL = {
     "twin_safety": "hybrid_p1: the digital twin predicted an SLA breach, so capacity was added",
     "rules_v2": "hybrid_p1: reactive rules v2 (capacity and SLA rules on measured traffic)",
     "sla": "hybrid_p1: reactive rules v2, p95 above the SLA",
+    "capacity": "policy 'rules' (Day 4 capacity model: needed pods = demand / planned per-pod capacity)",
     "security": "security agent proposal (brute-force detection from the app's login logs)",
     "recovery": "recovery agent proposal for a failure-agent finding",
     "human": "requested by a person through the guarded actions path",
@@ -84,6 +86,8 @@ def decided_by(summary: dict | None, requested_by: str | None = None) -> dict:
         sc = summary.get("scaling") or {}
         if src in ("security", "recovery"):
             key = src
+        elif src == "capacity model":
+            key = "capacity"
         elif sc.get("action") == d.get("action") and sc.get("trigger") in DECIDED_BY:
             key = sc["trigger"]
         elif d.get("action") == "wait":
@@ -429,9 +433,8 @@ def judge_outcome(kind: str, status: str | None, action_ts, before: dict, window
     mx, last = max(p), p[-1]
     detail = {"before_ms": b, "after_ms": last, "max_ms": mx, "samples": len(p)}
     ready_ok = True
-    if kind in RECOVERY:
-        lw = w[-1]
-        ready_ok = lw.get("ready") is not None and lw.get("spec") is not None and lw["ready"] >= lw["spec"]
+    if kind in RECOVERY:      # recovered = every app copy ready at some point in the window
+        ready_ok = any(x.get("ready") is not None and x.get("spec") is not None and x["ready"] >= x["spec"] for x in w)
     if mx <= sla_ms and ready_ok:
         txt = (f"Worked — all app copies ready, response time {last} ms." if kind in RECOVERY
                else f"Worked — response time stayed under {sla_ms} ms (max {mx} ms).")
@@ -442,5 +445,5 @@ def judge_outcome(kind: str, status: str | None, action_ts, before: dict, window
                 "window": span, **detail}
     txt = f"Didn't help — response time {b if b is not None else '?'} → {last} ms."
     if not ready_ok:
-        txt = f"Didn't help — app copies were still not all ready 3 minutes later (response time {last} ms)."
+        txt = f"Didn't help — not all app copies were ready 1–3 minutes after the action (response time {last} ms)."
     return {"state": "didnt", "label": "Didn't help", "text": txt, "window": span, **detail}

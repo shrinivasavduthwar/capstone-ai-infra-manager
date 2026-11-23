@@ -88,7 +88,7 @@ twice in a row), read once at backend start-up:
 
 **Decided by** (from `loop_passes.summary`, never guessed):
 `scaling.trigger` = `forecast` → Forecast rule · `ppo` → RL policy (PPO) · `twin_safety` → Twin safety override ·
-`rules_v2` / `sla` → Safety rule (rules v2) · chosen `considered[].source` = `security` → Fault handler (security
+`rules_v2` / `sla` → Safety rule (rules v2) · `considered[].source` = `capacity model` → Capacity rule (Day 4 rules) · chosen `considered[].source` = `security` → Fault handler (security
 agent) · `recovery` → Fault handler (recovery agent; failure findings in the pass) · `requested_by=human` →
 Operator · `verifier` → Verifier (revert). No pass record → "Not recorded".
 
@@ -105,7 +105,9 @@ is "Recommended → (not executed — recommend mode)". The LLM is used only in 
 * Now < action + 180 s → **Checking…**. No pass with p95 in the window → **Not judged**.
 * Verifier reverted (status `rolled_back`) → **Didn't help**.
 * Capacity, recovery actions (scale_pods, scale_nodes, rollback, restart_pod, replace_node):
-  **Worked** = every p95 in the window ≤ SLA and, for recovery actions, ready app copies = desired at the end;
+  **Worked** = every p95 in the window ≤ SLA and, for recovery actions, every app copy ready (ready = desired) in at
+  least one pass of the window (changed 2026-11-23 after the first export: "at the end" judged the Day 7 rollback, all
+  pods available 45 s after the fault, as "didn't help" because of a one-pass dip at 180 s);
   **Partly** = some p95 > SLA but the last p95 in the window < the p95 before;
   **Didn't help** = otherwise.
 * block_ip: **Worked** = that IP's login-failure rate (metrics `extra.login_failures`) at the end of the window
