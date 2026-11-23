@@ -255,7 +255,7 @@ def test_every_post_route_is_classified():
 def test_role_enforced_on_every_state_changing_endpoint(api, monkeypatch):
     from backend.stratus import operator
     calls = []
-    monkeypatch.setattr(operator, "request", lambda a, p, u: calls.append((a, p, u)) or {"status": "success"})
+    monkeypatch.setattr(operator, "request", lambda a, p, u, r=None: calls.append((a, p, u)) or {"status": "success"})
     hv, ho = H(api), H(api, "op1", "pw-operator")
     for path, body in (("/api/stratus/actions", {"action": "scale_pods", "params": {"replicas": 4}, "confirm": True}),
                        ("/api/stratus/faults/memory-leak", None), ("/api/stratus/faults-stop", None)):
@@ -312,3 +312,69 @@ def test_ws_stream_carries_server_ts_and_stratus_events(api, monkeypatch):
         assert hello["type"] == "hello" and hello["serverTs"]
         first = ws.receive_json()
         assert first.get("serverTs")
+
+
+# ---------------- audit actor (2026-11-24) ----------------
+
+def test_dashboard_action_records_username_and_role(api, monkeypatch):
+    """An Operator's confirmed action goes through core.actions.execute (faked cluster/S3) and the audit row names
+    the logged-in user and role, not just "human"; the audit API, its actor filter and the CSV show it."""
+    from core import actions
+    monkeypatch.setattr(actions, "SESSION_FACTORY", main.SESSION_FACTORY)
+    monkeypatch.setattr(actions, "get_state", lambda action=None: {"replicas_spec": 3, "replicas_available": 3})
+    monkeypatch.setattr(actions, "audit_to_s3", lambda row: f"actions/test/{row.id}-{row.actor}.json")
+    monkeypatch.setattr(actions, "OPERATIONS", {n: (lambda p, st: "ran") for n in actions.ALLOWED_ACTIONS})
+    monkeypatch.setattr(settings, "dry_run", False)
+    ho = H(api, "op1", "pw-operator")
+    r = api.post("/api/stratus/actions", json={"action": "scale_pods", "params": {"replicas": 4}, "confirm": True},
+                 headers=ho)
+    assert r.status_code == 200, r.text
+    with main.SESSION_FACTORY() as s:
+        row = s.get(Action, r.json()["action_id"])
+        assert (row.requested_by, row.actor, row.actor_role) == ("human", "op1", "operator")
+        assert row.s3_key.endswith("-op1.json")                 # the S3 copy is built from the same row
+    a = api.get("/api/stratus/audit?actor=op1", headers=H(api)).json()
+    assert [(x["actor"], x["actor_role"]) for x in a["items"]] == [("op1", "operator")]
+    assert "op1" in a["facets"]["actors"]
+    csv_text = api.get("/api/stratus/audit?actor=op1&format=csv", headers=H(api)).text
+    assert csv_text.splitlines()[0].endswith("actor_user,actor_role") and csv_text.splitlines()[1].endswith("op1,operator")
+
+
+def test_actor_columns_added_to_an_existing_actions_table():
+    """The cluster's actions table predates the actor columns: init_db adds them (nullable) and keeps old rows."""
+    from sqlalchemy import inspect, text
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    with engine.begin() as c:
+        c.execute(text("CREATE TABLE actions (id INTEGER PRIMARY KEY, requested_by VARCHAR(20))"))
+        c.execute(text("INSERT INTO actions (id, requested_by) VALUES (1, 'agent')"))
+    init_db(engine)
+    cols = {c["name"] for c in inspect(engine).get_columns("actions")}
+    assert {"actor", "actor_role"} <= cols
+    with engine.begin() as c:
+        assert c.execute(text("SELECT requested_by, actor FROM actions")).all() == [("agent", None)]
+    from core.db import add_missing_columns
+    assert add_missing_columns(engine) == []                     # idempotent
+
+
+# ---------------- forecast curve recording (2026-11-24) ----------------
+
+def test_loop_records_full_forecast_curve_only():
+    from agents.loop import forecast_curve
+    fc = {"usable": True, "made_at": "2026-11-24T10:00:00+00:00", "model": "seasonal_naive", "rps": [1.0] * 40,
+          "rps_peak": 1.0, "peak_in_s": 15}
+    assert forecast_curve(fc) == {"made_at": fc["made_at"], "model": "seasonal_naive", "step_s": 15, "rps": [1.0] * 40}
+    assert forecast_curve({"usable": False, "why": "reactive only"}) is None and forecast_curve(None) is None
+
+
+def test_forecast_event_carries_recorded_curve():
+    fc = {"usable": True, "model": "seasonal_naive", "made_at": "2026-11-20T11:59:50+00:00", "rps_peak": 130.0,
+          "peak_in_s": 300, "demand_peak_conservative": 122.6, "horizon_s": 600, "trusted": True}
+    s = summary(forecast=fc)
+    curve = [100.0 + i for i in range(40)]
+    s["forecast_curve"] = {"made_at": fc["made_at"], "model": "seasonal_naive", "step_s": 15, "rps": curve}
+    p = {"id": 1, "ts": NOW.isoformat(), "mode": "recommend", "policy": "hybrid_p1", "summary": s}
+    f = next(e for e in E.pass_events(p, [], SLA) if e["type"] == "forecast.updated")["data"]
+    assert f["curve"] == curve and f["curveStepS"] == 15 and f["curveSource"] == "recorded"
+    s["forecast_curve"]["made_at"] = "2026-11-20T11:00:00+00:00"            # a curve from another forecast: dropped
+    f = next(e for e in E.pass_events(p, [], SLA) if e["type"] == "forecast.updated")["data"]
+    assert "curve" not in f

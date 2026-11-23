@@ -19,6 +19,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
+from sqlalchemy import or_
 
 from backend import auth
 from backend.stratus import events as E
@@ -207,7 +208,7 @@ def audit(limit: int = Query(500, gt=0, le=20000), actor: str | None = None, act
     with get_session(sf()) as s:
         q = s.query(Action)
         if actor:
-            q = q.filter(Action.requested_by == actor)
+            q = q.filter(or_(Action.requested_by == actor, Action.actor == actor))
         if action:
             q = q.filter(Action.action == action)
         if status:
@@ -217,17 +218,19 @@ def audit(limit: int = Query(500, gt=0, le=20000), actor: str | None = None, act
         if until:
             q = q.filter(Action.ts <= E.to_dt(until))
         rows = [S.j_action(a) for a in q.order_by(Action.id.desc()).limit(limit).all()]
-        facets = {"actors": sorted({r for (r,) in s.query(Action.requested_by).distinct()}),
+        facets = {"actors": sorted({r for (r,) in s.query(Action.requested_by).distinct()}
+                                    | {r for (r,) in s.query(Action.actor).distinct() if r}),
                   "actions": sorted({r for (r,) in s.query(Action.action).distinct()}),
                   "statuses": sorted({r for (r,) in s.query(Action.status).distinct()})}
     if format == "csv":
         buf = io.StringIO()
         w = csv.writer(buf)
         w.writerow(["id", "time_utc", "actor", "action", "params", "status", "verified", "decision_id", "mode",
-                    "dry_run", "message", "s3_key"])
+                    "dry_run", "message", "s3_key", "actor_user", "actor_role"])
         for r in rows:
             w.writerow([r["id"], r["ts"], r["requested_by"], r["action"], json.dumps(r["params"]), r["status"],
-                        r["verified"], r["decision_id"], r["mode"], r["dry_run"], r["message"], r["s3_key"]])
+                        r["verified"], r["decision_id"], r["mode"], r["dry_run"], r["message"], r["s3_key"],
+                        r["actor"] or "", r["actor_role"] or ""])
         return Response(buf.getvalue(), media_type="text/csv",
                         headers={"Content-Disposition": "attachment; filename=audit_log.csv"})
     return {"items": rows, "facets": facets}
@@ -441,4 +444,4 @@ def request_action(body: ActionRequest, u=Depends(require_operator)):
     if not body.confirm:
         raise HTTPException(400, "confirmation required")
     from backend.stratus import operator
-    return operator.request(body.action, body.params, u["username"])
+    return operator.request(body.action, body.params, u["username"], u["role"])

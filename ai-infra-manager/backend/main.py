@@ -103,7 +103,8 @@ def j_decision(d: DecisionRow) -> dict:
 def j_action(a: Action) -> dict:
     return {"id": a.id, "ts": iso(a.ts), "decision_id": a.decision_id, "action": a.action, "params": a.params,
             "requested_by": a.requested_by, "mode": a.mode, "dry_run": a.dry_run, "status": a.status,
-            "message": a.message, "verified": a.verified, "before": a.before, "after": a.after, "s3_key": a.s3_key}
+            "message": a.message, "verified": a.verified, "before": a.before, "after": a.after, "s3_key": a.s3_key,
+            "actor": a.actor, "actor_role": a.actor_role}
 
 
 def j_report(r: AgentReportRow) -> dict:

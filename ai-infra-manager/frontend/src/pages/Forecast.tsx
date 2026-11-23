@@ -4,6 +4,7 @@ import { useShallow } from "zustand/react/shallow";
 import { EChart, useTokens, type EOption } from "@/charts/EChart";
 import { Answer, Card, EmptyState, Tooltip } from "@/components/ui";
 import { COPY } from "@/copy/strings";
+import { CURVE_SOURCE, curvePoints, firstCrossing } from "@/data/forecast";
 import { hhmm, hhmmss, mmss } from "@/data/format";
 import { useStore, valueAt } from "@/data/store";
 import { useMotion } from "@/motion/tokens";
@@ -46,13 +47,18 @@ export default function Forecast() {
       xAxis: { type: "time", axisLabel: { color: tk.text3, fontSize: 12, formatter: (v: number) => hhmm(v) }, axisLine: { lineStyle: { color: tk.border } }, splitLine: { show: false } },
       yAxis: { type: "value", min: 0, splitNumber: 4, name: "req/s", nameTextStyle: { color: tk.text3, fontSize: 12 }, axisLabel: { color: tk.text3, fontSize: 12 }, splitLine: { lineStyle: { color: tk.border, type: "dashed" } } },
       series: [
-        { name: "Measured peak in the next 10 min", type: "line", data: res.rows.map((r) => [r.t, Math.round(r.actual * 10) / 10]), showSymbol: false, smooth: 0.3, smoothMonotone: "x", lineStyle: { color: tk.system, width: 2 }, itemStyle: { color: tk.system }, endLabel: { show: true, formatter: "Measured peak", color: tk.system, fontSize: 12 } },
-        { name: "Predicted peak (made at this time)", type: "line", data: res.rows.map((r) => [r.t, Math.round(r.pred * 10) / 10]), showSymbol: false, smooth: 0.3, smoothMonotone: "x", lineStyle: { color: tk.ai, width: 2, type: [6, 4] }, itemStyle: { color: tk.ai }, endLabel: { show: true, formatter: "Predicted peak", color: tk.ai, fontSize: 12 } },
+        { name: "Measured peak in the next 10 min", type: "line", data: res.rows.map((r) => [r.t, Math.round(r.actual * 10) / 10]), showSymbol: false, smooth: 0.3, smoothMonotone: "x", lineStyle: { color: tk.system, width: 2 }, itemStyle: { color: tk.system }, endLabel: { show: true, formatter: "Measured peak", color: tk.system, fontSize: 12, offset: [4, 10] } },
+        { name: "Predicted peak (made at this time)", type: "line", data: res.rows.map((r) => [r.t, Math.round(r.pred * 10) / 10]), showSymbol: false, smooth: 0.3, smoothMonotone: "x", lineStyle: { color: tk.ai, width: 2, type: [6, 4] }, itemStyle: { color: tk.ai }, endLabel: { show: true, formatter: "Predicted peak", color: tk.ai, fontSize: 12, offset: [4, -10] } },
       ],
     }),
     [res.rows, tk],
   );
-  const coming = peak !== null && capNow !== null && peak > capNow && peakAt !== null && peakAt > s.clock;
+  // with a full curve: its first point above capacity (the true crossing); without one: the peak and its time
+  const pts = curvePoints(f);
+  const cr = pts ? firstCrossing(pts, capNow, s.clock) : null;
+  const coming = pts ? cr !== null : peak !== null && capNow !== null && peak > capNow && peakAt !== null && peakAt > s.clock;
+  const crossAt = cr ? cr[0] : peakAt;
+  const crossVal = cr ? Math.max(...pts!.map(([, v]) => v)) : peak;
   return (
     <div className="space-y-4">
       <Answer>
@@ -89,14 +95,19 @@ export default function Forecast() {
         <Card className="col-span-4 h-[360px]" title="Coming up" icon={<TrendingUp size={16} strokeWidth={1.5} className="text-ai" />}>
           {coming ? (
             <div className="t-body rounded-[12px] bg-warn-soft p-3 text-text-1">
-              Traffic expected to reach about {Math.round(peak!)} req/s, more than the {Math.round(capNow!)} req/s the current machines can handle, by ~{hhmm(peakAt!)} (in {mmss(peakAt! - s.clock)}).
-              <div className="t-cap mt-1 text-text-3">forecast made {hhmmss(f!.t)} UTC · {f!.trusted === false ? "not trusted" : "trusted"}</div>
+              {cr
+                ? `Traffic expected to pass the ${Math.round(capNow!)} req/s the current machines can handle at ~${hhmm(crossAt!)} (in ${mmss(crossAt! - s.clock)}), peaking near ${Math.round(crossVal!)} req/s.`
+                : `Traffic expected to reach about ${Math.round(peak!)} req/s, more than the ${Math.round(capNow!)} req/s the current machines can handle, by ~${hhmm(peakAt!)} (in ${mmss(peakAt! - s.clock)}).`}
+              <div className="t-cap mt-1 text-text-3">
+                forecast made {hhmmss(f!.t)} UTC · {f!.trusted === false ? "not trusted" : "trusted"}
+                {pts && f?.curveSource ? ` · ${CURVE_SOURCE[f.curveSource]}` : " · peak only (curve not recorded), so this is the peak time, not the first crossing"}
+              </div>
             </div>
           ) : (
             <EmptyState>{peak !== null ? `No crossing expected: the forecast peak (~${Math.round(peak)} req/s) is within what the current machines can handle${capNow !== null ? ` (${Math.round(capNow)} req/s)` : ""}.` : "No forecast right now, so no warnings."}</EmptyState>
           )}
           <Tooltip content={s.f?.why ?? ""}>
-            <p className="t-cap mt-2 text-text-3">Forecast = the highest traffic expected in the next {Math.round((f?.horizonS ?? 600) / 60)} minutes (one value, no range).</p>
+            <p className="t-cap mt-2 text-text-3">Forecast = the highest traffic expected in the next {Math.round((f?.horizonS ?? 600) / 60)} minutes ({pts ? "the full curve is drawn on Overview" : "one value"}, no range).</p>
           </Tooltip>
         </Card>
       </div>

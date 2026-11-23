@@ -27,6 +27,21 @@ Deep links (work in Live and Replay): `/?run=<run>&at=<seconds from the run star
 | 5:45–6:15 | **What-If** — drag traffic to ~300 req/s with 4 app copies, 0 workers: the twin says a worker is needed. | "The digital twin estimates it; this page can never change anything (separate read-only endpoint)." |
 | 6:15–7:00 | **Ask the AI** — "Why was the bad version rolled back?" (cites the decision). Then "Scale to 6 app copies": a **proposed action** card; as viewer the Review button is disabled — "You need the Operator role to do this." Switch the sidebar to **Live** to finish. | "The language model explains and proposes; only an Operator can confirm, and the same guardrails and audit apply." |
 
+The full forecast curve: `/?run=pilot1_c&at=1440` (recomputed offline with the live forecaster; every peak matched
+the recorded one). The Day 7 runs show the peak only.
+
+## Running the loop live (recommend mode) and stopping it
+
+The loop pod (`ai-manager-loop`) already runs `agents.loop --mode recommend --policy hybrid_p1` and idles while
+the control ConfigMap says `loop_location=none`. Starting it = telling it where to run; it never executes anything
+in recommend mode (rows are `recommended`). From PowerShell:
+
+- Start: `wsl bash -lc "cd /mnt/d/capstone/ai-infra-manager && ./scripts/manager.sh switch cluster && ./scripts/manager.sh status"`
+- Stop: `wsl bash -lc "cd /mnt/d/capstone/ai-infra-manager && ./scripts/manager.sh switch none"` (idle at its next pass, within 30 s)
+
+The forecast needs one compressed day (60 min) of history with a mean of at least 10 req/s, so with no test
+traffic the trust chip says "Learning" — say so.
+
 Other good moments: `/?run=day4_e_dead_node&at=470` (machine stops → replaced), `/?run=day7c_memory_leak&at=200`
 (memory leak → rollback), `/results` (three methods).
 
@@ -48,7 +63,8 @@ Screenshots of every page are in `docs/screenshots/` as a last resort.
 ## What not to claim
 
 - Not "users" or "visitors": we measure **requests**.
-- The forecast has no range band: our forecasters give one value.
+- The forecast has no range band: our forecasters give one value per 15-s step.
+- The pilot1_c curve is recomputed offline (labelled); curves recorded live start with the next loop run.
 - Machine and app-copy animations in these replays are **reconstructed from kube-state-metrics (15 s)**; from now
   on the backend records them directly.
 - Results are **one pilot repeat**; the final runs are on Nov 26.

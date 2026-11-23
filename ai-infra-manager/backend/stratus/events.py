@@ -74,6 +74,15 @@ def step_events(pass_id, ts, timings: dict | None) -> list[dict]:
     return out
 
 
+def forecast_curve_fields(s: dict, fc: dict) -> dict:
+    """The full forecast curve when the loop recorded it for this pass (summary.forecast_curve, since 2026-11-24).
+    Older passes have none: the UI then draws only the peak level."""
+    c = s.get("forecast_curve") or {}
+    if not fc.get("usable") or not isinstance(c.get("rps"), list) or c.get("made_at") != fc.get("made_at"):
+        return {}
+    return {"curve": [float(v) for v in c["rps"]], "curveStepS": int(c.get("step_s") or 15), "curveSource": "recorded"}
+
+
 def pass_events(p: dict, actions: list[dict], sla_ms: int, include_steps: bool = True) -> list[dict]:
     """Events of one recorded loop pass. p = j_pass(...) with summary; actions = audit rows of its decision."""
     s = p.get("summary") or {}
@@ -90,7 +99,8 @@ def pass_events(p: dict, actions: list[dict], sla_ms: int, include_steps: bool =
         "madeAt": fc["made_at"], "peak": fc["peak"], "peakConservative": fc["peak_conservative"],
         "peakInS": fc["peak_in_s"], "why": fc["why"], "errorRatio": fc["error_ratio"],
         "rpsNow": ex._num(((s.get("monitoring") or {}).get("forecast") or {}).get("rps_now")),
-        "valMaeAtPeak": ex._num(((s.get("monitoring") or {}).get("forecast") or {}).get("val_mae_at_peak"))}))
+        "valMaeAtPeak": ex._num(((s.get("monitoring") or {}).get("forecast") or {}).get("val_mae_at_peak")),
+        **forecast_curve_fields(s, fc)}))
     out.append(ev("capacity.updated", ts, {"rps": f["capacity_rps"], "podsPerNode": f["pods_per_node"],
                                            "ready": f["ready"], "machines": f["machines"]}))
     c = cost_mod.cost_now(f["workers_ready"])

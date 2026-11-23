@@ -135,8 +135,10 @@ P1 backend (H1 H2 H3 H4 H5 H13 + tests) → P2 tokens/shell/store → P3 Overvie
 
 | Where | What the user sees | Why |
 |---|---|---|
-| Hero chart, forecast | dashed **forecast peak** level + a dot at the expected peak time, no curve, no band | the loop records only the forecast's peak and when (`rps_peak`, `peak_in_s`), not the 15-s path; no residual quantiles exist |
-| Hero chart, crossing marker | "Would run out of room by ~hh:mm" at the **peak** time | the first crossing time is not recorded, only the peak time |
+| Hero chart, forecast | **full dashed curve** when the pass has one: recorded by the loop since 2026-11-24 (`summary.forecast_curve`, caption "forecast curve recorded by the loop"), or for **pilot1_c** recomputed offline (caption "forecast recomputed offline with the live forecaster"). Otherwise a dashed **peak** level + a dot at the peak time (caption "forecast: peak only"). Never a band | older passes stored only `rps_peak` / `peak_in_s`; no residual quantiles exist |
+| Hero chart / Forecast "Coming up", crossing | with a curve: the **first** point above capacity; without one: the peak time ("peak only … not the first crossing") | the first crossing needs the curve |
+| Day 7 replays (`day7_forecast_scaleup`, `day7r_bad_version`, `day7r_brute_force`) | peak only, no curve | the offline re-run of their LSTM (`lstm_night3`) gave the same peak TIME on every pass but peak values up to 0.59 req/s off the recorded ones (34/69, 4/18, 1/10 passes matched to 0.01), so the curves are not shipped (`scripts/recompute_forecast_curves.py`) |
+| Audit Log actor "person (name not recorded)" | dashboard / CLI requests before 2026-11-24 | rows before then stored only `requested_by=human`; new dashboard rows store `actor` + `actor_role` |
 | Trust chip "Learning — not enough history yet" | when `usable=false` | the forecaster needs one compressed day of history (e.g. Day 7 re-test runs, pilot early minutes) |
 | Decision outcome **Not judged** | block_ip decisions | no per-address login-failure rate is recorded after a block (counters reset with pods; the app's log is the exact record) |
 | Decision outcome **Recommended only** | every decision in recommend mode (the live loop today) | nothing was executed, so there is nothing to judge |

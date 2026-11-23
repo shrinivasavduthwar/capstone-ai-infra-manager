@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Every Stratus page at 1440x900 and 1280x720, light and dark, plus reduced motion -> docs/screenshots/.
 # Needs the backend (8000) and the Vite dev server (5173). Replays fix the moment shown (?run=&at=s).
+# ONLY="overview forecast decisions" limits it to those pages (their extra shots included).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT=docs/screenshots
@@ -19,16 +20,26 @@ declare -A P=(
   [audit]="/audit?run=day7r_bad_version&at=230"
 )
 specs=()
+want() { [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]]; }
 for name in "${!P[@]}"; do
+  want "$name" || continue
   for theme in light dark; do
     for size in 1440x900 1280x720; do
       specs+=("${name}_${theme}_${size}=${P[$name]}&theme=${theme}@${size}")
     done
   done
 done
-specs+=("overview_reduced-motion_1440x900=${P[overview]}&reduce=1@1440x900")
-specs+=("overview_dead-node_1440x900=/?run=day4_e_dead_node&at=470@1440x900")
-specs+=("overview_attack_1440x900=/?run=day7r_brute_force&at=200@1440x900")
-specs+=("overview_memory-leak_1440x900=/?run=day7c_memory_leak&at=200@1440x900")
-specs+=("overview_scaled-up_1440x900=/?run=day7_forecast_scaleup&at=840@1440x900")
+if want overview; then
+  specs+=("overview_reduced-motion_1440x900=${P[overview]}&reduce=1@1440x900")
+  specs+=("overview_dead-node_1440x900=/?run=day4_e_dead_node&at=470@1440x900")
+  specs+=("overview_attack_1440x900=/?run=day7r_brute_force&at=200@1440x900")
+  specs+=("overview_memory-leak_1440x900=/?run=day7c_memory_leak&at=200@1440x900")
+  specs+=("overview_scaled-up_1440x900=/?run=day7_forecast_scaleup&at=840@1440x900")
+  # the full forecast curve (pilot1_c: recomputed offline, every peak matched the recorded one)
+  specs+=("overview_forecast-curve_1440x900=/?run=pilot1_c&at=1440@1440x900")
+  specs+=("overview_forecast-curve_dark_1440x900=/?run=pilot1_c&at=1440&theme=dark@1440x900")
+fi
+if want forecast; then
+  specs+=("forecast_forecast-curve_1440x900=/forecast?run=pilot1_c&at=1440@1440x900")
+fi
 ./scripts/dashboard_shots.sh "$OUT" "${specs[@]}"

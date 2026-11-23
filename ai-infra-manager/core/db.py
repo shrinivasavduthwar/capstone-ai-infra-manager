@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 
 from sqlalchemy import (JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text,
-                        UniqueConstraint, create_engine, inspect)
+                        UniqueConstraint, create_engine, inspect, text)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from core.config import settings
@@ -91,6 +91,10 @@ class Action(Base):
     action: Mapped[str] = mapped_column(String(20))
     params: Mapped[dict] = mapped_column(JSON, default=dict)
     requested_by: Mapped[str] = mapped_column(String(20))         # human | agent | verifier | teardown
+    # who exactly, for requests from the dashboard (2026-11-24): the logged-in username and role. NULL for the
+    # agent/verifier/CLI requests. requested_by keeps its meaning ("human" = not subject to the loop's mode).
+    actor: Mapped[str | None] = mapped_column(String(64))
+    actor_role: Mapped[str | None] = mapped_column(String(20))
     mode: Mapped[str] = mapped_column(String(12))
     dry_run: Mapped[bool] = mapped_column(Boolean, default=False)
     status: Mapped[str] = mapped_column(String(12), index=True)
@@ -182,7 +186,28 @@ def init_db(bind=None) -> list[str]:
     """Create any missing tables. Returns the table names now in the database."""
     bind = bind or engine
     Base.metadata.create_all(bind)
+    add_missing_columns(bind)
     return sorted(inspect(bind).get_table_names())
+
+
+# Columns added to existing tables after they were first created (create_all never alters a table).
+# Additive and nullable only, so old rows and older code keep working.
+ADDED_COLUMNS = {"actions": {"actor": "VARCHAR(64)", "actor_role": "VARCHAR(20)"}}
+
+
+def add_missing_columns(bind) -> list[str]:
+    added = []
+    insp = inspect(bind)
+    for table, cols in ADDED_COLUMNS.items():
+        if table not in insp.get_table_names():
+            continue
+        have = {c["name"] for c in insp.get_columns(table)}
+        for name, ddl in cols.items():
+            if name not in have:
+                with bind.begin() as conn:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+                added.append(f"{table}.{name}")
+    return added
 
 
 @contextmanager

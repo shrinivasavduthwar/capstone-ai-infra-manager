@@ -95,7 +95,7 @@ export default function AuditLog() {
                   <tr key={a.id} className="t-cap border-b border-border align-top last:border-0">
                     <td className="num py-1.5 pr-3 text-text-3">{a.id}</td>
                     <td className="num whitespace-nowrap py-1.5 pr-3 text-text-2">{dateShort(a.ts)} {hhmmss(a.ts)}</td>
-                    <td className="py-1.5 pr-3 text-text-1">{a.requested_by === "agent" ? "AI agent" : a.requested_by === "human" ? "person" : a.requested_by}</td>
+                    <td className="py-1.5 pr-3 text-text-1">{a.actor ? `${a.actor} (${a.actor_role ?? "role not recorded"})` : a.requested_by === "agent" ? "AI agent" : a.requested_by === "human" ? "person (name not recorded)" : a.requested_by}</td>
                     <td className="mono py-1.5 pr-3 text-text-1">
                       <Gloss tech={a.action === "scale_pods" ? "pods" : a.action === "scale_nodes" || a.action === "replace_node" ? "nodes" : a.action === "block_ip" ? "IP block" : a.action}>{a.action}</Gloss>
                     </td>

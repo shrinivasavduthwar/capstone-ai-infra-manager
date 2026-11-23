@@ -18,7 +18,7 @@ def j_pass(p: LoopPass) -> dict:
 
 def j_action(a: Action) -> dict:
     return {"id": a.id, "ts": E.iso(a.ts), "decision_id": a.decision_id, "action": a.action, "params": a.params or {},
-            "requested_by": a.requested_by, "mode": a.mode, "dry_run": a.dry_run, "status": a.status,
+            "requested_by": a.requested_by, "actor": a.actor, "actor_role": a.actor_role, "mode": a.mode, "dry_run": a.dry_run, "status": a.status,
             "message": a.message, "verified": a.verified, "before": a.before or {}, "after": a.after or {},
             "s3_key": a.s3_key}
 

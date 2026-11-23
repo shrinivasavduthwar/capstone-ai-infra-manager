@@ -4,6 +4,7 @@ import { useShallow } from "zustand/react/shallow";
 import { EChart, rgba, useTokens, type EOption } from "@/charts/EChart";
 import { Card, Chip, Tooltip } from "@/components/ui";
 import { COPY } from "@/copy/strings";
+import { CURVE_SOURCE, curvePoints, firstCrossing } from "@/data/forecast";
 import { hhmm, hhmmss } from "@/data/format";
 import { missing, useStore, type Point } from "@/data/store";
 import { useMotion } from "@/motion/tokens";
@@ -82,11 +83,16 @@ export function HeroChart({ onPin }: { onPin?: (id: number) => void }) {
     const peak = f?.usable ? f.peakConservative ?? f.peak : null;
     const peakAt = f?.usable && f.peakInS !== null && f.madeAt ? Date.parse(f.madeAt) + f.peakInS * 1000 : null;
     const trusted = f?.trusted !== false;
-    const cross = peak !== null && capNow !== null && peak > capNow && peakAt !== null;
+    // full curve when recorded (or recomputed offline): drawn as it is, and the crossing is its FIRST point above
+    // capacity. Without a curve only the peak is known: a flat dashed level and the peak time as the marker.
+    const allPts = curvePoints(f);
+    const curve = allPts ? allPts.filter(([t]) => t > now) : null;
+    const curveCross = curve ? firstCrossing(curve, capNow) : null;
+    const cross = curve ? curveCross !== null : peak !== null && capNow !== null && peak > capNow && peakAt !== null;
     // pins: decisions that were executed or recommended (refused / failed attempts are in Decisions, not pinned)
     const pins = s.decisions.filter((d) => d.t >= x0 && d.t <= now && d.d.action !== "wait" && d.d.status !== "rejected" && d.d.status !== "failed");
     const attack = Object.values(s.blocks).map((b) => [Date.parse(b.blockedAt), Math.min(now, b.expiresAt ? Date.parse(b.expiresAt) : now)] as [number, number]).filter(([a, b]) => b > x0 && a <= now);
-    return { now, x0, x1: now + horizon, actual, gaps, capData, capNow, peak, peakAt, trusted, cross, pins, attack, useProm, f };
+    return { now, x0, x1: now + horizon, actual, gaps, capData, capNow, peak, peakAt, trusted, cross, curve, curveCross, pins, attack, useProm, f };
   }, [bucket, s.rps, s.rpsLoop, s.cap, s.f, s.decisions, s.blocks, horizon]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!view.actual.length) missing("traffic series");
@@ -163,7 +169,34 @@ export function HeroChart({ onPin }: { onPin?: (id: number) => void }) {
           endLabel: { show: true, formatter: "What we can handle\n(measured)", color: tk.text2, fontSize: 12 },
           tooltip: { show: false },
         },
-        ...(view.peak !== null
+        ...(view.curve && view.curve.length
+          ? [
+              {
+                name: "Forecast",
+                type: "line",
+                data: view.curve,
+                showSymbol: false,
+                smooth: 0.3,
+                smoothMonotone: "x",
+                lineStyle: { width: 2, type: [6, 4], color: fcColor },
+                itemStyle: { color: fcColor },
+                endLabel: { show: true, formatter: `Forecast\n(next ${Math.round(horizon / 60000)} min)`, color: fcColor, fontSize: 12 },
+                markPoint: view.curveCross
+                  ? {
+                      symbol: "circle",
+                      symbolSize: 12,
+                      data: [
+                        {
+                          coord: view.curveCross,
+                          itemStyle: { color: tk.warn },
+                          label: { show: true, position: "top", formatter: `Would run out of room at ~${hhmm(view.curveCross[0])}`, color: tk.warnText, fontSize: 12, fontWeight: 600 },
+                        },
+                      ],
+                    }
+                  : undefined,
+              },
+            ]
+          : view.peak !== null
           ? [
               {
                 name: "Forecast peak",
@@ -219,7 +252,8 @@ export function HeroChart({ onPin }: { onPin?: (id: number) => void }) {
       )}
       <div className="t-cap mt-1 flex justify-between gap-2 text-text-3">
         <span>
-          {view.useProm ? "Prometheus, 15 s" : "loop passes, 30 s"} · capacity = ready app copies × {useStore.getState().config?.capacity?.per_pod_rps ?? "—"} req/s (load test), max {useStore.getState().config?.capacity?.slots_per_machine ?? "—"} per machine
+          {view.useProm ? "Prometheus, 15 s" : "loop passes, 30 s"}
+          {view.curve && view.f?.curveSource ? ` · ${CURVE_SOURCE[view.f.curveSource]}` : view.peak !== null ? " · forecast: peak only" : ""} · capacity = ready app copies × {useStore.getState().config?.capacity?.per_pod_rps ?? "—"} req/s (load test), max {useStore.getState().config?.capacity?.slots_per_machine ?? "—"} per machine
         </span>
         <span className="truncate">{view.gaps.length ? view.gaps.slice(-1).map(([a, b]) => `No data from ${hhmmss(a)} to ${hhmmss(b)}`)[0] : ""}</span>
       </div>

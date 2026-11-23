@@ -53,6 +53,9 @@ export interface ActionRow {
   action: string;
   params: Record<string, unknown>;
   requested_by: string;
+  /** logged-in username / role for dashboard requests (since 2026-11-24); null otherwise */
+  actor?: string | null;
+  actor_role?: string | null;
   mode: string;
   dry_run: boolean;
   status: string;
@@ -90,6 +93,10 @@ export interface ForecastEv {
   errorRatio: number | null;
   rpsNow: number | null;
   valMaeAtPeak: number | null;
+  /** full 10-min curve (req/s per step after madeAt); absent when only the peak was recorded */
+  curve?: number[];
+  curveStepS?: number;
+  curveSource?: "recorded" | "recomputed_offline";
 }
 
 export interface MachineNode {

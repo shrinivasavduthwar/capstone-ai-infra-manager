@@ -42,6 +42,13 @@ from core.schemas import AgentReport
 NS = settings.k8s_namespace
 
 
+def forecast_curve(fc: dict | None) -> dict | None:
+    """The forecaster's full curve (recorded for the dashboard; never used to decide)."""
+    if not fc or not fc.get("usable") or not isinstance(fc.get("rps"), list):
+        return None
+    return {"made_at": fc.get("made_at"), "model": fc.get("model"), "step_s": 15, "rps": list(fc["rps"])}
+
+
 class LoopState(TypedDict, total=False):
     now: datetime
     snapshot: dict
@@ -467,6 +474,9 @@ class Loop:
                         "decide_ms": st["details"].get("decide_ms")},
             "overrun": overrun,
             "known_good": st.get("known_good"),
+            # recording only (dashboard): the full 10-min curve the forecaster returned this pass, 15-s steps from
+            # made_at. Nothing reads it back for deciding; the decision uses the peak in monitoring.forecast.
+            "forecast_curve": forecast_curve(st.get("forecast")),
         }
 
 

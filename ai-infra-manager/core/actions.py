@@ -576,14 +576,15 @@ def holds_loop_lease() -> bool:
 
 def execute(action: str, params: dict | None = None, requested_by: str = "human",
             decision_id: int | None = None, mode: str | None = None, dry_run: bool | None = None,
-            skip_cooldown: bool = False) -> ActionResult:
+            skip_cooldown: bool = False, actor: str | None = None, actor_role: str | None = None) -> ActionResult:
     """Run one action through all checks. Never raises for a refused or failed action."""
     params = dict(params or {})
     mode = mode or settings.mode
     dry_run = settings.dry_run if dry_run is None else dry_run
     now = datetime.now(timezone.utc)
     row = Action(ts=now, decision_id=decision_id, action=str(action), params=params,
-                 requested_by=requested_by, mode=mode, dry_run=dry_run, status="failed", message="")
+                 requested_by=requested_by, mode=mode, dry_run=dry_run, status="failed", message="",
+                 actor=(str(actor)[:64] if actor else None), actor_role=(str(actor_role)[:20] if actor_role else None))
 
     with get_session(SESSION_FACTORY) as session:
         # Audit first: if the actions table cannot be written, do NOTHING (night4 finish: with Postgres down a
