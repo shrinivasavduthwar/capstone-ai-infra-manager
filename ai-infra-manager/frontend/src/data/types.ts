@@ -177,6 +177,7 @@ export interface Config {
   live_mode?: string;
   live_policy?: string;
   last_pass?: string | null;
+  loop_active?: boolean;
   fault_lab_live?: boolean;
   infra_watch?: { enabled: boolean; error: string | null };
 }

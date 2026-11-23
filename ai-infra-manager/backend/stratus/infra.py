@@ -39,8 +39,12 @@ def node_view(n) -> dict:
     md, st, sp = n.metadata, n.status, n.spec
     labels = md.labels or {}
     ready = any(c.type == "Ready" and c.status == "True" for c in (st.conditions or []))
-    return {"name": md.name, "role": node_role(labels),
-            "instanceType": labels.get("node.kubernetes.io/instance-type") or labels.get("beta.kubernetes.io/instance-type"),
+    itype = labels.get("node.kubernetes.io/instance-type") or labels.get("beta.kubernetes.io/instance-type")
+    src = "node label"
+    if not itype or itype == "k3s":      # k3s without a cloud provider labels every node "k3s"
+        from backend.stratus.prom import TYPE_BY_ROLE
+        itype, src = TYPE_BY_ROLE.get(node_role(labels)), "cluster setup (k3s node label says only 'k3s')"
+    return {"name": md.name, "role": node_role(labels), "instanceType": itype, "instanceTypeSource": src,
             "ready": ready, "cordoned": bool(sp.unschedulable), "created": md.creation_timestamp.isoformat()
             if md.creation_timestamp else None, "deleting": md.deletion_timestamp is not None}
 

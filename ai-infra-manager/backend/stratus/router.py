@@ -64,8 +64,12 @@ def config(u=Depends(user)):
     out = E.config_public(settings)
     with get_session(sf()) as s:
         p = s.query(LoopPass).order_by(LoopPass.id.desc()).first()
-    out["live_mode"] = p.mode if p else settings.mode
-    out["live_policy"] = p.policy if p else settings.decision_policy
+    fresh = p is not None and (now_utc() - E.to_dt(p.ts)).total_seconds() < 180
+    # the mode of a RUNNING loop is the one in its newest pass; an idle loop shows the configured mode (not the
+    # mode of an old run, e.g. the autonomous pilot)
+    out["live_mode"] = p.mode if fresh else settings.mode
+    out["live_policy"] = p.policy if fresh else settings.decision_policy
+    out["loop_active"] = fresh
     out["last_pass"] = E.iso(p.ts) if p else None
     out["fault_lab_live"] = os.environ.get("FAULT_LAB_LIVE", "false").lower() == "true"
     out["infra_watch"] = _watch_state()

@@ -93,7 +93,7 @@ export function HeroChart({ onPin }: { onPin?: (id: number) => void }) {
   const option: EOption = useMemo(() => {
     const fcColor = view.trusted ? tk.ai : rgba(tk.ai, 0.3);
     return {
-      grid: { left: 44, right: 150, top: 16, bottom: 28 },
+      grid: { left: 44, right: 150, top: 28, bottom: 28 },
       xAxis: {
         type: "time",
         min: view.x0,

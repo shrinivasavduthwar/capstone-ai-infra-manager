@@ -1,4 +1,4 @@
-import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
+import { LayoutGroup, motion } from "framer-motion";
 import { CircleCheck, Sparkles, TriangleAlert, WifiOff, XOctagon, Loader2 } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useShallow } from "zustand/react/shallow";
@@ -7,7 +7,7 @@ import { ago, hhmmss } from "@/data/format";
 import { useBanner, type BannerState } from "@/data/status";
 import { STEPS, useStore } from "@/data/store";
 import { cn } from "@/lib/utils";
-import { dur, ease, layoutSpring, useMotion } from "@/motion/tokens";
+import { dur, layoutSpring, useMotion } from "@/motion/tokens";
 
 const LOOK: Record<BannerState, { bg: string; fg: string; Icon: typeof CircleCheck; words: string }> = {
   healthy: { bg: "bg-ok-soft", fg: "text-ok", Icon: CircleCheck, words: COPY.banner.healthy },
@@ -46,17 +46,14 @@ export function StatusBanner() {
       animate={{ transition: { duration: d(dur.slow) } }}
       className={cn("flex h-[76px] items-center gap-4 rounded-[12px] px-5 transition-colors duration-[400ms]", look.bg)}
     >
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span key={state} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: d(dur.fast) }} className={look.fg}>
-          <look.Icon size={20} strokeWidth={1.5} className={state === "connecting" ? "animate-spin" : ""} />
-        </motion.span>
-      </AnimatePresence>
+      <span key={state} className={cn("fade-in", look.fg)}>
+        <look.Icon size={20} strokeWidth={1.5} className={state === "connecting" ? "animate-spin" : ""} />
+      </span>
       <div className="min-w-0 flex-1">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div key={line1} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: d(dur.slow), ease: ease.standard }} className="t-status truncate text-text-1">
-            {line1}
-          </motion.div>
-        </AnimatePresence>
+        {/* crossfade by CSS (fade-in on each new sentence, 400 ms; reduced motion: 120 ms) */}
+        <div key={line1} className="t-status fade-in truncate text-text-1">
+          {line1}
+        </div>
         <div className="t-body truncate text-text-2">{parts.join(" · ") || "—"}</div>
       </div>
       <AiLoopStepper />

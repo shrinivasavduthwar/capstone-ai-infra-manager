@@ -198,7 +198,7 @@ function ReduceMotionToggle() {
 }
 
 function ModeChip() {
-  const mode = useStore((s) => s.mode ?? (s.source === "live" ? s.config?.live_mode ?? s.config?.mode : null));
+  const mode = useStore((s) => (s.source === "live" && !s.config?.loop_active ? s.config?.live_mode ?? s.config?.mode : s.mode ?? s.config?.live_mode) ?? null);
   const policy = useStore((s) => s.policy ?? s.config?.live_policy);
   if (!mode) return null;
   const label = COPY.mode[mode as keyof typeof COPY.mode] ?? mode;

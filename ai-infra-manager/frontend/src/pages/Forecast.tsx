@@ -41,7 +41,7 @@ export default function Forecast() {
   const peakAt = f?.usable && f.madeAt && f.peakInS !== null ? Date.parse(f.madeAt) + f.peakInS * 1000 : null;
   const option: EOption = useMemo(
     () => ({
-      grid: { left: 44, right: 170, top: 16, bottom: 28 },
+      grid: { left: 44, right: 170, top: 28, bottom: 28 },
       tooltip: { trigger: "axis", backgroundColor: tk.surface, borderColor: tk.border, textStyle: { color: tk.text1, fontSize: 12 } },
       xAxis: { type: "time", axisLabel: { color: tk.text3, fontSize: 12, formatter: (v: number) => hhmm(v) }, axisLine: { lineStyle: { color: tk.border } }, splitLine: { show: false } },
       yAxis: { type: "value", min: 0, splitNumber: 4, name: "req/s", nameTextStyle: { color: tk.text3, fontSize: 12 }, axisLabel: { color: tk.text3, fontSize: 12 }, splitLine: { lineStyle: { color: tk.border, type: "dashed" } } },
