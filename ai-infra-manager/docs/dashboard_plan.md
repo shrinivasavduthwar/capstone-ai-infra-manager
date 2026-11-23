@@ -130,3 +130,22 @@ endpoints stay **disabled even when the flag is on** (they answer 501 with this 
 
 P1 backend (H1 H2 H3 H4 H5 H13 + tests) → P2 tokens/shell/store → P3 Overview → P4 exporter + Replay + Decisions
 → P5 Results + AI Activity → P6 the rest → P7 checks, screenshots, deploy.
+
+## 7. As built (2026-11-23): where the UI shows "Not judged", MISSING_DATA or an empty state
+
+| Where | What the user sees | Why |
+|---|---|---|
+| Hero chart, forecast | dashed **forecast peak** level + a dot at the expected peak time, no curve, no band | the loop records only the forecast's peak and when (`rps_peak`, `peak_in_s`), not the 15-s path; no residual quantiles exist |
+| Hero chart, crossing marker | "Would run out of room by ~hh:mm" at the **peak** time | the first crossing time is not recorded, only the peak time |
+| Trust chip "Learning — not enough history yet" | when `usable=false` | the forecaster needs one compressed day of history (e.g. Day 7 re-test runs, pilot early minutes) |
+| Decision outcome **Not judged** | block_ip decisions | no per-address login-failure rate is recorded after a block (counters reset with pods; the app's log is the exact record) |
+| Decision outcome **Recommended only** | every decision in recommend mode (the live loop today) | nothing was executed, so there is nothing to judge |
+| Decision sentence without "because …" | Day 4 decisions (policy `rules`) | Day 4 reasons use a different text format; the template leaves the cause out instead of guessing |
+| Machine CPU / Memory "—" | a worker that just joined | node-exporter has no sample for it yet |
+| Machine strip "reconstructed from metrics (15 s)" | every replay exported tonight | these runs predate the infra watch; pods / nodes come from kube-state-metrics; instance types from the fixed cluster setup (kube_node_labels is empty) |
+| Worker cost tile | "server $0.106/h always on" as a separate line | the server's disk size is not in the price table, so the server line is instance + public IPv4 only |
+| Security "Scan details are not part of recorded runs" | Replay mode | Trivy reports are in agent_reports (Live), not in replay files |
+| Audit Log "No audit rows match … this database may not hold that run" | Replay on the laptop backend | the laptop Postgres is separate from the cluster one |
+| Fault Lab "Break something live" | text only, no buttons | FAULT_LAB_LIVE=false and fault injection has no path through core/actions.py |
+| Overview "Not receiving live data" / "the AI loop has not checked in recently" | Live mode while the loop is idle (`loop_location=none` since the pilot) | true state: no pass in the last 2 minutes |
+| `console.warn("MISSING_DATA: …")` | `traffic (req/s)`, `traffic series`, `config.sla_ms`, `cost.worker_usd_per_hour` | logged once per field when the store has no value |

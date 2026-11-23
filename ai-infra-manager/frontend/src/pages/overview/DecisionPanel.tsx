@@ -64,8 +64,8 @@ export function Tracker({ steps }: { steps: TStep[] }) {
     <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
       {steps.map((s, i) => (
         <li key={s.label + i} className="t-cap flex items-center gap-1.5">
-          {i > 0 && <span className="text-text-3">→</span>}
-          <span className={cn("inline-flex items-center gap-1", s.state === "done" ? "text-text-1" : s.state === "active" ? "text-ai" : s.state === "stop" ? "text-text-2" : "text-text-3")}>
+          {i > 0 && <span className="text-text-2">→</span>}
+          <span className={cn("inline-flex items-center gap-1", s.state === "done" ? "text-text-1" : s.state === "active" ? "text-ai" : s.state === "stop" ? "text-text-2" : "text-text-2")}>
             {s.state === "done" && (
               <motion.span initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: d(dur.base) }}>
                 <Check size={13} strokeWidth={2} />
@@ -93,12 +93,12 @@ export function WhyBlocks({ x }: { x: DecisionState }) {
     <dl className="space-y-1.5">
       {rows.map(([k, v]) => (
         <div key={k} className="grid grid-cols-[72px_1fr] gap-2">
-          <dt className="t-cap text-text-3">{k}</dt>
+          <dt className="t-cap text-text-2">{k}</dt>
           <dd className="t-cap text-text-1">{v ?? "—"}</dd>
         </div>
       ))}
       <div className="grid grid-cols-[72px_1fr] gap-2">
-        <dt className="t-cap text-text-3">Technical</dt>
+        <dt className="t-cap text-text-2">Technical</dt>
         <dd className="t-cap mono text-text-2">{d.did.technical}</dd>
       </div>
     </dl>
@@ -128,7 +128,7 @@ export function DecisionPanel({ onOpen }: { onOpen: (id: number) => void }) {
               transition={layoutSpring}
               className="min-h-0 flex-1 overflow-y-auto"
             >
-              <div className="t-cap mb-1 flex flex-wrap items-center gap-1.5 text-text-3">
+              <div className="t-cap mb-1 flex flex-wrap items-center gap-1.5 text-text-2">
                 <span>{ago(clock - latest.t)}</span>
                 <Chip tone="ai">{latest.d.decided_by.label}</Chip>
                 {latest.verified && <OutcomeChip o={latest.verified.outcome} />}
@@ -160,7 +160,7 @@ export function DecisionPanel({ onOpen }: { onOpen: (id: number) => void }) {
                 <button onClick={() => onOpen(x.d.id)} className="t-cap flex w-full items-center gap-2 text-left text-text-2 hover:text-text-1">
                   <Sparkles size={13} strokeWidth={1.5} className="shrink-0 text-ai" />
                   <span className="min-w-0 flex-1 truncate">{x.d.sentence}</span>
-                  <span className="shrink-0 text-text-3">{ago(clock - x.t)}</span>
+                  <span className="shrink-0 text-text-2">{ago(clock - x.t)}</span>
                 </button>
               </motion.li>
             ))}

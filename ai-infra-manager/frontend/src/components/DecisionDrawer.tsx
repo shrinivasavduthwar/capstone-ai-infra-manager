@@ -103,7 +103,7 @@ export function DecisionDrawer({ id, onClose }: { id: number | null; onClose: ()
         {more && (
           <div className="rounded-[12px] bg-ai-soft p-3">
             <p className="t-body text-text-1">{more.answer}</p>
-            <p className="t-cap mt-1 text-text-3">Written by the language model ({more.source}) from the recorded decision; numbers are checked against the record. The sentence above is the template and is authoritative.</p>
+            <p className="t-cap mt-1 text-text-2">Written by the language model ({more.source}) from the recorded decision; numbers are checked against the record. The sentence above is the template and is authoritative.</p>
           </div>
         )}
       </div>

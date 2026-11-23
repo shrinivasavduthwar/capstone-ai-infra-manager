@@ -97,7 +97,7 @@ export default function Results() {
             ))}
           </select>
         </label>
-        <span className="t-cap flex items-center gap-1 text-text-3">
+        <span className="t-cap flex items-center gap-1 text-text-2">
           <FileText size={14} strokeWidth={1.5} /> {run.source} · run {run.run}
         </span>
       </div>

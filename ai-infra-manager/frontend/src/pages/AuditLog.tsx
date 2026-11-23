@@ -110,7 +110,7 @@ export default function AuditLog() {
           </div>
         )}
       </Card>
-      <p className="t-cap text-text-3">Source: the Postgres actions table (write-ahead: a row is written before any change and updated after; also copied to S3). Shows up to 1,000 rows.</p>
+      <p className="t-cap text-text-2">Source: the Postgres actions table (write-ahead: a row is written before any change and updated after; also copied to S3). Shows up to 1,000 rows.</p>
     </div>
   );
 }
