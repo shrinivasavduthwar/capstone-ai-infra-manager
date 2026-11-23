@@ -32,6 +32,8 @@ the recorded one). The Day 7 runs show the peak only.
 
 ## Running the loop live (recommend mode) and stopping it
 
+Deployed image (backend + loop): `shrinivas02/ai-manager:bf5a187` (2026-11-24).
+
 The loop pod (`ai-manager-loop`) already runs `agents.loop --mode recommend --policy hybrid_p1` and idles while
 the control ConfigMap says `loop_location=none`. Starting it = telling it where to run; it never executes anything
 in recommend mode (rows are `recommended`). From PowerShell:
