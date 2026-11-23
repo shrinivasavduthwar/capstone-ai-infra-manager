@@ -56,6 +56,7 @@ class Settings(BaseSettings):
     jwt_secret: str = ""
     jwt_ttl_minutes: int = 720
     api_ws_poll_seconds: float = 1.0          # WebSocket event stream: how often new DB rows are pushed
+    stratus_tick_seconds: float = 5.0         # dashboard live metrics from Prometheus (never more than 1 Hz)
     forecast_day_seconds: int = 3600         # one compressed day (Night 3: 60 min)
     forecast_day_origin_epoch: float = 0.0   # UTC epoch where a day starts (replays: TRACE_START)
     cooldown_seconds: int = 120              # recovery actions (rollback, restart_pod, replace_node)

@@ -54,11 +54,15 @@ AGENTS = ("monitoring", "failure", "cost", "security", "recovery", "decision")
 @asynccontextmanager
 async def lifespan(_app):
     if SESSION_FACTORY is None:
-        init_db()                       # creates missing tables (loop_passes on first start)
+        init_db()                       # creates missing tables (loop_passes on first start, infra_events)
+        from backend.stratus import infra
+        infra.start_if_enabled()        # INFRA_WATCH=1: read-only node / pod watch (Stratus H2)
     yield
 
 
 app = FastAPI(title="ai-infra-manager API", version="day7", lifespan=lifespan)
+from backend.stratus.router import router as stratus_router   # noqa: E402  (Stratus dashboard routes)
+app.include_router(stratus_router)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_methods=["*"], allow_headers=["*"])
 
@@ -379,10 +383,14 @@ def cursors() -> dict:
         return {name: (s.query(model.id).order_by(model.id.desc()).limit(1).scalar() or 0) for name, model, _ in STREAMS}
 
 
-def poll(cur: dict, watched: dict) -> list[dict]:
-    """New rows since the cursors, plus status / verification changes of actions not final yet."""
+def poll(cur: dict, watched: dict, stratus: dict | None = None) -> list[dict]:
+    """New rows since the cursors, plus status / verification changes of actions not final yet.
+    stratus (Stratus dashboard state per connection): adds the dashboard events (backend/stratus/events.py) for
+    every new pass, the recorded infra events, and decision.verified once an action's outcome window is over."""
     events = []
     with get_session(SESSION_FACTORY) as s:
+        if stratus is not None:
+            events += stratus_poll(s, stratus)
         for name, model, conv in STREAMS:
             rows = s.query(model).filter(model.id > cur[name]).order_by(model.id).limit(500).all()
             for r in rows:
@@ -404,8 +412,61 @@ def poll(cur: dict, watched: dict) -> list[dict]:
     return events
 
 
+def stratus_poll(s, st: dict) -> list[dict]:
+    from backend.stratus import events as E
+    from backend.stratus import explain as ex
+    from backend.stratus import service as S
+    from core.db import InfraEvent
+    out = []
+    now = datetime.now(timezone.utc)
+    for p in s.query(LoopPass).filter(LoopPass.id > st["pass"]).order_by(LoopPass.id).limit(50).all():
+        acts = [S.j_action(a) for a in s.query(Action).filter(Action.decision_id == p.decision_id).all()]             if p.decision_id else []
+        out += E.pass_events(S.j_pass(p), acts, S.SLA_MS, include_steps=True)
+        st["pass"] = p.id
+        for a in acts:
+            if a["status"] in ("success", "rolled_back") and a["action"] != "wait":
+                st["verify"][p.decision_id] = E.to_dt(a["ts"])
+    for r in s.query(InfraEvent).filter(InfraEvent.id > st["infra"]).order_by(InfraEvent.id).limit(500).all():
+        out.append(S.infra_event(r))
+        st["infra"] = r.id
+    for did, t_act in list(st["verify"].items()):
+        if (now - t_act).total_seconds() >= ex.WINDOW_END_S:
+            d = s.get(DecisionRow, did)
+            if d is not None:
+                out.append(E.ev("decision.verified", now, {"decisionId": did,
+                                                           "outcome": S.explain_decision(s, d, now)["result"]}))
+            st["verify"].pop(did)
+    return out
+
+
+def stratus_cursors() -> dict:
+    from core.db import InfraEvent
+    with get_session(SESSION_FACTORY) as s:
+        return {"pass": s.query(LoopPass.id).order_by(LoopPass.id.desc()).limit(1).scalar() or 0,
+                "infra": s.query(InfraEvent.id).order_by(InfraEvent.id.desc()).limit(1).scalar() or 0,
+                "verify": {}, "tick": 0.0, "last_tick": None}
+
+
+def prom_tick(st: dict) -> dict | None:
+    """Live metrics from Prometheus, at most once per second (H13); None when unreachable or unchanged."""
+    import time as _t
+    if _t.monotonic() - st["tick"] < max(1.0, settings.stratus_tick_seconds):
+        return None
+    st["tick"] = _t.monotonic()
+    from backend.stratus import prom
+    try:
+        d = prom.tick()
+    except Exception:
+        return None
+    if d == st["last_tick"]:
+        return None
+    st["last_tick"] = d
+    from backend.stratus import events as E
+    return E.ev("metrics.tick", datetime.now(timezone.utc), d)
+
+
 @app.websocket("/ws/events")
-async def events(ws: WebSocket, token: str = "", since_minutes: float = 0):
+async def events(ws: WebSocket, token: str = "", since_minutes: float = 0, stratus: int = 0):
     claims = auth.read_token(token)
     if claims is None:
         await ws.close(code=4401)
@@ -419,10 +480,20 @@ async def events(ws: WebSocket, token: str = "", since_minutes: float = 0):
                 first = s.query(model.id).filter(model.ts >= t0).order_by(model.id).limit(1).scalar()
                 if first:
                     cur[name] = first - 1
-    await ws.send_json({"type": "hello", "user": claims["sub"], "cursors": cur})
+    # stratus=1 (the Stratus dashboard): also the dashboard events + live Prometheus ticks. Off by default so
+    # the existing message sequence is unchanged for other clients.
+    stratus = (await asyncio.to_thread(stratus_cursors)) if stratus else None
+    await ws.send_json({"type": "hello", "user": claims["sub"], "role": claims.get("role", "viewer"), "cursors": cur,
+                        "serverTs": datetime.now(timezone.utc).isoformat()})
     try:
         while True:
-            for e in await asyncio.to_thread(poll, cur, watched):
+            batch = await asyncio.to_thread(poll, cur, watched, stratus)
+            t = (await asyncio.to_thread(prom_tick, stratus)) if stratus is not None else None
+            if t:
+                batch.append(t)
+            sent = datetime.now(timezone.utc).isoformat()
+            for e in batch:
+                e.setdefault("serverTs", sent)            # every message carries the server time (H13)
                 await ws.send_json(e)
             await asyncio.sleep(settings.api_ws_poll_seconds)
     except (WebSocketDisconnect, RuntimeError):

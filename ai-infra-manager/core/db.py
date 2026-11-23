@@ -148,6 +148,20 @@ def known_good_images(session) -> list[str]:
     return [r.image for r in session.query(KnownGood).order_by(KnownGood.last_verified.desc()).all()]
 
 
+class InfraEvent(Base):
+    """Node / pod lifecycle events seen by the dashboard backend's READ-ONLY Kubernetes watch (Stratus H2):
+    node.provisioning|ready|draining|removed, pod.pending|ready|terminating|failed. Recorded so later runs can be
+    replayed with the infrastructure animation. decision_id when the audit links the change to an action."""
+    __tablename__ = "infra_events"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
+    kind: Mapped[str] = mapped_column(String(30))
+    name: Mapped[str] = mapped_column(String(120))
+    node: Mapped[str | None] = mapped_column(String(120))
+    decision_id: Mapped[int | None] = mapped_column(Integer)
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
 class Experiment(Base):
     __tablename__ = "experiments"
     id: Mapped[int] = mapped_column(primary_key=True)

@@ -1,0 +1,18 @@
+{
+  "label": "estimate at AWS list price",
+  "region": "ap-south-1",
+  "currency": "USD",
+  "source": "AWS Pricing API (on-demand, Linux, shared tenancy), fetched 2026-11-19T18:17:23Z (.cache/prices.json)",
+  "ec2_hourly": {
+    "c7i-flex.large": 0.08479,
+    "m7i-flex.large": 0.10075
+  },
+  "public_ipv4_hourly": 0.005,
+  "gp3_gb_month": 0.0912,
+  "worker_disk_gb": 20,
+  "hours_per_month": 730,
+  "worker_type": "c7i-flex.large",
+  "server_type": "m7i-flex.large",
+  "notes": "worker $/h = 0.0923, the value pilot1's report used (pilot_report.json price_worker_usd_per_hour; pilot_report.price() fell back to its 0.0923 constant because .cache/prices.json keeps prices under ec2_hourly). The formula instance + public IPv4 + 20 GB gp3 on this table gives 0.09229, the same to 4 digits. Server $/h = instance + public IPv4 only: its disk size is not in this table, so it is left out and said so.",
+  "worker_usd_per_hour": 0.0923
+}

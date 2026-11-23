@@ -1,0 +1,312 @@
+"""Stratus dashboard backend: sentence template, outcome judging, capacity math, cost math, the What-If
+module's isolation from core.actions, role enforcement on every state-changing endpoint, and the main routes.
+SQLite in memory; no cluster, Prometheus, AWS or LLM."""
+import subprocess
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from backend import auth, main
+from backend.stratus import capacity, cost, events as E, explain as ex, router as R
+from core.config import settings
+from core.db import Action, DecisionRow, InfraEvent, LoopPass, init_db
+
+ROOT = Path(__file__).resolve().parents[1]
+NOW = datetime(2026, 11, 20, 12, 0, tzinfo=timezone.utc)
+SLA = 300
+
+
+def summary(action="scale_pods", params=None, trigger="rules_v2", source="hybrid_p1", rps=120.0, p95=0.15,
+            spec=3, ready=3, workers=0, reasons=None, forecast=None, failures=None, mode="autonomous"):
+    params = params or {"replicas": 4}
+    return {"time": NOW.isoformat(),
+            "demand": {"rps_1m": rps, "rps_5m": None if rps is None else rps - 5, "p95": p95, "error_rate_5xx": 0.0, "replicas_available": ready},
+            "state": {"replicas_spec": spec, "replicas_available": ready, "workers_ready": workers, "workers_joining": 0},
+            "monitoring": {"status": "normal", "forecast": forecast or {"model": "seasonal_naive", "usable": False,
+                                                                        "why": "less than one compressed day of history"}},
+            "failures": failures or [],
+            "decision": {"id": 7, "action": action, "params": params, "mode": mode,
+                         "reasons": reasons or [f"pods {spec} (Ready per node [{ready}, 0]), web workers {workers}"],
+                         "considered": [{"source": source, "action": action, "params": params, "why_not": None}]},
+            "scaling": {"action": action, "trigger": trigger} if source == "hybrid_p1" else {"action": "wait"},
+            "timings": {"collect": 1800.0, "monitoring": 0.1, "failure": 0.1, "cost": 0.2, "security": 0.3,
+                        "recovery": 1.0, "decision": 12.0, "execute": 900.0, "verify": 0.1, "pass_ms": 2714.0}}
+
+
+# ---------------- capacity ----------------
+
+def test_capacity_model_from_csv():
+    m = capacity.MODEL
+    assert m.per_pod_rps == 52.7                       # median of 44.84, 52.94, 52.44, 56.45
+    assert m.slots_per_machine == 4                    # the server saturated at 4 pods
+    assert m.saturated_rps == 225.79
+    assert any("not measured" in a for a in m.assumptions)
+
+
+def test_capacity_math():
+    assert capacity.capacity_rps(pods_per_node=[3, 0]) == round(3 * 52.7, 1)
+    assert capacity.capacity_rps(pods_per_node=[6, 2]) == round((4 + 2) * 52.7, 1)     # slot limit per machine
+    assert capacity.capacity_rps(ready_pods=10, ready_machines=2) == round(8 * 52.7, 1)
+    assert capacity.capacity_rps(ready_pods=None, ready_machines=None) is None
+
+
+# ---------------- cost ----------------
+
+def test_cost_math():
+    assert cost.worker_usd_per_hour() == 0.0923                          # pilot1's value
+    assert abs(cost.worker_usd_formula() - 0.0923) < 0.0001              # same table, formula
+    assert cost.server_usd_per_hour() == round(0.10075 + 0.005, 5)
+    c = cost.cost_now(2)
+    assert c["worker_usd_per_hour"] == round(2 * 0.0923, 4) and c["label"] == "estimate at AWS list price"
+    assert cost.cost_now(None) is None
+
+
+# ---------------- decided by + sentence ----------------
+
+@pytest.mark.parametrize("trigger,label", [("forecast", "Forecast rule"), ("ppo", "RL policy (PPO)"),
+                                           ("twin_safety", "Twin safety override"), ("rules_v2", "Safety rule"),
+                                           ("sla", "Safety rule")])
+def test_decided_by_from_trigger(trigger, label):
+    assert ex.decided_by(summary(trigger=trigger))["label"] == label
+
+
+def test_decided_by_agents_and_missing():
+    assert ex.decided_by(summary("block_ip", {"ip": "198.51.100.7", "ttl_minutes": 30}, source="security"))["label"] \
+        == "Fault handler (security agent)"
+    assert ex.decided_by(summary("rollback", {"to_image": "a:v1"}, source="recovery"))["label"] == \
+        "Fault handler (recovery agent)"
+    assert ex.decided_by(None)["label"] == "Not recorded"
+    assert ex.decided_by(summary(), "human")["label"] == "Operator"
+
+
+def dec(action="scale_pods", params=None, mode="autonomous"):
+    return {"id": 7, "ts": NOW.isoformat(), "action": action, "params": params or {"replicas": 4}, "mode": mode,
+            "policy": "hybrid_p1"}
+
+
+def test_sentence_scale_up_sla_executed():
+    s = summary(p95=0.42)
+    out = ex.explain(dec(), s, {"id": 1, "status": "success", "requested_by": "agent", "message": "scaled web 3 -> 4"}, SLA)
+    assert out["sentence"] == "Added 1 app copy because response time reached 420 ms, above the 300 ms target."
+    assert len(out["sentence"].split()) < 25
+    assert out["decided_by"]["label"] == "Safety rule"
+    assert out["did"]["text"] == "+1 app copy (3 → 4)"
+    assert "Executed" in out["did"]["execution"]
+
+
+def test_sentence_recommend_mode_says_recommends():
+    s = summary(p95=0.42, mode="recommend")
+    out = ex.explain(dec(mode="recommend"), s, {"id": 1, "status": "recommended", "requested_by": "agent"}, SLA)
+    assert out["sentence"].startswith("Recommends adding 1 app copy because")
+    assert "not executed (recommend mode)" in out["did"]["execution"]
+
+
+def test_sentence_forecast_uses_recorded_numbers_only():
+    fc = {"model": "seasonal_naive", "usable": True, "trusted": True, "horizon_s": 600, "rps_peak": 140.0,
+          "demand_peak_conservative": 128.9, "peak_in_s": 420}
+    s = summary("scale_nodes", {"delta": 1}, trigger="forecast", rps=38.9, p95=0.117, spec=4, ready=4, forecast=fc,
+                reasons=["pods 4 (Ready per node [4, 0]), web workers 0"])
+    out = ex.explain(dec("scale_nodes", {"delta": 1}), s, {"id": 2, "status": "success", "requested_by": "agent"}, SLA)
+    assert out["sentence"] == ("Added a machine because the forecast expects about 129 req/s within 10 minutes, "
+                               "close to the 211 req/s the current machines handle.")
+    assert out["decided_by"]["key"] == "forecast"
+    assert "trusted" in out["predicted"]["text"]
+
+
+def test_sentence_block_ip_and_rollback():
+    s = summary("block_ip", {"ip": "198.51.100.77", "ttl_minutes": 30}, source="security",
+                reasons=["brute-force from 198.51.100.77: 300 failed logins in 10 min (app logs, exact), 100% failure ratio"])
+    out = ex.explain(dec("block_ip", {"ip": "198.51.100.77", "ttl_minutes": 30}), s,
+                     {"id": 3, "status": "success", "requested_by": "agent"}, SLA)
+    assert out["sentence"] == ("Blocked 1 address for 30 minutes because it made 300 failed logins in 10 minutes "
+                               "(100% of its attempts failed).")
+    s = summary("rollback", {"to_image": "shrinivas02/web:v1.1", "from_image": "shrinivas02/web:v2-broken"},
+                source="recovery", failures=["critical crash_loop web-5ffb"])
+    out = ex.explain(dec("rollback", {"to_image": "shrinivas02/web:v1.1", "from_image": "shrinivas02/web:v2-broken"}), s,
+                     {"id": 4, "status": "success", "requested_by": "agent"}, SLA)
+    assert out["sentence"] == ("Rolled back to the last version that passed checks (web:v1.1) because an app copy kept "
+                               "crashing after the new version web:v2-broken was deployed.")
+
+
+def test_sentence_without_numbers_leaves_cause_out():
+    s = summary(rps=None, p95=None)
+    s["decision"]["reasons"] = []
+    out = ex.explain(dec(), s, None, SLA)
+    assert "because" not in out["sentence"]           # never filled in
+
+
+# ---------------- outcome ----------------
+
+def W(*vals, start=60, step=30, ready=4, spec=4):
+    return [{"ts": (NOW + timedelta(seconds=start + i * step)).isoformat(), "p95_ms": v, "ready": ready, "spec": spec}
+            for i, v in enumerate(vals)]
+
+
+def judge(kind="pods_up", status="success", window=None, before=None, now=NOW + timedelta(minutes=5), ip=None):
+    return ex.judge_outcome(kind, status, NOW.isoformat(), before or {"p95_ms": 420}, window or [], now, SLA, ip=ip)
+
+
+def test_outcome_rules():
+    assert judge(window=W(200, 180, 150, 140, 130))["state"] == "worked"
+    assert judge(window=W(380, 320, 290))["state"] == "partly"
+    assert judge(window=W(450, 480, 500))["state"] == "didnt"
+    assert judge(now=NOW + timedelta(seconds=100))["state"] == "checking"
+    assert judge(window=[])["state"] == "not_judged"
+    assert judge(status="rolled_back")["state"] == "didnt"
+    assert judge(status="recommended")["state"] == "not_executed"
+    # outside the 60-180 s window: ignored
+    early = [{"ts": (NOW + timedelta(seconds=10)).isoformat(), "p95_ms": 900, "ready": 4, "spec": 4}]
+    assert judge(window=early + W(150))["state"] == "worked"
+    # recovery needs every app copy ready at the end
+    assert judge("rollback", window=W(150, 140, ready=3, spec=4))["state"] == "didnt"
+    assert judge("rollback", window=W(150, 140))["state"] == "worked"
+
+
+def test_outcome_block_ip():
+    w = W(100)
+    assert judge("block_ip", window=w, ip="198.51.100.7")["state"] == "not_judged"
+    w[0]["login_failures"] = {"198.51.100.7": 0.0}
+    b = {"login_failures": {"198.51.100.7": 2.5}}
+    assert judge("block_ip", window=w, before=b, ip="198.51.100.7")["state"] == "worked"
+
+
+def test_step_events_follow_recorded_timings():
+    evs = E.step_events(5, NOW.isoformat(), summary()["timings"])
+    assert [e["data"]["step"] for e in evs[:-1]] == list(E.STEPS)
+    assert evs[0]["data"]["durationMs"] == 1800.0
+    assert E.to_dt(evs[1]["ts"]) == NOW + timedelta(milliseconds=1800)
+    assert all(e["serverTs"] for e in evs)
+
+
+# ---------------- what-if isolation ----------------
+
+def test_whatif_has_no_import_path_to_actions():
+    code = ("import sys; import backend.stratus.whatif as w; r = w.run(150, 4, 0, False, 300); "
+            "bad = [m for m in sys.modules if m == 'core.actions' or m.startswith('core.actions.')]; "
+            "print('BAD' if bad else 'OK', r.get('available'))")
+    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=300)
+    assert out.returncode == 0, out.stderr[-2000:]
+    assert out.stdout.strip().startswith("OK"), out.stdout
+
+
+def test_whatif_source_never_mentions_actions_import():
+    src = (ROOT / "backend" / "stratus" / "whatif.py").read_text()
+    assert "core.actions" not in src.replace("NO import path to core.actions", "")
+
+
+# ---------------- API + roles ----------------
+
+@pytest.fixture
+def api(monkeypatch):
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    init_db(engine)
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    monkeypatch.setattr(main, "SESSION_FACTORY", factory)
+    monkeypatch.setenv("JWT_SECRET", "test-only-secret-not-used-anywhere-else-0123456789")
+    monkeypatch.setenv("FAULT_LAB_LIVE", "false")
+    monkeypatch.setattr(settings, "prometheus_url", "http://127.0.0.1:9")      # unreachable on purpose
+    auth.add_user("viewer1", "pw-viewer", "viewer", factory)
+    auth.add_user("op1", "pw-operator", "operator", factory)
+    t = datetime.now(timezone.utc) - timedelta(minutes=10)
+    with factory() as s:
+        d = DecisionRow(ts=t, action="scale_pods", params={"replicas": 4}, reasons=["pods 3 (Ready per node [3, 0])"],
+                        policy="hybrid_p1", mode="autonomous")
+        s.add(d)
+        s.flush()
+        s.add(Action(ts=t, decision_id=d.id, action="scale_pods", params={"replicas": 4}, requested_by="agent",
+                     mode="autonomous", status="success", message="scaled web 3 -> 4"))
+        s.add(LoopPass(ts=t, decision_id=d.id, policy="hybrid_p1", mode="autonomous", pass_ms=2714.0, decide_ms=12.0,
+                       summary=summary(p95=0.42)))
+        for i in range(1, 8):
+            w = DecisionRow(ts=t + timedelta(seconds=30 * i), action="wait", params={}, reasons=[], policy="hybrid_p1",
+                            mode="autonomous")
+            s.add(w)
+            s.flush()
+            s.add(LoopPass(ts=t + timedelta(seconds=30 * i), decision_id=w.id, policy="hybrid_p1", mode="autonomous",
+                           summary=summary("wait", {}, p95=0.15, spec=4, ready=4)))
+        s.add(Action(ts=t, action="block_ip", params={"ip": "198.51.100.77", "ttl_minutes": 30}, requested_by="agent",
+                     mode="autonomous", status="success", message="blocked"))
+        s.add(InfraEvent(ts=t + timedelta(seconds=5), kind="pod.ready", name="web-x", node="ip-1", decision_id=d.id, data={}))
+        s.commit()
+    return TestClient(main.app)
+
+
+def H(c, who="viewer1", pw="pw-viewer"):
+    return {"Authorization": f"Bearer {c.post('/api/auth/login', json={'username': who, 'password': pw}).json()['token']}"}
+
+
+STATE_CHANGING = {("POST", "/api/stratus/actions"), ("POST", "/api/stratus/faults/{name}"), ("POST", "/api/stratus/faults-stop")}
+READ_ONLY_POSTS = {("POST", "/api/stratus/whatif"), ("POST", "/api/stratus/ask"), ("POST", "/api/stratus/decisions/{did}/explain")}
+
+
+def test_every_post_route_is_classified():
+    posts = {("POST", r.path) for r in R.router.routes if "POST" in getattr(r, "methods", set())}
+    assert posts == STATE_CHANGING | READ_ONLY_POSTS
+
+
+def test_role_enforced_on_every_state_changing_endpoint(api, monkeypatch):
+    from backend.stratus import operator
+    calls = []
+    monkeypatch.setattr(operator, "request", lambda a, p, u: calls.append((a, p, u)) or {"status": "success"})
+    hv, ho = H(api), H(api, "op1", "pw-operator")
+    for path, body in (("/api/stratus/actions", {"action": "scale_pods", "params": {"replicas": 4}, "confirm": True}),
+                       ("/api/stratus/faults/memory-leak", None), ("/api/stratus/faults-stop", None)):
+        r = api.post(path, json=body, headers=hv)
+        assert r.status_code == 403 and r.json()["detail"] == R.OPERATOR_ONLY, path
+        assert api.post(path, json=body).status_code == 401
+    assert calls == []
+    r = api.post("/api/stratus/actions", json={"action": "scale_pods", "params": {"replicas": 4}, "confirm": True}, headers=ho)
+    assert r.status_code == 200 and calls == [("scale_pods", {"replicas": 4}, "op1")]
+    assert api.post("/api/stratus/actions", json={"action": "scale_pods", "params": {}}, headers=ho).status_code == 400
+    r = api.post("/api/stratus/faults/memory-leak", headers=ho)            # operator, but the flag is off
+    assert r.status_code == 403 and "FAULT_LAB_LIVE" in r.json()["detail"]
+
+
+def test_operator_module_allows_only_existing_actions():
+    from backend.stratus import operator
+    assert operator.request("delete_cluster", {}, "op1")["status"] == "rejected"
+    assert set(operator.REQUESTABLE) == {"scale_pods", "restart_pod", "rollback", "scale_nodes", "replace_node", "block_ip"}
+
+
+def test_routes(api):
+    h = H(api)
+    c = api.get("/api/stratus/config", headers=h).json()
+    assert c["sla_ms"] == round(settings.sla_p95_seconds * 1000) and c["max_machines"] == 1 + settings.max_nodes
+    assert c["capacity"]["per_pod_rps"] == 52.7 and c["forecast_band"] is None
+    d = api.get("/api/stratus/decisions", headers=h).json()
+    assert len(d["items"]) == 1 and d["items"][0]["decided_by"]["label"] == "Safety rule"
+    assert d["items"][0]["result"]["state"] == "worked"
+    assert d["summary"]["acted"] == 1 and d["summary"]["worked"] == 1 and d["summary"]["checks"] == 8
+    assert len(api.get("/api/stratus/decisions?include_waits=true", headers=h).json()["items"]) == 8
+    hist = api.get("/api/stratus/history?minutes=30", headers=h).json()
+    assert hist["prometheus"] is False and hist["why"]
+    types = {e["type"] for e in hist["events"]}
+    assert {"decision.created", "decision.executing", "decision.verified", "metrics.tick", "pod.ready",
+            "block.created", "capacity.updated", "cost.updated", "pass.summary"} <= types
+    assert all("serverTs" in e for e in hist["events"])
+    sec = api.get("/api/stratus/security", headers=h).json()
+    assert sec["active"][0]["ip"] == "198.51.100.77" and sec["unblock_available"] is False
+    csv_text = api.get("/api/stratus/audit?format=csv", headers=h).text
+    assert csv_text.splitlines()[0].startswith("id,time_utc,actor")
+    assert len(api.get("/api/stratus/audit", headers=h).json()["items"]) == 2
+    f = api.get("/api/stratus/faults", headers=h).json()
+    assert f["live_enabled"] is False and {e["recovered_s"] for e in f["episodes"]} == {141, 30, 72, 25}
+    assert api.post("/api/stratus/ask", json={"question": "please scale to 6 app copies"}, headers=h).json()["proposal"] \
+        == {"action": "scale_pods", "params": {"replicas": 6}, "title": "Set app copies to 6?",
+            "body": "The app runs this many identical copies. You can change it back the same way."}
+
+
+def test_ws_stream_carries_server_ts_and_stratus_events(api, monkeypatch):
+    monkeypatch.setattr(settings, "api_ws_poll_seconds", 0.05)
+    tok = H(api)["Authorization"].split()[1]
+    with api.websocket_connect(f"/ws/events?token={tok}&since_minutes=30&stratus=1") as ws:
+        hello = ws.receive_json()
+        assert hello["type"] == "hello" and hello["serverTs"]
+        first = ws.receive_json()
+        assert first.get("serverTs")
