@@ -90,7 +90,7 @@ export function MachineStrip() {
                     ) : n.state === "draining" ? (
                       <span className="t-cap text-text-2">Moving app copies, then removing</span>
                     ) : n.role === "loadgen" ? (
-                      <span className="t-cap text-text-3">Runs only the test traffic; not used by the app</span>
+                      <span className="t-cap text-text-3">Test traffic only (Locust)</span>
                     ) : (
                       <AnimatePresence initial={false}>
                         {mine.map((p, i) => (

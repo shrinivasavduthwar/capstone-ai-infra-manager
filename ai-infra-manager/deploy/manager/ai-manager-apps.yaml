@@ -44,8 +44,7 @@ spec:
   template:
     metadata: {labels: {app: ai-manager-backend, project: capstone}}
     spec:
-      serviceAccountName: ai-manager-backend
-      automountServiceAccountToken: false
+      serviceAccountName: ai-manager-backend      # read-only node / pod watch (Stratus infra events)
       imagePullSecrets: [{name: dockerhub-pull}]
       nodeSelector: {node-role.kubernetes.io/control-plane: "true"}
       securityContext: {runAsNonRoot: true, runAsUser: 10001, seccompProfile: {type: RuntimeDefault}}
@@ -61,9 +60,11 @@ spec:
             - {name: TLS_KEY, value: /tls/tls.key}
             - {name: PROMETHEUS_URL, value: "http://mon-kube-prometheus-stack-prometheus.monitoring:9090"}
             - {name: HOME, value: /tmp}
+            - {name: INFRA_WATCH, value: "1"}           # Stratus: record node / pod events (read-only watch)
+            - {name: FAULT_LAB_LIVE, value: "false"}    # Stratus Fault Lab: recorded episodes only
           ports: [{containerPort: 8443}]
           readinessProbe: {httpGet: {path: /api/health, port: 8443, scheme: HTTPS}, periodSeconds: 10}
-          resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {cpu: 250m, memory: 384Mi}}
+          resources: {requests: {cpu: 50m, memory: 192Mi}, limits: {cpu: 500m, memory: 768Mi}}   # What-If loads the twin
           securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
           volumeMounts: [{name: tls, mountPath: /tls, readOnly: true}, {name: tmp, mountPath: /tmp}]
       volumes:

@@ -9,7 +9,33 @@ metadata: {name: ai-manager-loop, namespace: ai-manager, labels: {project: capst
 apiVersion: v1
 kind: ServiceAccount
 metadata: {name: ai-manager-backend, namespace: ai-manager, labels: {project: capstone}}
-automountServiceAccountToken: false        # the backend only reads Postgres: no Kubernetes access at all
+# Stratus dashboard (2026-11-23): the backend WATCHES nodes and demo pods (read-only: get / list / watch, below)
+# to stream machine / app-copy events. It still never writes to the cluster.
+automountServiceAccountToken: true
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: ai-manager-backend-watch, labels: {project: capstone}}
+rules:
+  - {apiGroups: [""], resources: [nodes], verbs: [get, list, watch]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: ai-manager-backend-watch, labels: {project: capstone}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: ai-manager-backend-watch}
+subjects: [{kind: ServiceAccount, name: ai-manager-backend, namespace: ai-manager}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: ai-manager-backend-watch, namespace: demo, labels: {project: capstone}}
+rules:
+  - {apiGroups: [""], resources: [pods], verbs: [get, list, watch]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: ai-manager-backend-watch, namespace: demo, labels: {project: capstone}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: ai-manager-backend-watch}
+subjects: [{kind: ServiceAccount, name: ai-manager-backend, namespace: ai-manager}]
 ---
 # ---------- least-privilege RBAC for the loop: exactly what core/actions.py and the collectors call ----------
 apiVersion: rbac.authorization.k8s.io/v1

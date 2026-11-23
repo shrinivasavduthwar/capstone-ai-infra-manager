@@ -45,7 +45,9 @@ def run(rps: float, pods: int, workers: int, lose_machine: bool = False, sla_ms:
     p_now = min(pods, T.NODE_MAX_PODS * (1 + w_now))    # copies on the lost machine restart on the others (if room)
     p95_now = _p95(tw, rps, p_now, w_now)
     best = None
-    for w in range(0, LIMITS["workers"][1] + 1):
+    if p95_now * 1000 <= sla_ms:          # the current setup already meets the target: nothing needed
+        best = (w_now, p_now)
+    for w in ([] if best else range(0, LIMITS["workers"][1] + 1)):
         for p in range(max(1, 2), LIMITS["pods"][1] + 1):
             if _p95(tw, rps, p, w) * 1000 <= sla_ms:
                 cand = (w, p)

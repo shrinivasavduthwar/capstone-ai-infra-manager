@@ -46,13 +46,13 @@ export function StatusBanner() {
       animate={{ transition: { duration: d(dur.slow) } }}
       className={cn("flex h-[76px] items-center gap-4 rounded-[12px] px-5 transition-colors duration-[400ms]", look.bg)}
     >
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" initial={false}>
         <motion.span key={state} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: d(dur.fast) }} className={look.fg}>
           <look.Icon size={20} strokeWidth={1.5} className={state === "connecting" ? "animate-spin" : ""} />
         </motion.span>
       </AnimatePresence>
       <div className="min-w-0 flex-1">
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="wait" initial={false}>
           <motion.div key={line1} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: d(dur.slow), ease: ease.standard }} className="t-status truncate text-text-1">
             {line1}
           </motion.div>
