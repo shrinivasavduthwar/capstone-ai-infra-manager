@@ -458,11 +458,14 @@ def prom_tick(st: dict) -> dict | None:
         d = prom.tick()
     except Exception:
         return None
-    if d == st["last_tick"]:
-        return None
     st["last_tick"] = d
     from backend.stratus import events as E
-    return E.ev("metrics.tick", datetime.now(timezone.utc), d)
+    now = datetime.now(timezone.utc)
+    try:
+        st["usage"] = E.ev("usage.tick", now, {"nodes": prom.node_usage()})
+    except Exception:
+        st["usage"] = None
+    return E.ev("metrics.tick", now, d)
 
 
 @app.websocket("/ws/events")
@@ -491,6 +494,8 @@ async def events(ws: WebSocket, token: str = "", since_minutes: float = 0, strat
             t = (await asyncio.to_thread(prom_tick, stratus)) if stratus is not None else None
             if t:
                 batch.append(t)
+                if stratus.get("usage"):
+                    batch.append(stratus.pop("usage"))
             sent = datetime.now(timezone.utc).isoformat()
             for e in batch:
                 e.setdefault("serverTs", sent)            # every message carries the server time (H13)

@@ -50,7 +50,13 @@ def node_state(v: dict) -> str:
         return "removed"
     if v.get("cordoned"):
         return "draining"
-    return "ready" if v.get("ready") else "provisioning"
+    if v.get("ready"):
+        return "ready"
+    try:      # NotReady: a new node is joining; an old one (> 5 min) has stopped responding
+        age = (datetime.now(timezone.utc) - datetime.fromisoformat(v["created"])).total_seconds()
+    except (KeyError, TypeError, ValueError):
+        age = 0
+    return "notready" if age > 300 else "provisioning"
 
 
 def pod_view(p) -> dict:

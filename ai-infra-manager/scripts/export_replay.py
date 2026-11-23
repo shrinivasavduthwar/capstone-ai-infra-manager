@@ -65,6 +65,7 @@ RUNS = {
                               mode_note="autonomous, hybrid_p1", source="experiments/results/day7_live.md (fault c re-run, action 230)"),
     "day4_e_dead_node": dict(title="Day 4 e · a machine stops, replaced", start="2026-11-17T17:08:00Z",
                              end="2026-11-17T17:20:00Z", scenario="fault: stop a worker", jsonl="day4_e.jsonl",
+                             fault_at="2026-11-17T17:14:08Z",
                              mode_note="autonomous, rules (Day 4)",
                              source="experiments/results/day4_live.md (e) + day4_e.jsonl (loop output)"),
 }
@@ -127,6 +128,8 @@ def export(name: str, pg_factory) -> dict:
                     {"nodes": init["nodes"], "pods": init["pods"], "reconstructed": True}))
     for t, kind, d in infra["events"]:
         evs.append(E.ev(kind, datetime.fromtimestamp(t, timezone.utc), {**d, "reconstructed": True}))
+    for t, nodes in prom.usage_range(t0.timestamp(), t1.timestamp(), 15):
+        evs.append(E.ev("usage.tick", datetime.fromtimestamp(t, timezone.utc), {"nodes": nodes}))
     if r.get("fault_at"):
         evs.append(E.ev("fault.marker", r["fault_at"], {"what": r["scenario"]}))
     evs.sort(key=lambda e: (e["ts"], 0 if e["type"] == "infra.snapshot" else 1))

@@ -1,0 +1,65 @@
+/* Stratus design tokens (spec section B / G.1). The ONLY file with raw colour values. Light is the default. */
+:root {
+  --canvas: #f5f6f8;
+  --surface: #ffffff;
+  --surface-2: #f9fafb;
+  --border: #e5e7eb;
+  --border-strong: #d1d5db;
+  --text-1: #0f172a;
+  --text-2: #475569;
+  --text-3: #64748b;
+  --system: #2563eb;
+  --system-soft: #eff4ff;
+  --ai: #7c3aed;
+  --ai-soft: #f3eeff;
+  --ok: #15803d;
+  --ok-fill: #16a34a;
+  --ok-soft: #ecfdf3;
+  --warn: #b45309;
+  --warn-fill: #f59e0b;
+  --warn-soft: #fff7e6;
+  --bad: #b91c1c;
+  --bad-fill: #dc2626;
+  --bad-soft: #fef2f2;
+  --capacity: #94a3b8;
+  --on-accent: #ffffff;
+  --logo-dot: #c4b5fd;
+  --focus: rgba(37, 99, 235, 0.4);
+  --scrim: rgba(15, 23, 42, 0.32);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-pop: 0 8px 24px rgba(15, 23, 42, 0.12);
+  --shadow-dialog: 0 24px 48px rgba(15, 23, 42, 0.18);
+  color-scheme: light;
+}
+
+.dark {
+  --canvas: #0b0e13;
+  --surface: #12161d;
+  --surface-2: #181d26;
+  --border: #232a35;
+  --border-strong: #2f3744;
+  --text-1: #e8ecf2;
+  --text-2: #a3adbb;
+  --text-3: #7d8796;
+  --system: #5b9bff;
+  --system-soft: #14233d;
+  --ai: #a78bfa;
+  --ai-soft: #221a3a;
+  --ok: #4ade80;
+  --ok-fill: #4ade80;
+  --ok-soft: #0f2a1b;
+  --warn: #fbbf24;
+  --warn-fill: #fbbf24;
+  --warn-soft: #2d2210;
+  --bad: #f87171;
+  --bad-fill: #f87171;
+  --bad-soft: #301516;
+  --capacity: #64748b;
+  --on-accent: #0b0e13;
+  --focus: rgba(91, 155, 255, 0.4);
+  --scrim: rgba(0, 0, 0, 0.55);
+  --shadow-card: none;
+  --shadow-pop: none;
+  --shadow-dialog: none;
+  color-scheme: dark;
+}

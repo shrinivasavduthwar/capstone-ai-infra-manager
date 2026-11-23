@@ -1,48 +1,38 @@
-import {
-  Activity,
-  Bot,
-  BrainCircuit,
-  FlaskConical,
-  Gauge,
-  History,
-  LineChart,
-  ListChecks,
-  ScrollText,
-  ShieldAlert,
-  Sparkles,
-  type LucideIcon,
-} from "lucide-react";
-import type { ComponentType } from "react";
-import AiAssistant from "./AiAssistant";
-import AuditLog from "./AuditLog";
-import CommandCenter from "./CommandCenter";
-import Decisions from "./Decisions";
-import Experiments from "./Experiments";
-import FaultLab from "./FaultLab";
-import ForecastPage from "./Forecast";
-import LiveAgents from "./LiveAgents";
-import ReplayMode from "./ReplayMode";
-import Security from "./Security";
-import WhatIf from "./WhatIf";
+import { Activity, BookOpen, Bot, FlaskConical, History, LayoutDashboard, MessageSquare, ScrollText, Shield, SlidersHorizontal, Trophy, TrendingUp, type LucideIcon } from "lucide-react";
+import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 
 export interface PageDef {
   path: string;
   title: string;
   icon: LucideIcon;
-  Component: ComponentType;
-  blurb: string;
+  group: "Watch" | "Decide" | "Prove";
+  Component: LazyExoticComponent<ComponentType> | ComponentType;
 }
 
+const Overview = lazy(() => import("./Overview"));
+const AiActivity = lazy(() => import("./AiActivity"));
+const Forecast = lazy(() => import("./Forecast"));
+const Security = lazy(() => import("./Security"));
+const Decisions = lazy(() => import("./Decisions"));
+const AskAi = lazy(() => import("./AskAi"));
+const WhatIf = lazy(() => import("./WhatIf"));
+const Results = lazy(() => import("./Results"));
+const FaultLab = lazy(() => import("./FaultLab"));
+const Replay = lazy(() => import("./Replay"));
+const AuditLog = lazy(() => import("./AuditLog"));
+
 export const PAGES: PageDef[] = [
-  { path: "/", title: "Command Center", icon: Gauge, Component: CommandCenter, blurb: "Load, latency, capacity and the latest decision" },
-  { path: "/agents", title: "Live Agents", icon: Bot, Component: LiveAgents, blurb: "Every loop pass, agent by agent" },
-  { path: "/forecast", title: "Forecast", icon: LineChart, Component: ForecastPage, blurb: "LSTM forecast vs measured demand" },
-  { path: "/decisions", title: "Decisions", icon: BrainCircuit, Component: Decisions, blurb: "What the policy chose and why" },
-  { path: "/whatif", title: "What-If Simulator", icon: Sparkles, Component: WhatIf, blurb: "Digital-twin what-ifs" },
-  { path: "/security", title: "Security", icon: ShieldAlert, Component: Security, blurb: "Findings, vetoes and blocked IPs" },
-  { path: "/assistant", title: "AI Assistant", icon: Activity, Component: AiAssistant, blurb: "Grounded answers about the records" },
-  { path: "/experiments", title: "Experiments", icon: FlaskConical, Component: Experiments, blurb: "Measured runs and results" },
-  { path: "/faults", title: "Fault Lab", icon: ListChecks, Component: FaultLab, blurb: "Failures, recovery and verification" },
-  { path: "/audit", title: "Audit Log", icon: ScrollText, Component: AuditLog, blurb: "Every action request, including refusals" },
-  { path: "/replay", title: "Replay Mode", icon: History, Component: ReplayMode, blurb: "Play back a recorded run" },
+  { path: "/", title: "Overview", icon: LayoutDashboard, group: "Watch", Component: Overview },
+  { path: "/ai-activity", title: "AI Activity", icon: Bot, group: "Watch", Component: AiActivity },
+  { path: "/forecast", title: "Forecast", icon: TrendingUp, group: "Watch", Component: Forecast },
+  { path: "/security", title: "Security", icon: Shield, group: "Watch", Component: Security },
+  { path: "/decisions", title: "Decisions", icon: Activity, group: "Decide", Component: Decisions },
+  { path: "/ask", title: "Ask the AI", icon: MessageSquare, group: "Decide", Component: AskAi },
+  { path: "/what-if", title: "What-If", icon: SlidersHorizontal, group: "Decide", Component: WhatIf },
+  { path: "/results", title: "Results", icon: Trophy, group: "Prove", Component: Results },
+  { path: "/fault-lab", title: "Fault Lab", icon: FlaskConical, group: "Prove", Component: FaultLab },
+  { path: "/replay", title: "Replay", icon: History, group: "Prove", Component: Replay },
+  { path: "/audit", title: "Audit Log", icon: ScrollText, group: "Prove", Component: AuditLog },
 ];
+
+export const GlossaryIcon = BookOpen;

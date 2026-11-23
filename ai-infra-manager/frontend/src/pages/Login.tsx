@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui/button";
+import { Button, Logo } from "@/components/ui";
+import { COPY } from "@/copy/strings";
 import { useAuth } from "@/lib/auth";
 
 export default function Login() {
@@ -26,38 +27,28 @@ export default function Login() {
       setBusy(false);
     }
   }
-
+  const input = "t-body mt-1 h-10 w-full rounded-[8px] border border-border-strong bg-surface px-3 text-text-1";
   return (
-    <div className="grid h-full place-items-center px-4">
-      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-[var(--radius)] border border-[var(--line)] bg-[var(--panel)] p-6">
-        <div>
-          <div className="text-[11px] uppercase tracking-[0.2em] text-[var(--muted)]">capstone</div>
-          <h1 className="text-xl font-semibold">Infra Manager</h1>
-          <p className="mt-1 text-sm text-[var(--muted)]">Viewers can read everything. Operators can also request changes, each confirmed.</p>
+    <div className="grid h-full place-items-center bg-canvas px-4">
+      <form onSubmit={submit} className="card w-full max-w-sm space-y-4 p-6">
+        <div className="flex items-center gap-3">
+          <Logo size={32} />
+          <div>
+            <div className="t-card text-text-1">{COPY.product}</div>
+            <div className="t-cap text-text-3">{COPY.productSub}</div>
+          </div>
         </div>
-        <label className="block text-sm">
+        <p className="t-body text-text-2">Viewers can see everything. Operators can also request changes; each one is confirmed and checked by the guardrails.</p>
+        <label className="t-label block text-text-2">
           Username
-          <input
-            className="mt-1 w-full rounded-md border border-[var(--line)] bg-[var(--bg)] px-3 py-2"
-            value={u}
-            onChange={(e) => setU(e.target.value)}
-            autoComplete="username"
-            required
-          />
+          <input className={input} value={u} onChange={(e) => setU(e.target.value)} autoComplete="username" required />
         </label>
-        <label className="block text-sm">
+        <label className="t-label block text-text-2">
           Password
-          <input
-            type="password"
-            className="mt-1 w-full rounded-md border border-[var(--line)] bg-[var(--bg)] px-3 py-2"
-            value={p}
-            onChange={(e) => setP(e.target.value)}
-            autoComplete="current-password"
-            required
-          />
+          <input type="password" className={input} value={p} onChange={(e) => setP(e.target.value)} autoComplete="current-password" required />
         </label>
-        {err && <p className="text-sm text-[var(--bad)]">{err}</p>}
-        <Button className="w-full" disabled={busy}>
+        {err && <p className="t-body text-bad">{err}</p>}
+        <Button type="submit" className="w-full" disabled={busy}>
           {busy ? "Signing in…" : "Sign in"}
         </Button>
       </form>

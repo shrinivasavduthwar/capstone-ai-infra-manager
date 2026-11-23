@@ -3,20 +3,11 @@ import AppShell from "./components/AppShell";
 import { RequireAuth } from "./lib/auth";
 import Login from "./pages/Login";
 import { PAGES } from "./pages/registry";
-import Directions from "./directions/Directions";
 
 export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
-      <Route
-        path="/directions/:id"
-        element={
-          <RequireAuth>
-            <Directions />
-          </RequireAuth>
-        }
-      />
       <Route
         element={
           <RequireAuth>

@@ -127,10 +127,15 @@ def infra_range(start: float, end: float, step: float = 15) -> dict:
             return "loadgen"
         return "worker" if (n or "").startswith("i-") else "server"
 
+    ever_ready: set = set()
+
     def node_at(n, t):
         if t not in ready_n[n]["vals"]:
             return None
-        return "ready" if ready_n[n]["vals"][t] >= 1 else "provisioning"
+        if ready_n[n]["vals"][t] >= 1:
+            ever_ready.add(n)
+            return "ready"
+        return "notready" if n in ever_ready else "provisioning"     # was Ready before: stopped responding
 
     def pod_at(p, t):
         if t not in pinfo[p]["vals"]:
@@ -168,6 +173,24 @@ def infra_range(start: float, end: float, step: float = 15) -> dict:
                     events.append((t, "pod.removed", {"name": p, "node": pinfo[p]["metric"].get("node")}))
         prev_n, prev_p = cur_n, cur_p
     return {"initial": initial or {"t": start, "nodes": [], "pods": []}, "events": events}
+
+
+def usage_range(start: float, end: float, step: float = 15) -> list[tuple[float, dict]]:
+    """[(t, {node: {"cpu": frac, "mem": frac}})] from node-exporter, joined to node names by kube_node_info."""
+    ip2node = {}
+    for r in rng(NODE_INFO, start, end, step):
+        ip2node[r["metric"].get("internal_ip")] = r["metric"].get("node")
+    by_t: dict[float, dict] = {}
+    for expr, key in ((NODE_CPU, "cpu"), (NODE_MEM, "mem")):
+        for r in rng(expr, start, end, step):
+            node = ip2node.get(r["metric"].get("instance", "").split(":")[0])
+            if not node:
+                continue
+            for t, v in r["values"]:
+                fv = float(v)
+                if fv == fv:
+                    by_t.setdefault(float(t), {}).setdefault(node, {})[key] = round(fv, 3)
+    return sorted(by_t.items())
 
 
 def node_usage() -> dict:
