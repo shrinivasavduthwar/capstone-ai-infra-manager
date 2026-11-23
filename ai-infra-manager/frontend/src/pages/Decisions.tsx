@@ -157,7 +157,7 @@ export default function Decisions() {
                     </td>
                     <td className="py-2.5">
                       {x.d.predicted.forecast_usable ? (
-                        <Chip tone={x.d.predicted.trusted === false ? "warn" : "ai"} outline>{x.d.predicted.trusted === false ? "not trusted" : "trusted"}</Chip>
+                        <Chip tone={x.d.predicted.trusted === false ? "warn" : x.d.predicted.trusted ? "ai" : "neutral"} outline>{x.d.predicted.trusted === false ? "not trusted" : x.d.predicted.trusted ? "trusted" : "no trust check"}</Chip>
                       ) : (
                         <span className="t-cap text-text-3">none</span>
                       )}

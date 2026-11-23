@@ -4,7 +4,7 @@ import { useShallow } from "zustand/react/shallow";
 import { EChart, rgba, useTokens, type EOption } from "@/charts/EChart";
 import { Card, Chip, Tooltip } from "@/components/ui";
 import { COPY } from "@/copy/strings";
-import { CURVE_SOURCE, curvePoints, firstCrossing } from "@/data/forecast";
+import { curveCaption, curvePoints, firstCrossing } from "@/data/forecast";
 import { hhmm, hhmmss } from "@/data/format";
 import { missing, useStore, type Point } from "@/data/store";
 import { useMotion } from "@/motion/tokens";
@@ -32,6 +32,12 @@ export function TrustChip() {
     return (
       <Tooltip content={f.why ?? "no forecast"}>
         <span><Chip tone="neutral">{COPY.trust.learning}</Chip></span>
+      </Tooltip>
+    );
+  if (f.trusted === null || f.trusted === undefined)
+    return (
+      <Tooltip content={COPY.trust.noGateWhy}>
+        <span><Chip tone="neutral">{COPY.trust.noGate}</Chip></span>
       </Tooltip>
     );
   if (f.trusted === false)
@@ -253,7 +259,7 @@ export function HeroChart({ onPin }: { onPin?: (id: number) => void }) {
       <div className="t-cap mt-1 flex justify-between gap-2 text-text-3">
         <span>
           {view.useProm ? "Prometheus, 15 s" : "loop passes, 30 s"}
-          {view.curve && view.f?.curveSource ? ` · ${CURVE_SOURCE[view.f.curveSource]}` : view.peak !== null ? " · forecast: peak only" : ""} · capacity = ready app copies × {useStore.getState().config?.capacity?.per_pod_rps ?? "—"} req/s (load test), max {useStore.getState().config?.capacity?.slots_per_machine ?? "—"} per machine
+          {view.curve && curveCaption(view.f) ? ` · ${curveCaption(view.f)}` : view.peak !== null ? " · forecast: peak only" : ""} · capacity = ready app copies × {useStore.getState().config?.capacity?.per_pod_rps ?? "—"} req/s (load test), max {useStore.getState().config?.capacity?.slots_per_machine ?? "—"} per machine
         </span>
         <span className="truncate">{view.gaps.length ? view.gaps.slice(-1).map(([a, b]) => `No data from ${hhmmss(a)} to ${hhmmss(b)}`)[0] : ""}</span>
       </div>

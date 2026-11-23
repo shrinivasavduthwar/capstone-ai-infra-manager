@@ -27,16 +27,30 @@ interface Run {
   price_worker_usd_per_hour: number;
   methods: Record<MKey, MethodRes>;
   headline: string;
+  best_baseline?: MKey;
   timelines: Partial<Record<MKey, [number, number | null, number | null, number | null][]>>;
   measured_day_minutes: number;
 }
 const R = results as unknown as { methods: Record<MKey, { name: string; short: string; ours: boolean; detail: string }>; runs: Run[] };
 const ORDER: MKey[] = ["a", "b", "c"];
 
-function CompareCard({ title, unit, rows, digits = 0, sub, lowerIsBetter = true }: { title: string; unit: string; rows: { k: MKey; v: number }[]; digits?: number; sub: React.ReactNode; lowerIsBetter?: boolean }) {
+/** "+$0.0066 (+10%)", "−5 changes (−62%)", "+15 s (+50%)", "the same". No % when the baseline is 0. */
+export function fmtDelta(diff: number, base: number, unit: string, digits: number): string {
+  const r = Number(diff.toFixed(digits));
+  if (r === 0) return "the same";
+  const sign = r > 0 ? "+" : "−";
+  const mag = Math.abs(r).toFixed(digits);
+  const val = unit === "$" ? `${sign}$${mag}` : `${sign}${mag} ${unit}`;
+  if (base === 0) return val;
+  const pct = Math.round((100 * diff) / base);
+  return `${val} (${pct > 0 ? "+" : pct < 0 ? "−" : ""}${Math.abs(pct)}%)`;
+}
+
+function CompareCard({ title, unit, rows, base, digits = 0, sub }: { title: string; unit: string; rows: { k: MKey; v: number }[]; base: MKey; digits?: number; sub: React.ReactNode }) {
   const tk = useTokens();
   const ours = rows.find((r) => r.k === "c")!.v;
-  const bestBase = rows.filter((r) => r.k !== "c").reduce((a, b) => (lowerIsBetter ? (b.v < a.v ? b : a) : b.v > a.v ? b : a));
+  // every card compares Ours with the same best baseline (least SLA time, ties -> cheaper; scripts/build_results.py)
+  const bestBase = rows.find((r) => r.k === base)!;
   const diff = ours - bestBase.v;
   const data = rows.map((r) => ({ name: R.methods[r.k].short, v: r.v, k: r.k }));
   return (
@@ -57,7 +71,7 @@ function CompareCard({ title, unit, rows, digits = 0, sub, lowerIsBetter = true 
         </ResponsiveContainer>
       </div>
       <p className="t-cap num mt-2 text-text-2">
-        Ours vs {R.methods[bestBase.k].short}: {diff === 0 ? "the same" : `${diff > 0 ? "+" : "−"}${Math.abs(diff).toFixed(digits)} ${unit}`}
+        Ours vs {R.methods[bestBase.k].short} (best baseline): {fmtDelta(diff, bestBase.v, unit, digits)}
       </p>
       <div className="t-cap mt-1 text-text-3">{sub}</div>
     </Card>
@@ -70,7 +84,8 @@ export default function Results() {
   const scenarios = [...new Set(runs.map((r) => r.scenario))];
   const [scenario, setScenario] = useState(scenarios[0] ?? "");
   const run = runs.find((r) => r.scenario === scenario) ?? null;
-  const [base, setBase] = useState<MKey>("b");
+  const best = (run?.best_baseline ?? "b") as MKey;
+  const [base, setBase] = useState<MKey>(best);
   const [note, setNote] = useState(false);
   const sla = useStore((s) => s.config?.sla_ms ?? null);
   const line = useMemo(() => {
@@ -103,12 +118,14 @@ export default function Results() {
       </div>
       <div className="grid grid-cols-3 gap-4">
         <CompareCard
+          base={best}
           title="Reliability: time over target"
           unit="s"
           rows={ORDER.map((k) => ({ k, v: m[k].sla_violation_s }))}
           sub={<span className="num">Response time (p95) median / max: {ORDER.map((k) => `${R.methods[k].short} ${m[k].p95_median_ms} / ${m[k].p95_max_ms} ms`).join(" · ")}. Target {sla ?? "—"} ms; 15-s samples.</span>}
         />
         <CompareCard
+          base={best}
           title="Cost: worker machines"
           unit="$"
           digits={4}
@@ -116,6 +133,7 @@ export default function Results() {
           sub={<span className="num">Worker-hours: {ORDER.map((k) => `${R.methods[k].short} ${m[k].web_worker_hours}`).join(" · ")} at ${run.price_worker_usd_per_hour}/h (AWS list price, ap-south-1). The server is the same for all three and not included.</span>}
         />
         <CompareCard
+          base={best}
           title="Stability: app-copy changes"
           unit="changes"
           rows={ORDER.map((k) => ({ k, v: m[k].actions.pod_changes }))}
@@ -124,7 +142,7 @@ export default function Results() {
       </div>
       <Card
         title={`Response time during the measured day (ms) — ours vs ${R.methods[base].short}`}
-        right={<Segmented<MKey> size="sm" value={base} onChange={setBase} options={[{ value: "a", label: "vs Threshold" }, { value: "b", label: "vs HPA" }]} />}
+        right={<Segmented<MKey> size="sm" value={base} onChange={setBase} options={(["a", "b"] as MKey[]).map((k) => ({ value: k, label: `vs ${R.methods[k].short}` }))} />}
       >
         <div className="h-56">
           <ResponsiveContainer>

@@ -91,7 +91,8 @@ export default function AppShell() {
               </motion.div>
             </AnimatePresence>
           </main>
-          {source === "replay" && <TransportBar />}
+          {/* Results is a static page built from the result files: no replay clock to drive */}
+          {source === "replay" && loc.pathname !== "/results" && <TransportBar />}
         </div>
       </div>
     </Tip.Provider>

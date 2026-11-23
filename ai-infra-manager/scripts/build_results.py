@@ -18,28 +18,34 @@ RES = ROOT / "experiments" / "results"
 OUT = ROOT / "frontend" / "src" / "data" / "results.json"
 
 METHODS = {
-    "a": {"name": "Threshold + ASG target tracking", "short": "Threshold", "ours": False,
+    "a": {"name": "Threshold + ASG target tracking", "short": "Threshold + ASG", "ours": False,
           "detail": "every 30 s: CPU / requested > 80 % → +1 pod, < 40 % for 5 min → −1; nodes: AWS ASG target tracking on server CPU 70 %"},
-    "b": {"name": "HPA + ASG target tracking", "short": "HPA", "ours": False,
+    "b": {"name": "HPA + ASG target tracking", "short": "HPA + ASG", "ours": False,
           "detail": "Kubernetes HPA (CPU 80 % of requests, min 3, max 10) + the same AWS target tracking"},
     "c": {"name": "Our system (hybrid_p1)", "short": "Ours", "ours": True,
           "detail": "the in-cluster agent loop, hybrid_p1, seasonal-naive forecaster, autonomous"},
 }
-SCENARIO = {"pilot": "Daily traffic trace + injected spike (W warm-up day, D measured day)"}
+# plain words; the trace is a recorded Wikipedia day compressed to 60 min with the trace builder's flash sale
+# (docs/pilot_protocol.md), replayed after a warm-up day
+SCENARIO = {"pilot": "Recorded daily traffic (with a flash sale) + one injected spike"}
+
+
+def best_baseline(m: dict) -> str:
+    """Best baseline = least SLA time; ties -> cheaper worker cost. Every Results card compares Ours with it."""
+    base = {k: v for k, v in m.items() if k != "c"}
+    return min(base, key=lambda k: (base[k]["sla_violation_s"], base[k]["web_worker_usd"]))
 
 
 def headline(m: dict, repeats: int) -> str:
     c = m["c"]
-    base = {k: v for k, v in m.items() if k != "c"}
-    # best baseline = least SLA time; ties -> cheaper worker cost
-    bk = min(base, key=lambda k: (base[k]["sla_violation_s"], base[k]["web_worker_usd"]))
-    b = base[bk]
+    bk = best_baseline(m)
+    b = m[bk]
     if c["sla_violation_s"] == b["sla_violation_s"]:
-        sla = f"matched the best baseline ({METHODS[bk]['name']}) on SLA ({c['sla_violation_s']} s over target)"
+        sla = f"matched the best baseline ({METHODS[bk]['short']}) on SLA ({c['sla_violation_s']} s over target)"
     elif c["sla_violation_s"] < b["sla_violation_s"]:
-        sla = f"spent less time over target than the best baseline ({METHODS[bk]['name']}): {c['sla_violation_s']} s vs {b['sla_violation_s']} s"
+        sla = f"spent less time over target than the best baseline ({METHODS[bk]['short']}): {c['sla_violation_s']} s vs {b['sla_violation_s']} s"
     else:
-        sla = f"spent more time over target than the best baseline ({METHODS[bk]['name']}): {c['sla_violation_s']} s vs {b['sla_violation_s']} s"
+        sla = f"spent more time over target than the best baseline ({METHODS[bk]['short']}): {c['sla_violation_s']} s vs {b['sla_violation_s']} s"
     pc, pb = c["actions"]["pod_changes"], b["actions"]["pod_changes"]
     if pc <= 0.5 * pb:
         stab = f"with far fewer pod changes ({pc} vs {pb})"
@@ -91,7 +97,8 @@ def main():
             "run": d.name.split("_", 1)[1], "kind": kind, "source": str(rep.relative_to(ROOT)).replace("\\", "/"),
             "badge": f"{kind.capitalize()} run ({repeats} repeat{'s' if repeats > 1 else ''})", "repeats": repeats,
             "scenario": SCENARIO.get(kind, kind), "price_worker_usd_per_hour": j.get("price_worker_usd_per_hour"),
-            "methods": meth, "headline": headline(meth, repeats), "timelines": timelines(d),
+            "methods": meth, "best_baseline": best_baseline(meth), "headline": headline(meth, repeats),
+            "timelines": timelines(d),
             "measured_day_minutes": round(max(m["samples"] for m in meth.values()) * 15 / 60),
         })
     OUT.parent.mkdir(parents=True, exist_ok=True)

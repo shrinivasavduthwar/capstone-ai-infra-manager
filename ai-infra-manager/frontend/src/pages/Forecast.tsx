@@ -4,7 +4,7 @@ import { useShallow } from "zustand/react/shallow";
 import { EChart, useTokens, type EOption } from "@/charts/EChart";
 import { Answer, Card, EmptyState, Tooltip } from "@/components/ui";
 import { COPY } from "@/copy/strings";
-import { CURVE_SOURCE, curvePoints, firstCrossing } from "@/data/forecast";
+import { curveCaption, curvePoints, firstCrossing } from "@/data/forecast";
 import { hhmm, hhmmss, mmss } from "@/data/format";
 import { useStore, valueAt } from "@/data/store";
 import { useMotion } from "@/motion/tokens";
@@ -76,7 +76,7 @@ export default function Forecast() {
           <div className="t-cap mt-1 text-text-3">share of forecasts within ± the model's validation MAE at that step (no prediction interval is produced)</div>
         </Card>
         <Card title="Trust right now" right={<TrustChip />}>
-          <div className="t-body text-text-1">{!f ? "—" : !f.usable ? COPY.trust.learning : f.trusted === false ? "Not trusted — the AI reacts to live traffic" : "Reliable — the trust gate passed"}</div>
+          <div className="t-body text-text-1">{!f ? "—" : !f.usable ? COPY.trust.learning : f.trusted === false ? "Not trusted — the AI reacts to live traffic" : f.trusted ? "Reliable — the trust gate passed" : COPY.trust.noGateWhy}</div>
           <div className="t-cap mt-1 text-text-3">
             model {f?.model ?? "—"} · recent error {f?.errorRatio != null ? `${f.errorRatio.toFixed(2)}×` : "—"} its validation error
           </div>
@@ -99,8 +99,8 @@ export default function Forecast() {
                 ? `Traffic expected to pass the ${Math.round(capNow!)} req/s the current machines can handle at ~${hhmm(crossAt!)} (in ${mmss(crossAt! - s.clock)}), peaking near ${Math.round(crossVal!)} req/s.`
                 : `Traffic expected to reach about ${Math.round(peak!)} req/s, more than the ${Math.round(capNow!)} req/s the current machines can handle, by ~${hhmm(peakAt!)} (in ${mmss(peakAt! - s.clock)}).`}
               <div className="t-cap mt-1 text-text-3">
-                forecast made {hhmmss(f!.t)} UTC · {f!.trusted === false ? "not trusted" : "trusted"}
-                {pts && f?.curveSource ? ` · ${CURVE_SOURCE[f.curveSource]}` : " · peak only (curve not recorded), so this is the peak time, not the first crossing"}
+                forecast made {hhmmss(f!.t)} UTC · {f!.trusted === false ? "not trusted" : f!.trusted ? "trusted" : "no trust check recorded"}
+                {pts && curveCaption(f) ? ` · ${curveCaption(f)}` : " · peak only (curve not recorded), so this is the peak time, not the first crossing"}
               </div>
             </div>
           ) : (

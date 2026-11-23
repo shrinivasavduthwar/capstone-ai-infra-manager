@@ -2,13 +2,13 @@
  "methods": {
   "a": {
    "name": "Threshold + ASG target tracking",
-   "short": "Threshold",
+   "short": "Threshold + ASG",
    "ours": false,
    "detail": "every 30 s: CPU / requested > 80 % \u2192 +1 pod, < 40 % for 5 min \u2192 \u22121; nodes: AWS ASG target tracking on server CPU 70 %"
   },
   "b": {
    "name": "HPA + ASG target tracking",
-   "short": "HPA",
+   "short": "HPA + ASG",
    "ours": false,
    "detail": "Kubernetes HPA (CPU 80 % of requests, min 3, max 10) + the same AWS target tracking"
   },
@@ -26,7 +26,7 @@
    "source": "experiments/results/pilot_pilot1/pilot_report.json",
    "badge": "Pilot run (1 repeat)",
    "repeats": 1,
-   "scenario": "Daily traffic trace + injected spike (W warm-up day, D measured day)",
+   "scenario": "Recorded daily traffic (with a flash sale) + one injected spike",
    "price_worker_usd_per_hour": 0.0923,
    "methods": {
     "a": {
@@ -96,7 +96,8 @@
      "agent_actions": {}
     }
    },
-   "headline": "In the pilot (one repeat), our system matched the best baseline (HPA + ASG target tracking) on SLA (0 s over target), with far fewer pod changes (3 vs 8), at about 10% higher worker cost.",
+   "best_baseline": "b",
+   "headline": "In the pilot (one repeat), our system matched the best baseline (HPA + ASG) on SLA (0 s over target), with far fewer pod changes (3 vs 8), at about 10% higher worker cost.",
    "timelines": {
     "a": [
      [

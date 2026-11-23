@@ -87,7 +87,8 @@ export function AiLoopStepper() {
         </div>
       </LayoutGroup>
       <span className="t-cap num text-text-3">
-        {current ? `Step: ${STEP_LABEL[current]}` : next !== null && next >= 0 && next <= interval ? `Watching · next check in ${next} s` : lastPass ? `Watching · last check ${ago(clock - lastPass.t)}` : "Watching"}
+        {/* the stepper above already highlights the current step: no second "Step: …" line (blank keeps the height) */}
+        {current ? " " : next !== null && next >= 0 && next <= interval ? `Watching · next check in ${next} s` : lastPass ? `Watching · last check ${ago(clock - lastPass.t)}` : "Watching"}
       </span>
     </button>
   );

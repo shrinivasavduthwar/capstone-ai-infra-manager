@@ -69,18 +69,26 @@ def test_cost_math():
 
 # ---------------- decided by + sentence ----------------
 
-@pytest.mark.parametrize("trigger,label", [("forecast", "Forecast rule"), ("ppo", "RL policy (PPO)"),
-                                           ("twin_safety", "Twin safety override"), ("rules_v2", "Safety rule"),
-                                           ("sla", "Safety rule")])
+@pytest.mark.parametrize("trigger,label", [("forecast", "Rules v2 + forecast"), ("ppo", "RL policy (PPO)"),
+                                           ("twin_safety", "Twin safety override"), ("rules_v2", "Rules v2"),
+                                           ("sla", "Rules v2 (SLA rule)")])
 def test_decided_by_from_trigger(trigger, label):
     assert ex.decided_by(summary(trigger=trigger))["label"] == label
 
 
+def test_safety_label_only_for_the_twin_override():
+    """'Safety' is reserved for policy_v2's twin safety override; every label is a real component name."""
+    assert [k for k, v in ex.DECIDED_BY.items() if "afety" in v] == ["twin_safety"]
+    import agents.policy_v2 as pv2
+    src = Path(pv2.__file__).read_text()
+    for trig in ("forecast", "sla", "rules_v2", "twin_safety", "ppo"):
+        assert f'"{trig}"' in src, trig                    # each trigger key exists in the policy code
+
+
 def test_decided_by_agents_and_missing():
     assert ex.decided_by(summary("block_ip", {"ip": "198.51.100.7", "ttl_minutes": 30}, source="security"))["label"] \
-        == "Fault handler (security agent)"
-    assert ex.decided_by(summary("rollback", {"to_image": "a:v1"}, source="recovery"))["label"] == \
-        "Fault handler (recovery agent)"
+        == "Security agent"
+    assert ex.decided_by(summary("rollback", {"to_image": "a:v1"}, source="recovery"))["label"] == "Recovery agent"
     assert ex.decided_by(None)["label"] == "Not recorded"
     assert ex.decided_by(summary(), "human")["label"] == "Operator"
 
@@ -91,17 +99,18 @@ def dec(action="scale_pods", params=None, mode="autonomous"):
 
 
 def test_sentence_scale_up_sla_executed():
-    s = summary(p95=0.42)
+    s = summary(p95=0.42, trigger="sla", reasons=["pods 3 (Ready per node [3, 0]), web workers 0",
+                                                  "rules v2: p95 0.420 s above the SLA: pods -> 4 now"])
     out = ex.explain(dec(), s, {"id": 1, "status": "success", "requested_by": "agent", "message": "scaled web 3 -> 4"}, SLA)
-    assert out["sentence"] == "Added 1 app copy because response time reached 420 ms, above the 300 ms target."
-    assert len(out["sentence"].split()) < 25
-    assert out["decided_by"]["label"] == "Safety rule"
+    assert out["sentence"] == ("Added 1 app copy because response time reached 420 ms, above the 300 ms target, so the "
+                               "rule runs as many app copies as the ready machines can (4).")
+    assert out["decided_by"]["label"] == "Rules v2 (SLA rule)"
     assert out["did"]["text"] == "+1 app copy (3 → 4)"
     assert "Executed" in out["did"]["execution"]
 
 
 def test_sentence_recommend_mode_says_recommends():
-    s = summary(p95=0.42, mode="recommend")
+    s = summary(p95=0.42, mode="recommend", trigger="sla", reasons=["rules v2: p95 0.420 s above the SLA: pods -> 4 now"])
     out = ex.explain(dec(mode="recommend"), s, {"id": 1, "status": "recommended", "requested_by": "agent"}, SLA)
     assert out["sentence"].startswith("Recommends adding 1 app copy because")
     assert "not executed (recommend mode)" in out["did"]["execution"]
@@ -111,10 +120,14 @@ def test_sentence_forecast_uses_recorded_numbers_only():
     fc = {"model": "seasonal_naive", "usable": True, "trusted": True, "horizon_s": 600, "rps_peak": 140.0,
           "demand_peak_conservative": 128.9, "peak_in_s": 420}
     s = summary("scale_nodes", {"delta": 1}, trigger="forecast", rps=38.9, p95=0.117, spec=4, ready=4, forecast=fc,
-                reasons=["pods 4 (Ready per node [4, 0]), web workers 0"])
+                reasons=["pods 4 (Ready per node [4, 0]), web workers 0",
+                         "rules v2: planned demand 129 req/s (projected 49, forecast 129) > 60% of the server's 208",
+                         "proactive: without the forecast the rules would not scale up now"])
     out = ex.explain(dec("scale_nodes", {"delta": 1}), s, {"id": 2, "status": "success", "requested_by": "agent"}, SLA)
-    assert out["sentence"] == ("Added a machine because the forecast expects about 129 req/s within 10 minutes, "
-                               "close to the 211 req/s the current machines handle.")
+    # the Day 7 22:54 decision: the real rule (60 % of the server's planned 208 req/s), not "close to" capacity
+    assert out["sentence"] == ("Added a machine because the forecast expects about 129 req/s within 10 minutes (after "
+                               "subtracting its validation error), above the rule's limit of 60% of the server's "
+                               "planned 208 req/s (125 req/s).")
     assert out["decided_by"]["key"] == "forecast"
     assert "trusted" in out["predicted"]["text"]
 
@@ -125,7 +138,8 @@ def test_sentence_block_ip_and_rollback():
     out = ex.explain(dec("block_ip", {"ip": "198.51.100.77", "ttl_minutes": 30}), s,
                      {"id": 3, "status": "success", "requested_by": "agent"}, SLA)
     assert out["sentence"] == ("Blocked 1 address for 30 minutes because it made 300 failed logins in 10 minutes "
-                               "(100% of its attempts failed).")
+                               "(100% of its attempts failed), over the agent's limit of 30 failed logins in 10 "
+                               "minutes with at least 50% failing.")
     s = summary("rollback", {"to_image": "shrinivas02/web:v1.1", "from_image": "shrinivas02/web:v2-broken"},
                 source="recovery", failures=["critical crash_loop web-5ffb"])
     out = ex.explain(dec("rollback", {"to_image": "shrinivas02/web:v1.1", "from_image": "shrinivas02/web:v2-broken"}), s,
@@ -282,7 +296,7 @@ def test_routes(api):
     assert c["sla_ms"] == round(settings.sla_p95_seconds * 1000) and c["max_machines"] == 1 + settings.max_nodes
     assert c["capacity"]["per_pod_rps"] == 52.7 and c["forecast_band"] is None
     d = api.get("/api/stratus/decisions", headers=h).json()
-    assert len(d["items"]) == 1 and d["items"][0]["decided_by"]["label"] == "Safety rule"
+    assert len(d["items"]) == 1 and d["items"][0]["decided_by"]["label"] == "Rules v2"
     assert d["items"][0]["result"]["state"] == "worked"
     assert d["summary"]["acted"] == 1 and d["summary"]["worked"] == 1 and d["summary"]["checks"] == 8
     assert len(api.get("/api/stratus/decisions?include_waits=true", headers=h).json()["items"]) == 8
@@ -378,3 +392,72 @@ def test_forecast_event_carries_recorded_curve():
     s["forecast_curve"]["made_at"] = "2026-11-20T11:00:00+00:00"            # a curve from another forecast: dropped
     f = next(e for e in E.pass_events(p, [], SLA) if e["type"] == "forecast.updated")["data"]
     assert "curve" not in f
+
+
+# ---------------- sentences vs the policy code (2026-11-24) ----------------
+
+def _obs(**kw):
+    o = {"rps_1m": 40.0, "rps_5m": 40.0, "p95": 0.12, "forecast": None, "spec": 4, "workers": 0, "workers_ready": 0,
+         "workers_joining": 0, "demand_window": [], "in_cooldown": lambda a, p: False}
+    o.update(kw)
+    return o
+
+
+def _cause(kind, by, line, params=None):
+    f = ex.facts(summary(reasons=[line]))
+    return ex.cause_for(kind, by, f, params or {}, SLA)
+
+
+def test_every_rules_v2_reason_line_gives_a_sentence_with_its_threshold():
+    """Drive the REAL rules (agents/rules_v2.py, live params) and check each line it writes is turned into a sentence
+    that states that rule's own threshold, never a paraphrase like 'close to'."""
+    from agents.policy_v2 import load_rules_params
+    from agents.rules_v2 import RulesV2
+    r = RulesV2(load_rules_params())
+    p = r.p
+    cap = r.server_cap()
+    # node up from projected traffic (no forecast)
+    a, prm, why = r.decide(_obs(rps_1m=150.0, rps_5m=140.0))
+    assert a == "scale_nodes"
+    s = _cause("node_up", "rules_v2", f"rules v2: {why}")
+    assert f"{p.node_up_frac:.0%} of the server's planned {cap:.0f} req/s ({p.node_up_frac * cap:.0f} req/s)" in s
+    # node up from the forecast
+    fc = {"usable": True, "rps": [130.0] * 40, "val_mae_at_peak": 1.0}
+    a, prm, why = r.decide(_obs(forecast=fc))
+    assert a == "scale_nodes"
+    s = _cause("node_up", "forecast", f"rules v2: {why}")
+    assert s.startswith("the forecast expects about 129 req/s") and "close to" not in s
+    # pods follow the Ready machines (the 22:55 decision)
+    a, prm, why = r.decide(_obs(spec=4, workers=1, workers_ready=1))
+    assert (a, prm) == ("scale_pods", {"replicas": 8})
+    assert _cause("pods_up", "rules_v2", f"rules v2: {why}") == "the rule fills every ready machine: 2 machines × 4 app copies"
+    # SLA rule
+    a, prm, why = r.decide(_obs(p95=0.5, spec=3))
+    assert _cause("pods_up", "sla", f"rules v2: {why}").startswith("response time reached 500 ms, above the 300 ms target")
+    # pods back to what the Ready machines run
+    a, prm, why = r.decide(_obs(spec=8, workers=0, workers_ready=0))
+    assert _cause("pods_down", "rules_v2", f"rules v2: {why}") == "only 1 machine is ready, and they run 4 app copies"
+    # slow worker removal
+    window = [10.0] * (p.down_window_min * 2)
+    a, prm, why = r.decide(_obs(rps_1m=10.0, rps_5m=10.0, spec=8, workers=1, workers_ready=1, demand_window=window))
+    assert (a, prm) == ("scale_nodes", {"delta": -1})
+    s = _cause("node_down", "rules_v2", f"rules v2: {why}")
+    assert s == (f"traffic stayed below {p.down_frac:.0%} of the server's planned {cap:.0f} req/s "
+                 f"({p.down_frac * cap:.0f} req/s) for {p.down_window_min} minutes")
+
+
+def test_ppo_twin_and_day4_reason_lines_give_sentences():
+    ppo = "PPO (hybrid_p1) removes the web worker (P(remove) 0.61): the twin predicts the server alone holds the planned 113 req/s below the SLA"
+    assert _cause("node_down", "ppo", ppo) == ("the RL policy chose to remove the worker (probability 0.61) once the "
+                                               "digital twin predicted the server alone keeps the planned 113 req/s "
+                                               "under the 300 ms target")
+    twin = "safety override: the twin predicts p95 412 ms > SLA for the Ready pods [3, 0] at the planned 160 req/s"
+    assert _cause("pods_up", "twin_safety", twin) == ("the digital twin predicted 412 ms response time at the planned "
+                                                      "160 req/s, above the 300 ms target")
+    d4 = "4 pods; at 36.4 req/s per pod (70% of the measured 52) demand needs 5"
+    assert _cause("pods_up", "capacity", d4) == "traffic needs 5 app copies at 36.4 req/s per app copy (70% of the measured 52)"
+    f = ex.facts(summary(reasons=[d4, "needs 5 pods, more than the 4 the nodes can run (the server saturates)"]))
+    assert ex.cause_for("node_up", "capacity", f, {}, SLA) == ("traffic needs 5 app copies at 36.4 req/s per app copy "
+                                                               "(70% of the measured 52), more than the 4 the machines can run")
+    # no rule line -> no cause (never guessed)
+    assert _cause("pods_up", "rules_v2", "pods 3 (Ready per node [3, 0])") is None

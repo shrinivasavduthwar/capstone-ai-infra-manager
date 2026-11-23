@@ -15,7 +15,16 @@ export function firstCrossing(pts: [number, number][] | null, cap: number | null
   return pts.find(([t, v]) => t > after && v > cap) ?? null;
 }
 
-export const CURVE_SOURCE: Record<string, string> = {
-  recorded: "forecast curve recorded by the loop",
-  recomputed_offline: "forecast recomputed offline with the live forecaster",
-};
+const MODEL_NAME: Record<string, string> = { lstm_night3: "LSTM", seasonal_naive: "seasonal naive" };
+
+/** Caption for where the drawn curve comes from, with the real largest peak difference for offline recomputes. */
+export function curveCaption(f: ForecastEv | null): string | null {
+  if (!f?.curve?.length || !f.curveSource) return null;
+  if (f.curveSource === "recorded") return "forecast curve recorded by the loop";
+  const m = MODEL_NAME[f.curveModel ?? f.model ?? ""] ?? f.curveModel ?? f.model ?? "model not recorded";
+  const d = f.curveMaxDiffRps;
+  if (d === undefined || d === null) return `forecast recomputed offline (${m})`;
+  return d === 0
+    ? `forecast recomputed offline with the live forecaster (${m}, same peaks as recorded)`
+    : `forecast recomputed offline (${m}, within ${d} req/s of the recorded value)`;
+}

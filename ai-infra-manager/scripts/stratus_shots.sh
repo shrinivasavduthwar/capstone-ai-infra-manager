@@ -39,6 +39,10 @@ if want overview; then
   specs+=("overview_forecast-curve_1440x900=/?run=pilot1_c&at=1440@1440x900")
   specs+=("overview_forecast-curve_dark_1440x900=/?run=pilot1_c&at=1440&theme=dark@1440x900")
 fi
+if want decisions; then
+  # the Day 7 forecast scale-up + the rules v2 fill (labels "Rules v2 + forecast" / "Rules v2")
+  specs+=("decisions_day7_1440x900=/decisions?run=day7_forecast_scaleup&at=840@1440x900")
+fi
 if want forecast; then
   specs+=("forecast_forecast-curve_1440x900=/forecast?run=pilot1_c&at=1440@1440x900")
 fi

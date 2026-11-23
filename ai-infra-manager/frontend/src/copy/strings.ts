@@ -22,6 +22,8 @@ export const COPY = {
     reliable: "Forecast reliable",
     untrusted: "Forecast not trusted right now — reacting to live traffic",
     learning: "Learning — not enough history yet to forecast",
+    noGate: "No trust check recorded",
+    noGateWhy: "This run predates the forecast trust gate (added 2026-11-20), so no trust result was recorded; the forecast was used as it was.",
   },
   mode: { autonomous: "Acting automatically", recommend: "Recommending only", manual: "Manual mode" },
   sim: "Simulation by the digital twin — an estimate. Nothing is changed.",

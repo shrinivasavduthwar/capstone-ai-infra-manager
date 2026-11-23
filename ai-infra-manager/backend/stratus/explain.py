@@ -25,25 +25,33 @@ WINDOW_END_S = 180
 EXECUTED = ("success", "rolled_back", "pending")
 RECOVERY = ("rollback", "restart_pod", "replace_node")
 
+# Labels = the component names in the code (agents/policy_v2.py `trigger`, agents/rules_v2.py, the agents).
+# "Safety" appears only in "Twin safety override" (policy_v2's safety override); guardrail refusals are not a
+# "decided by" (they show as Refused).
 DECIDED_BY = {
-    "forecast": "Forecast rule",
+    "forecast": "Rules v2 + forecast",
     "ppo": "RL policy (PPO)",
     "twin_safety": "Twin safety override",
-    "rules_v2": "Safety rule",
-    "sla": "Safety rule",
-    "capacity": "Capacity rule (Day 4 rules)",
-    "security": "Fault handler (security agent)",
-    "recovery": "Fault handler (recovery agent)",
+    "rules_v2": "Rules v2",
+    "sla": "Rules v2 (SLA rule)",
+    "capacity": "Day 4 rules",
+    "security": "Security agent",
+    "recovery": "Recovery agent",
     "human": "Operator",
     "verifier": "Verifier (undo)",
 }
 DECIDED_BY_DETAIL = {
-    "forecast": "hybrid_p1: rules v2 scaled up because of the live forecast (it would not have scaled without it)",
-    "ppo": "hybrid_p1: the PPO policy owns worker removal when its training mask allows it",
-    "twin_safety": "hybrid_p1: the digital twin predicted an SLA breach, so capacity was added",
-    "rules_v2": "hybrid_p1: reactive rules v2 (capacity and SLA rules on measured traffic)",
-    "sla": "hybrid_p1: reactive rules v2, p95 above the SLA",
-    "capacity": "policy 'rules' (Day 4 capacity model: needed pods = demand / planned per-pod capacity)",
+    "forecast": "hybrid_p1, trigger 'forecast': a rules v2 scale-up that the same rules would NOT take without the "
+                "live forecast (the forecast's conservative 10-min peak raised the planned demand)",
+    "ppo": "hybrid_p1, trigger 'ppo': the PPO policy owns worker removal, only when its mask allows it (a worker "
+           "exists, none joining, no cooldown, and the twin predicts the server alone stays under the SLA)",
+    "twin_safety": "hybrid_p1, trigger 'twin_safety': no rule acted, but the digital twin predicted p95 above the "
+                   "SLA at the planned demand, so app copies go to full (else a worker is added)",
+    "rules_v2": "hybrid_p1, trigger 'rules_v2': agents/rules_v2.py on measured traffic (fill every Ready machine "
+                "with its app copies; request a worker above a share of the server's planned capacity)",
+    "sla": "hybrid_p1, trigger 'sla': rules v2's SLA rule: p95 above the target and room on the Ready machines, "
+           "so app copies go to what they can run now",
+    "capacity": "policy 'rules' (Day 4 decision agent): needed app copies = demand / the planned per-copy rate",
     "security": "security agent proposal (brute-force detection from the app's login logs)",
     "recovery": "recovery agent proposal for a failure-agent finding",
     "human": "requested by a person through the guarded actions path",
@@ -201,49 +209,112 @@ def human_failure(f: str) -> str:
             "high_latency": "response time was high"}.get(typ, typ.replace("_", " "))
 
 
+# The rule lines the policy code writes into the decision's reasons (agents/rules_v2.py RulesV2.decide,
+# agents/policy_v2.py, agents/decision.py for Day 4). Sentences quote THESE numbers and thresholds; when a line is
+# missing the cause is left out rather than paraphrased.
+R_NODE_UP = re.compile(r"rules v2: planned demand (\d+) req/s \(projected (\d+), forecast (n/a|\d+)\) > (\d+)% of the "
+                       r"server's (\d+)")
+R_FULL = re.compile(r"rules v2: pods (\d+) -> (\d+) \((full|need), (\d+) Ready node\(s\)\)")
+R_SLA = re.compile(r"rules v2: p95 ([\d.]+) s above the SLA: pods -> (\d+) now")
+R_ONLY = re.compile(r"rules v2: pods (\d+) -> (\d+): only (\d+) Ready node\(s\)")
+R_DOWN = re.compile(r"demand below (\d+)% of the server's (\d+) req/s for (\d+) min(?: and forecast (\d+) req/s)?")
+R_PPO = re.compile(r"PPO \(hybrid_p1\) removes the web worker(?: \(P\(remove\) ([\d.]+)\))?: the twin predicts the server "
+                   r"alone holds the planned (\d+) req/s below the SLA")
+R_TWIN = re.compile(r"safety override: the twin predicts p95 (\d+) ms > SLA for the Ready pods \[([\d,\s]*)\] at the "
+                    r"planned (\d+) req/s")
+R_D4_NEED = re.compile(r"at ([\d.]+) req/s per pod \((\d+)% of the measured (\d+)\) demand needs (\d+)")
+R_D4_MORE = re.compile(r"needs (\d+) pods, more than the (\d+) the nodes can run")
+
+
+def _find(rx, reasons):
+    for r in reasons:
+        m = rx.search(r)
+        if m:
+            return m
+    return None
+
+
 def cause_for(kind: str, by: str, f: dict, params: dict, sla_ms: int) -> str | None:
-    rps, cap, p95 = f["rps"], f["capacity_rps"], f["p95_ms"]
-    fc = f["forecast"]
-    if by == "forecast":
-        peak = fc["peak_conservative"] or fc["peak"]
-        h = fc["horizon_s"]
-        if peak is not None and h:
-            rel = "more than" if cap is not None and peak > cap else "close to"
-            tail = f", {rel} the {cap:.0f} req/s the current machines handle" if cap is not None else ""
-            return f"the forecast expects about {peak:.0f} req/s within {h / 60:.0f} minutes{tail}"
+    rs = f["reasons"]
+    if by in ("forecast", "rules_v2", "sla"):
+        if kind == "node_up":
+            m = _find(R_NODE_UP, rs)
+            if not m:
+                return None
+            planned, proj, fcv, pct, cap = int(m[1]), int(m[2]), m[3], int(m[4]), int(m[5])
+            limit = f"above the rule's limit of {pct}% of the server's planned {cap} req/s ({pct * cap / 100:.0f} req/s)"
+            if by == "forecast" and fcv != "n/a":
+                return f"the forecast expects about {fcv} req/s within 10 minutes (after subtracting its validation error), {limit}"
+            return f"traffic projected 2 minutes ahead reaches {planned} req/s, {limit}"
+        if kind == "pods_up":
+            m = _find(R_SLA, rs)
+            if m:
+                return (f"response time reached {float(m[1]) * 1000:.0f} ms, above the {sla_ms} ms target, so the rule "
+                        f"runs as many app copies as the ready machines can ({m[2]})")
+            m = _find(R_FULL, rs)
+            if m and m[3] == "full":
+                n, tgt = int(m[4]), int(m[2])
+                per = tgt // n if n else None
+                return (f"the rule fills every ready machine: {n} {plural(n, 'machine', 'machines')} × {per} app copies"
+                        if per and per * n == tgt else f"the rule fills every ready machine ({n} ready, {tgt} app copies)")
+            return None
+        if kind == "pods_down":
+            m = _find(R_ONLY, rs)
+            if m:
+                n = int(m[3])
+                return f"only {n} {plural(n, 'machine is', 'machines are')} ready, and they run {m[2]} app copies"
+            return None
+        if kind == "node_down":
+            m = _find(R_DOWN, rs)
+            if not m:
+                return None
+            pct, cap, mins = int(m[1]), int(m[2]), int(m[3])
+            fc = f" and the forecast for the next 20 minutes is {m[4]} req/s" if m[4] else ""
+            return (f"traffic stayed below {pct}% of the server's planned {cap} req/s ({pct * cap / 100:.0f} req/s) "
+                    f"for {mins} minutes{fc}")
         return None
     if by == "twin_safety":
-        return (f"the digital twin predicted response time above the {sla_ms} ms target at {rps:.0f} req/s"
-                if rps is not None else f"the digital twin predicted response time above the {sla_ms} ms target")
-    if by == "ppo":
-        if f["planned_rps"] is not None:
-            return (f"the RL policy found the remaining machines hold the planned {f['planned_rps']:.0f} req/s "
-                    f"under target, saving about ${cost_mod.worker_usd_per_hour():.3f} per hour")
+        m = _find(R_TWIN, rs)
+        if m:
+            return (f"the digital twin predicted {m[1]} ms response time at the planned {m[3]} req/s, above the "
+                    f"{sla_ms} ms target")
         return None
-    if by in ("rules_v2", "sla"):
-        if kind in ("pods_up", "node_up"):
-            if p95 is not None and p95 > sla_ms:
-                return f"response time reached {p95} ms, above the {sla_ms} ms target"
-            if kind == "pods_up" and any("(full" in r for r in f["reasons"]):
-                m = cap_mod.MODEL
-                return (f"the rules keep every ready machine full ({m.slots_per_machine} app copies each)"
-                        if m else "the rules keep every ready machine full")
-            if rps is not None and cap is not None:
-                proj = f" (projected {f['projected_rps']:.0f} in 2 minutes)" if f["projected_rps"] is not None else ""
-                return f"traffic of {rps:.0f} req/s{proj} is near the {cap:.0f} req/s the current setup handles"
+    if by == "ppo":
+        m = _find(R_PPO, rs)
+        if m:
+            prob = f" (probability {float(m[1]):.2f})" if m[1] else ""
+            return (f"the RL policy chose to remove the worker{prob} once the digital twin predicted the server alone "
+                    f"keeps the planned {m[2]} req/s under the {sla_ms} ms target")
+        return None
+    if by == "capacity":
+        m = _find(R_D4_NEED, rs)
+        if not m:
             return None
-        if kind in ("pods_down", "node_down") and rps is not None:
-            if kind == "pods_down":
-                return f"traffic of {rps:.0f} req/s needs only {params.get('replicas')} app copies"
-            return (f"traffic of {rps:.0f} req/s fits on fewer machines, saving about "
-                    f"${cost_mod.worker_usd_per_hour():.3f} per hour")
+        rate, pct, meas, need = m[1], m[2], m[3], int(m[4])
+        rule = f"at {rate} req/s per app copy ({pct}% of the measured {meas})"
+        if kind == "node_up":
+            m2 = _find(R_D4_MORE, rs)
+            if m2:
+                return f"traffic needs {m2[1]} app copies {rule}, more than the {m2[2]} the machines can run"
+            return None
+        if kind == "pods_up":
+            return f"traffic needs {need} app copies {rule}"
+        if kind == "pods_down":
+            return f"traffic needs only {need} app copies {rule}"
         return None
     if by == "security" and kind == "block_ip":
         for r in f["reasons"]:
             m = LOGINS.search(r)
             if m:
+                rule = ""
+                try:                                   # the agent's own thresholds (agents/security.py)
+                    from agents import security as sec
+                    rule = (f", over the agent's limit of {sec.BF_CONFIRM_FAILURES} failed logins in "
+                            f"{sec.BF_WINDOW_MINUTES} minutes with at least {sec.BF_MIN_FAILURE_RATIO:.0%} failing")
+                except Exception:
+                    pass
                 return (f"it made {m.group(1)} failed logins in {m.group(2)} minutes "
-                        f"({m.group(3)}% of its attempts failed)")
+                        f"({m.group(3)}% of its attempts failed){rule}")
         return None
     if by == "recovery":
         fails = [human_failure(x) for x in f["failures"] if x.startswith("critical")] or \
@@ -337,7 +408,8 @@ def explain(decision: dict, summary: dict | None, action: dict | None, sla_ms: i
     if act == "wait":
         cap = f["capacity_rps"]
         if f["rps"] is not None and cap is not None:
-            sentence = f"No change: {f['rps']:.0f} req/s is within the {cap:.0f} req/s the current machines handle."
+            sentence = (f"No change: no rule asked for one ({f['rps']:.0f} req/s; the current machines handle about "
+                        f"{cap:.0f} req/s).")
         else:
             sentence = "No change needed in this check."
     else:

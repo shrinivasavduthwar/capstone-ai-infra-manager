@@ -97,6 +97,9 @@ export interface ForecastEv {
   curve?: number[];
   curveStepS?: number;
   curveSource?: "recorded" | "recomputed_offline";
+  /** offline recomputes only: the model re-run and the run's largest |recomputed − recorded| peak (req/s) */
+  curveModel?: string;
+  curveMaxDiffRps?: number;
 }
 
 export interface MachineNode {
