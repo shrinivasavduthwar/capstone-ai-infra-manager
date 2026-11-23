@@ -102,6 +102,8 @@ export function HeroChart({ onPin }: { onPin?: (id: number) => void }) {
   }, [bucket, s.rps, s.rpsLoop, s.cap, s.f, s.decisions, s.blocks, horizon]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!view.actual.length) missing("traffic series");
+  // Live, Prometheus ticks arriving (ready/spec) but no request rate in any of them: nothing is sending requests
+  const liveNoRequests = useStore((x) => x.source === "live" && x.latest.t !== undefined && x.rps.length === 0);
   const option: EOption = useMemo(() => {
     const fcColor = view.trusted ? tk.ai : rgba(tk.ai, 0.3);
     return {
@@ -249,7 +251,11 @@ export function HeroChart({ onPin }: { onPin?: (id: number) => void }) {
       right={<TrustChip />}
     >
       {view.actual.length === 0 ? (
-        <div className="t-body grid flex-1 place-items-center text-text-3">No traffic data yet.</div>
+        <div className="t-body grid flex-1 place-items-center px-6 text-center text-text-2">
+          {liveNoRequests
+            ? "No requests have reached the app in the last 30 minutes: Prometheus is answering and the app copies are up, but it has no request data (no test traffic is running). Open Replay to watch a recorded run."
+            : "No traffic data yet."}
+        </div>
       ) : (
         <EChart option={option} className="min-h-0 flex-1" reduce={reduce} onClick={(p) => {
           const d = (p as { data?: { id?: number } }).data;
