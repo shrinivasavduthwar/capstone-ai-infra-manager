@@ -1,25 +1,25 @@
 import { Activity, BookOpen, Bot, FlaskConical, History, LayoutDashboard, MessageSquare, ScrollText, Shield, SlidersHorizontal, Trophy, TrendingUp, type LucideIcon } from "lucide-react";
-import { lazy, type ComponentType, type LazyExoticComponent } from "react";
+import type { ComponentType } from "react";
 
 export interface PageDef {
   path: string;
   title: string;
   icon: LucideIcon;
   group: "Watch" | "Decide" | "Prove";
-  Component: LazyExoticComponent<ComponentType> | ComponentType;
+  Component: ComponentType;
 }
 
-const Overview = lazy(() => import("./Overview"));
-const AiActivity = lazy(() => import("./AiActivity"));
-const Forecast = lazy(() => import("./Forecast"));
-const Security = lazy(() => import("./Security"));
-const Decisions = lazy(() => import("./Decisions"));
-const AskAi = lazy(() => import("./AskAi"));
-const WhatIf = lazy(() => import("./WhatIf"));
-const Results = lazy(() => import("./Results"));
-const FaultLab = lazy(() => import("./FaultLab"));
-const Replay = lazy(() => import("./Replay"));
-const AuditLog = lazy(() => import("./AuditLog"));
+import Overview from "./Overview";
+import AiActivity from "./AiActivity";
+import Forecast from "./Forecast";
+import Security from "./Security";
+import Decisions from "./Decisions";
+import AskAi from "./AskAi";
+import WhatIf from "./WhatIf";
+import Results from "./Results";
+import FaultLab from "./FaultLab";
+import Replay from "./Replay";
+import AuditLog from "./AuditLog";
 
 export const PAGES: PageDef[] = [
   { path: "/", title: "Overview", icon: LayoutDashboard, group: "Watch", Component: Overview },

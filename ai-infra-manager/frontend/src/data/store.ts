@@ -50,6 +50,7 @@ interface State {
   latest: Tick & { t?: number };
   loopLatest: (Tick & { t: number }) | null;
   forecast: (ForecastEv & { t: number }) | null;
+  forecasts: (ForecastEv & { t: number })[];
   capacity: Point[];
   cost: { worker_usd_per_hour: number; web_workers: number; worker_price: number; server_usd_per_hour: number; label: string; t: number } | null;
   decisions: DecisionState[];
@@ -85,6 +86,7 @@ const empty = () => ({
   latest: { source: "prometheus" } as Tick & { t?: number },
   loopLatest: null,
   forecast: null,
+  forecasts: [] as (ForecastEv & { t: number })[],
   capacity: [] as Point[],
   cost: null,
   decisions: [] as DecisionState[],
@@ -133,6 +135,7 @@ function apply(s: State, e: Ev): Partial<State> {
       break;
     case "forecast.updated":
       p.forecast = { ...(d as unknown as ForecastEv), t };
+      p.forecasts = [...s.forecasts, p.forecast].slice(-3000);
       break;
     case "capacity.updated":
       p.capacity = push(s.capacity, t, num(d.rps));
