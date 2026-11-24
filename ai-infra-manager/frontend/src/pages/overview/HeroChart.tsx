@@ -4,7 +4,6 @@ import { useShallow } from "zustand/react/shallow";
 import { EChart, rgba, useTokens, type EOption } from "@/charts/EChart";
 import { Card, Chip, Tooltip } from "@/components/ui";
 import { COPY } from "@/copy/strings";
-import { curveCaption } from "@/data/forecast";
 import { hhmm, hhmmss } from "@/data/format";
 import { buildHero } from "@/data/hero";
 import { missing, useStore } from "@/data/store";
@@ -118,7 +117,7 @@ export function HeroChart({ onPin }: { onPin?: (id: number) => void }) {
           // measured first; to the right of Now only the forecast exists
           const p = ps.find((x) => x.seriesName === S_TRAFFIC && x.value[1] !== null) ?? ps.find((x) => x.seriesName === S_FORECAST);
           if (!p || p.value[1] === null) return "";
-          const label = p.seriesName === S_TRAFFIC ? "Traffic (measured)" : view.forecastKind === "peak" ? "Forecast peak" : "Forecast";
+          const label = p.seriesName === S_TRAFFIC ? "Traffic (measured)" : "Forecast peak";
           return `<div style="font-size:12px;color:${tk.text3}">${label}</div><div style="font-size:20px;font-weight:600">${Math.round(p.value[1] as number)} req/s</div><div style="font-size:12px;color:${tk.text3}">${hhmmss(p.value[0])} UTC</div>`;
         },
       },
@@ -137,7 +136,8 @@ export function HeroChart({ onPin }: { onPin?: (id: number) => void }) {
           tooltip: { show: false },
           markArea: { silent: true, data: [[{ xAxis: view.now, itemStyle: { color: rgba(tk.ai, 0.04) } }, { xAxis: view.x1 }]] },
         },
-        // 2. forecast: only to the right of Now, never on top of the measured line
+        // 2. forecast: a FLAT dashed line at the peak, only right of Now; violet dot at the peak time; amber
+        //    marker where the forecast first runs out of room (the full curve is on the Forecast page only)
         ...(view.forecastKind
           ? [
               {
@@ -146,24 +146,25 @@ export function HeroChart({ onPin }: { onPin?: (id: number) => void }) {
                 z: 3,
                 data: view.forecastPts,
                 showSymbol: false,
-                smooth: view.forecastKind === "curve" ? 0.3 : false,
-                smoothMonotone: "x",
                 lineStyle: { width: 2, type: [6, 4], color: fcColor },
                 itemStyle: { color: fcColor },
-                endLabel: { show: true, formatter: view.forecastKind === "peak" ? `Forecast peak\n(next ${mins} min)` : `Forecast\n(next ${mins} min)`, color: fcColor, fontSize: 12 },
-                markPoint: view.cross
-                  ? {
-                      symbol: "circle",
-                      symbolSize: 12,
-                      data: [
-                        {
+                endLabel: { show: true, formatter: `Forecast peak\n(next ${mins} min)`, color: fcColor, fontSize: 12 },
+                markPoint: {
+                  symbol: "circle",
+                  data: [
+                    ...(view.peakAt !== null && view.peak !== null
+                      ? [{ coord: [view.peakAt, view.peak], symbolSize: 8, itemStyle: { color: fcColor }, label: { show: false } }]
+                      : []),
+                    ...(view.cross
+                      ? [{
                           coord: view.cross,
+                          symbolSize: 12,
                           itemStyle: { color: tk.warn },
-                          label: { show: true, position: "top", formatter: `Would run out of room ${view.forecastKind === "curve" ? "at" : "by"} ~${hhmm(view.cross[0])}`, color: tk.warnText, fontSize: 12, fontWeight: 600 },
-                        },
-                      ],
-                    }
-                  : undefined,
+                          label: { show: true, position: "top", formatter: `Would run out of room at ~${hhmm(view.cross[0])}`, color: tk.warnText, fontSize: 12, fontWeight: 600 },
+                        }]
+                      : []),
+                  ],
+                },
               },
             ]
           : []),
@@ -211,7 +212,7 @@ export function HeroChart({ onPin }: { onPin?: (id: number) => void }) {
   const caption = [
     view.actual.length ? (view.useProm ? "Traffic: Prometheus, 15 s" : "Traffic: loop passes, 30 s") : null,
     view.actual.length && s.testTraffic?.running ? `test traffic (Locust, ~${s.testTraffic.rps} req/s)` : null,
-    view.forecastKind === "curve" ? curveCaption(view.fc) : view.forecastKind === "peak" ? "forecast: peak only" : null,
+    view.forecastKind ? "forecast: highest expected traffic in the next 10 min (full curve on the Forecast page)" : null,
     view.capData.length ? `capacity = ready app copies × ${useStore.getState().config?.capacity?.per_pod_rps ?? "—"} req/s (load test), max ${useStore.getState().config?.capacity?.slots_per_machine ?? "—"} per machine` : null,
   ].filter(Boolean).join(" · ");
 

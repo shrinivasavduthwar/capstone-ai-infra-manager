@@ -9,6 +9,7 @@ import { hhmm, hhmmss, mmss } from "@/data/format";
 import { useStore, valueAt } from "@/data/store";
 import { useMotion } from "@/motion/tokens";
 import { TrustChip } from "./overview/HeroChart";
+import { CurveCard } from "./forecast/CurveCard";
 
 /** Each usable forecast (its peak within the horizon) vs the measured maximum over that same horizon. */
 function score(forecasts: { t: number; usable: boolean; peak: number | null; horizonS: number | null; trusted: boolean | null; valMaeAtPeak: number | null }[], rps: { t: number; v: number }[], now: number) {
@@ -88,6 +89,7 @@ export default function Forecast() {
           <span>The forecast is not trusted right now: {f.why ?? "the trust gate failed"}. So the AI is reacting to live traffic instead of predicting.</span>
         </div>
       )}
+      <CurveCard />
       <div className="grid grid-cols-12 gap-4">
         <Card className="col-span-8 h-[360px]" title="Predicted vs measured peak (requests/s)">
           {res.rows.length === 0 ? <EmptyState>{COPY.empty.forecastWarming}</EmptyState> : <EChart option={option} className="min-h-0 flex-1" reduce={reduce} />}

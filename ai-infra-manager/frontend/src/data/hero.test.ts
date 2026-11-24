@@ -43,7 +43,7 @@ describe("measured traffic series", () => {
   it("stays empty (and is reported) when nothing was measured, even with a forecast", () => {
     const h = buildHero(input({ rps: [], rpsLoop: [] }));
     expect(h.actual).toEqual([]);
-    expect(h.forecastKind).toBe("curve");
+    expect(h.forecastKind).toBe("peak");
     expect(h.missing.map((m) => m.what)).toEqual(["traffic"]);
   });
 
@@ -53,19 +53,34 @@ describe("measured traffic series", () => {
   });
 });
 
-describe("forecast series", () => {
-  it("has every point strictly right of Now, even when the curve was made before Now", () => {
-    const h = buildHero(input({ forecast: fc({}, 100) })); // made 100 s ago: its first 6 points are in the past
-    expect(h.forecastKind).toBe("curve");
-    expect(h.forecastPts.length).toBe(40 - 6);
-    for (const [t] of h.forecastPts) expect(t).toBeGreaterThan(NOW);
-  });
-
-  it("peak-only fallback is also right of Now and ends with the forecast's horizon", () => {
-    const h = buildHero(input({ forecast: fc({ curve: undefined, curveSource: undefined }, 60) }));
+describe("forecast series (Overview: flat peak line)", () => {
+  it("is a flat line at the conservative peak, every point strictly right of Now, up to the forecast's horizon", () => {
+    const h = buildHero(input({ forecast: fc({}, 60) }));
     expect(h.forecastKind).toBe("peak");
+    expect(h.forecastPts.map(([, v]) => v)).toEqual([990, 990]); // peakConservative, as the KPI
     for (const [t] of h.forecastPts) expect(t).toBeGreaterThan(NOW);
     expect(h.forecastPts[1][0]).toBe(NOW - 60 * S + 600 * S);
+    expect(h.peakAt).toBe(NOW - 60 * S + 300 * S);
+  });
+
+  it("keeps the full curve only for the Forecast page, all of it right of Now", () => {
+    const h = buildHero(input({ forecast: fc({}, 100) })); // made 100 s ago: its first 6 points are in the past
+    expect(h.curvePts.length).toBe(40 - 6);
+    for (const [t] of h.curvePts) expect(t).toBeGreaterThan(NOW);
+    expect(buildHero(input({ forecast: fc({ curve: undefined, curveSource: undefined }) })).curvePts).toEqual([]);
+  });
+
+  it("marks running out of room at the curve's FIRST crossing, else at the peak time; none when below", () => {
+    const cap = [{ t: NOW - 3600 * S, v: 905 }];
+    const withCurve = buildHero(input({ cap, forecast: fc({}, 0) }));        // curve 900, 901, ... -> first > 905 is #6
+    expect(withCurve.cross).toEqual([NOW + 7 * 15 * S, 990]);
+    const noCurve = buildHero(input({ cap, forecast: fc({ curve: undefined, curveSource: undefined }, 0) }));
+    expect(noCurve.cross).toEqual([NOW + 300 * S, 990]);
+    expect(buildHero(input({ cap: [{ t: NOW - 3600 * S, v: 2000 }] })).cross).toBeNull();
+  });
+
+  it("drops the peak dot once the peak time has passed", () => {
+    expect(buildHero(input({ forecast: fc({ peakInS: 15 }, 60) })).peakAt).toBeNull();
   });
 
   it("is not drawn from a forecast made after Now or older than 2 minutes, and the caption says why", () => {
@@ -92,7 +107,7 @@ describe("capacity series", () => {
 });
 
 describe("the real Day 7 replay", () => {
-  it("draws the recorded Prometheus request rate as the measured line and the recomputed curve right of Now", () => {
+  it("draws the recorded Prometheus request rate as the measured line and the forecast peak right of Now", () => {
     const rep = JSON.parse(readFileSync(new URL("../../../experiments/replays/day7_forecast_scaleup.json", import.meta.url), "utf8"));
     const t0 = Date.parse(rep.meta.start);
     const now = t0 + 1200 * S;
@@ -106,8 +121,10 @@ describe("the real Day 7 replay", () => {
     const drawn = h.actual.filter(([, v]) => v !== null);
     expect(drawn.length).toBe(rps.filter((p: { t: number }) => p.t >= t0 - 60_000).length);
     expect(drawn.map(([, v]) => v)).toEqual(rps.map((p: { v: number }) => p.v));
-    expect(h.forecastKind).toBe("curve");
-    for (const [t] of h.forecastPts) expect(t).toBeGreaterThan(now);
+    expect(h.forecastKind).toBe("peak");
+    expect(h.forecastPts[0][1]).toBe(last.data.peakConservative);
+    for (const [t] of [...h.forecastPts, ...h.curvePts]) expect(t).toBeGreaterThan(now);
+    expect(h.curvePts.length).toBeGreaterThan(0);                 // the recomputed curve, for the Forecast page
     expect(h.missing).toEqual([]);
   });
 });

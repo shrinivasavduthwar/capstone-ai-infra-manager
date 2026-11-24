@@ -8,8 +8,9 @@ import type { ForecastEv } from "./types";
  *  1. measured traffic  ONLY from the measured request rate (Prometheus 15 s ticks, else the loop's own 30 s
  *                        reading), from the left edge up to Now. Never from forecast fields.
  *  2. forecast          ONLY points strictly to the right of Now, from the latest forecast at or before Now
- *                        (made in the last 2 minutes). A full curve when recorded / recomputed; else a flat
- *                        peak level up to the end of that forecast's horizon.
+ *                        (made in the last 2 minutes): a FLAT line at the forecast peak up to the end of that
+ *                        forecast's horizon, a dot at the peak time. The full curve (curvePts) is for the
+ *                        Forecast page; on the Overview it only times the "run out of room" marker.
  *  3. what we can handle the stepped capacity line across the chart.
  *
  * Whatever is missing is listed in `missing` with the reason, so the chart shows the other series plus a caption
@@ -47,11 +48,14 @@ export interface HeroOut {
   capData: [number, number][];
   capNow: number | null;
   fc: Fc; // the forecast actually used (null when stale / after now)
-  forecastKind: "curve" | "peak" | null;
-  forecastPts: [number, number][]; // every t > now
-  peak: number | null;
-  peakAt: number | null;
-  cross: [number, number] | null; // first forecast point above capacity (curve) or the peak (peak-only)
+  forecastKind: "peak" | null; // the Overview always draws the PEAK as a flat line (design 2026-11-24)
+  forecastPts: [number, number][]; // the flat peak line, every t > now
+  curvePts: [number, number][]; // the full curve right of now when recorded (Forecast page only), else []
+  peak: number | null; // conservative peak (what the AI plans with), as in the KPI "Peak in next 10 min"
+  peakAt: number | null; // when the peak is expected (null if not recorded or already past)
+  // forecast peak above capacity: [time, peak]; time = the curve's first point above capacity when the curve
+  // exists, else the peak time
+  cross: [number, number] | null;
   missing: Missing[];
 }
 
@@ -118,28 +122,26 @@ export function buildHero(i: HeroIn): HeroOut {
   const f = i.forecast && i.forecast.t <= now && now - i.forecast.t < FORECAST_MAX_AGE_MS ? i.forecast : null;
   let forecastKind: HeroOut["forecastKind"] = null;
   let forecastPts: [number, number][] = [];
+  let curvePts: [number, number][] = [];
   let peak: number | null = null;
   let peakAt: number | null = null;
   let cross: [number, number] | null = null;
   if (f?.usable) {
-    const all = curvePoints(f);
     const end = f.madeAt ? Date.parse(f.madeAt) + (f.horizonS ?? i.horizonMs / 1000) * 1000 : now + i.horizonMs;
-    if (all) {
-      forecastPts = all.filter(([t]) => t > now);
-      if (forecastPts.length) {
-        forecastKind = "curve";
-        cross = firstCrossing(forecastPts, capNow);
-      }
-    } else {
-      peak = f.peakConservative ?? f.peak;
-      peakAt = f.peakInS !== null && f.madeAt ? Date.parse(f.madeAt) + f.peakInS * 1000 : null;
-      if (peak !== null && end > now) {
-        forecastKind = "peak";
-        forecastPts = [[now + 1, peak], [end, peak]]; // strictly right of now
-        if (capNow !== null && peak > capNow && peakAt !== null && peakAt > now) cross = [peakAt, peak];
+    curvePts = (curvePoints(f) ?? []).filter(([t]) => t > now);
+    peak = f.peakConservative ?? f.peak;
+    const pAt = f.peakInS !== null && f.madeAt ? Date.parse(f.madeAt) + f.peakInS * 1000 : null;
+    peakAt = pAt !== null && pAt > now ? pAt : null;
+    if (peak !== null && end > now) {
+      forecastKind = "peak";
+      forecastPts = [[now + 1, peak], [end, peak]]; // flat, strictly right of now
+      if (capNow !== null && peak > capNow) {
+        const first = firstCrossing(curvePts, capNow);
+        const at = first ? first[0] : peakAt;
+        if (at !== null) cross = [at, peak];
       }
     }
   }
   if (!forecastKind) missing.push({ what: "forecast", text: forecastWhy(i.forecast, i.source, now) });
-  return { actual, gaps, useProm, capData, capNow, fc: f, forecastKind, forecastPts, peak, peakAt, cross, missing };
+  return { actual, gaps, useProm, capData, capNow, fc: f, forecastKind, forecastPts, curvePts, peak, peakAt, cross, missing };
 }
