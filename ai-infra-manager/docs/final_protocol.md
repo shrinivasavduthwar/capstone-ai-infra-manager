@@ -1,10 +1,11 @@
 # Final experiments protocol (validation 2026-11-25 night, final runs 2026-11-26)
 
-Written 2026-11-24 from pilot1 (`docs/pilot_protocol.md`, `docs/pilot_diagnosis.md`). Follow it in order. Times are
-UTC, with IST (UTC+5:30) in brackets. **[M]** = measured, **[E]** = estimate. Items marked **DECIDE** need the
-user's answer before 2026-11-25 12:00Z. Every command that creates, changes or deletes an AWS resource is printed and
-shown to the user before it runs (ASG desired changes, the target-tracking policy, detailed monitoring, the inline
-IAM policy, `faults.sh stop-node`).
+Written 2026-11-24 from pilot1 (`docs/pilot_protocol.md`, `docs/pilot_diagnosis.md`); the user's decisions of
+2026-11-25 are in section 12 and applied throughout. Follow it in order. Times are UTC, with IST (UTC+5:30) in
+brackets. **[M]** = measured, **[E]** = estimate. Every command that creates, changes or deletes an AWS resource is
+printed and shown to the user before it runs (ASG desired changes, the target-tracking policy, detailed monitoring, the
+inline IAM policy, `faults.sh stop-node`), and **before any run (validation or final) the estimated AWS cost is shown
+against the remaining credit** (section 11).
 
 ## 1. Methods
 
@@ -31,19 +32,26 @@ zone ap-south-1a, at most one web worker, web v1.1.
 |---|---|---|---|
 | r1 | 2026-11-16 (Mon) | 2026-11-17 (Tue) | first 20 min of 11-18 |
 | r2 | 2026-11-18 (Wed) | 2026-11-19 (Thu) | first 20 min of 11-20 |
-| r3 (only with option B, section 4) | 2026-11-14 (Sat) | 2026-11-15 (Sun) | first 20 min of 11-16 |
+| r3 | 2026-11-14 (Sat) | 2026-11-15 (Sun) | first 20 min of 11-16 |
 
   Weekday follows weekday and weekend follows weekend, so the "one day earlier" forecast compares like with like.
-  Within a repeat, every method gets the identical W + D + tail and the same start state.
+  Within a repeat, every method gets the identical D + tail and **the same start state at the start of D**. Only c
+  replays W (its forecaster needs one compressed day of history); a and b do not use history and start at D directly
+  (decision 1, section 4).
 - **Tail (new, from the diagnosis):** pilot1's fixed 60-min window ended while target tracking still held its worker,
   so the baselines' slow scale-in was never charged (`pilot_diagnosis.md` 2.5). The measured window is **D + 20 min of
   the next day's night traffic**. D-only numbers are reported as well, so they stay comparable with pilot1.
 - **Validation trace `experiments/traces/validation_trace.json`** (Nov 25 only): Night 3 validation days. W =
   2026-11-10, D = 2026-11-11, + the same spike, and as tail the first 20 min of 11-10 again (11-12 is a Night 3 test
   day and is not used).
-- Start state at every W → D boundary (as pilot1): web → 3 pods, the web worker removed with an audited
-  `core.actions --teardown`, then the method is switched on. W = web fixed at 8 pods + one web worker, no autoscaler,
-  loop idle (`loop_location none`). Forecast origin = TRACE_START (`forecast_day_origin_epoch`).
+- **Start state at the start of D, identical for every method:** web v1.1 at 3 pods, 0 web workers (only the
+  load-generator worker), no HPA, no scaling policy, loop idle, then the method is switched on.
+  - c: after W (web fixed at 8 pods + one web worker, no autoscaler, loop idle with `loop_location none`), web → 3 pods
+    and the web worker removed with an audited `core.actions --teardown` (as pilot1). Forecast origin = TRACE_START
+    (`forecast_day_origin_epoch`).
+  - a, b: prepared directly in that state; Locust TRACE_START = the start of D.
+  - Check before switching on: `kubectl get deploy web`, ASG instances, `kubectl get hpa`, scaling policies = the state
+    above; otherwise the run is not started.
 
 ## 3. Run length (from pilot1) [M]
 
@@ -52,21 +60,23 @@ c 00:01:57 → 02:06:57 (125.0 min). That is 5 min of preparation (Locust TRACE_
 60 min W + 60 min D. Between methods the driver goes straight to the next prepare; the teardown Job ran after the last
 method.
 
-**One final run = 5 prepare + 60 W + 60 D + 20 tail = 145 min.** Fixed overheads: setup 30 min before the first run.
-Collect + report + teardown take 45 min after the last.
+**One final run of c = 5 prepare + 60 W + 60 D + 20 tail = 145 min; of a or b = 5 + 60 + 20 = 85 min.** Fixed
+overheads: setup 30 min before the first run. Collect + report + teardown take 45 min after the last.
 
 ## 4. How many runs fit in ~20 hours
 
 | option | runs | run time | + faults (section 9) | + setup / teardown | total | slack |
 |---|---|---|---|---|---|---|
-| **A (recommended)**: pilot design, W before every run | 3 methods × **2 repeats** = 6 × 145 min | 14 h 30 | 2 h 30 | 1 h 15 | **18 h 15** | 1 h 45 (one re-run) |
-| B: W only before c (a/b do not use history): a/b = 5 + 60 + 20 = 85 min, c = 145 min | 3 methods × **3 repeats** | 15 h 45 | 2 h 30 | 1 h 15 | **19 h 30** | 30 min (no re-run) |
+| A: pilot design, W before every run | 3 methods × 2 repeats = 6 × 145 min | 14 h 30 | 2 h 30 | 1 h 15 | 18 h 15 | 1 h 45 (one re-run) |
+| **B (CHOSEN 2026-11-25)**: W only before c (a/b do not use history): a/b = 85 min, c = 145 min | 3 methods × **3 repeats** = 6 × 85 + 3 × 145 min | 15 h 45 | 2 h 30 | 1 h 15 | **19 h 30** | 30 min (no re-run) |
 | pilot design, 3 repeats | 9 × 145 min | 21 h 45 | 2 h 30 | 1 h 15 | 25 h 30 | does not fit |
 
-**DECIDE 1:** A (2 repeats, identical conditions, room for one failed run) or B (3 repeats, the baselines start D
-without the 60-min W, no slack). The protocol assumes A.
+**Decided (1):** option B, 3 repeats per method, no warm-up for the baselines, the same start state at the start of D
+on the same trace for every method (section 2). There is no slack for a re-run: a failed run is reported as failed
+with its reason, and that method's mean ± spread uses the remaining repeats (n is stated). If time runs short, the
+fault phase (section 9) is shortened before any repeat is dropped.
 
-Order (fixed now, to spread drift over the day): r1 = a, b, c; r2 = c, b, a; (r3 = b, c, a).
+Order (fixed now, to spread drift over the day): r1 = a, b, c; r2 = c, b, a; r3 = b, c, a.
 
 ## 5. Metrics
 
@@ -83,27 +93,33 @@ activities, events and `db_actions.csv`, with `experiments/pilot_report.py` once
   first web pod Ready → removal).
 - Served vs offered req/s, Locust failures, 5xx.
 
-Per method: **mean ± spread**. With 2 repeats the spread is the half-range ((max − min) / 2); with 3, the sample
-standard deviation (n − 1). Both repeats' values are also listed. Headline comparison: per repeat, c − b and c − a
-(paired by trace), then their mean. No significance claim with n = 2–3.
+Per method: **mean ± spread** over the 3 repeats, spread = the sample standard deviation (n − 1); if a repeat failed,
+the half-range of the 2 left ((max − min) / 2). Every repeat's values are also listed. Headline comparison: per
+repeat, c − b and c − a (paired by trace), then their mean. No significance claim with n = 3.
+
+**Primary window (decided 3):** D + the 20-min tail for every method. D-only numbers are listed next to them for
+comparison with pilot1.
 
 ## 6. Selecting the final version of Ours (fixed BEFORE any final result)
 
 **Candidates on the validation run** (each is the same image with different settings, so freezing is only a settings
 choice):
 
-| id | what | status on 11-24 |
+| id | what | status on 11-25 |
 |---|---|---|
 | c0 | current hybrid_p1 (rules v2 + seasonal naive + PPO removal), as deployed in `shrinivas02/ai-manager:1c493e1` | exists |
-| c1 | c0 + **node-add forecast horizon 3 min** (`pilot_diagnosis.md` 4.5) | to implement 11-24/25 |
-| c2 | c1 + forecast-aware scale-down + minimum node lifetime 10 min (diagnosis 4.3) | only if implemented and tests pass by 11-25 12:00Z, else dropped |
+| c1 | c0 + **node-add lead-time fix**: the node-add rule looks only as far ahead as a worker needs to be Ready (forecast horizon 3 min, `pilot_diagnosis.md` 4.5) | to implement on 11-25, after the guide meeting |
+| c2 | c1 + **demand-only LSTM** as the live forecaster, with its trust gate calibrated on the validation period (Night 3 val days, diagnosis 4.2) | to implement on 11-25, after the guide meeting |
 
-Dropped: the demand-only LSTM (diagnosis 4.2: worse than seasonal naive on Night 3 validation, 9.38 vs 7.44 MAE; it
-only saves cost by cancelling the proactive add) and RL v3 (4.4: cannot change the add, high seed variance, no time for
-a live check). **DECIDE 2:** c1 is not one of the three originally listed fixes; confirm it is allowed as a candidate.
+Decided (2, 2026-11-25): c1 is allowed as a candidate; the candidates are exactly c0, c1, c2. Dropped: RL v3 (4.4) and
+forecast-aware scale-down + minimum node lifetime (4.3, ~0 saving on pilot1). Note for the write-up: on Night 3
+validation the demand-only LSTM had MAE 9.38 vs 7.44 for seasonal naive (diagnosis 4.2); c2 is tested anyway, and the
+rule below decides. A candidate whose code, tests and 10-min check are not ready before the validation setup is not
+run, and that is recorded in `final_selection.json`. No candidate is implemented before the guide meeting.
 
 **Rule** (the user's rule, made exact):
-1. Validation run = b and every candidate, each on `validation_trace.json`, with the same run design as section 2.
+1. Validation run = b and every candidate (c0, c1, c2), each on `validation_trace.json`, with the same run design as
+   section 2 (b without W, each candidate with W).
 2. Eligible = runs that completed, with **SLA seconds (D + tail, primary) ≤ b's SLA seconds** on the validation run.
 3. Choose the eligible candidate with the **lowest web-worker cost (D + tail)**. Ties (within one 15-s sample of worker
    time) → fewer node changes → the lower id (c0 < c1 < c2).
@@ -132,15 +148,20 @@ and is written in `final_freeze.json` with the reason.
 
 | when (UTC) [IST] | what |
 |---|---|
-| 11-24 / 11-25 to 12:00Z [17:30] | implement c1 (+ c2 if possible) as settings, tests, image; fix section 10 items; download 11-16..11-20; build `final_trace.json` + `validation_trace.json`; `pytest tests/test_night3_trace.py`; 10-min `pilottest`-style check with the new image |
-| 11-25 13:00Z [18:30] | validation setup (ASG 0 → 1 load generator; AWS commands shown first) |
-| 11-25 13:30Z → 23:10Z [19:00 → 04:40 11-26] | validation: b, c0, c1, c2 (4 × 145 min; with 3 candidates it ends 20:45Z) |
-| 11-25 23:10Z → 11-26 00:15Z [→ 05:45] | collect, report, teardown (ASG 0) |
+| 11-25, before the guide meeting | nothing implemented; protocol updated with the decisions; eviction permission applied to the cluster (section 10.1) |
+| 11-25, after the guide meeting | implement c1 and c2 (settings, tests, image); download 11-16..11-20; build `final_trace.json` + `validation_trace.json`; `pytest tests/test_night3_trace.py`; 10-min `pilottest`-style check with the new image, incl. the teardown |
+| before the validation setup | **show the estimated AWS cost vs the remaining credit to the user** (section 11) and wait for the go-ahead |
+| 11-25 night, start S (target 13:00Z [18:30]) | validation setup (ASG 0 → 1 load generator; AWS commands shown first) |
+| S + 0:30 → S + 9:10 | validation: b (85 min), c0, c1, c2 (3 × 145 min) = 8 h 40 |
+| S + 9:10 → S + 10:15 | collect, report, teardown (ASG 0) |
 | 11-26 00:15Z → 02:30Z [05:45 → 08:00] | apply the rule (section 6), commit `final_selection.json`, freeze (section 7), set the chosen settings on the in-cluster loop, `loop_location none` |
-| 11-26 02:30Z → 03:00Z [08:00 → 08:30] | final setup + pre-checks (section 10) |
-| 11-26 03:00Z → 17:30Z [08:30 → 23:00] | 6 runs (option A): r1 a, b, c; r2 c, b, a |
-| 11-26 17:30Z → 20:00Z [23:00 → 01:30] | fault comparison (section 9) |
-| 11-26 20:00Z → 20:45Z [01:30 → 02:15 11-27] | collect, report, teardown, verify ASG 0, `pilot_aws.sh remove` |
+| 11-26 02:30Z → 03:00Z [08:00 → 08:30] | **show the cost estimate vs remaining credit again**, final setup + pre-checks (section 10) |
+| 11-26 03:00Z → 18:45Z [08:30 → 00:15 11-27] | 9 runs (option B): r1 a, b, c; r2 c, b, a; r3 b, c, a |
+| 11-26 18:45Z → 21:15Z [00:15 → 02:45] | fault comparison (section 9) |
+| 11-26 21:15Z → 22:00Z [02:45 → 03:30 11-27] | collect, report, teardown, verify ASG 0, `pilot_aws.sh remove` |
+
+If S is later than 14:00Z [19:30], the validation's teardown ends after 00:15Z and every later row moves by the same amount; the
+fault phase is then shortened first (section 4).
 
 ## 9. Fault handling: Ours (frozen) vs plain Kubernetes
 
@@ -167,12 +188,16 @@ brute force blocked 25 s; node failure 2 min 21 s with Ours (Day 4 e) vs 6 min 1
 
 1. **Teardown permission** (pilot1 failure, `pilot_diagnosis.md` 5): the `ai-manager-planb` service account could not
    evict the loop pod (`pods/eviction` in `ai-manager`), so the load generator ran 9.2 h after the pilot (~$0.85 [E]).
-   Grant that verb, or keep the ai-manager pods off workers. Run the teardown on the 10-min test and confirm ASG 0.
-2. **Report bug:** `experiments/pilot_report.py` compares `db_actions.ts` (space) with ISO `T` bounds, so Ours' agent
-   actions were counted under b. Parse both as timestamps; add the tail window and the D-only / first-120-s variants.
+   Fixed in the manifests (commit c30d93a); applying it to the cluster was approved on 2026-11-25. Still required: run
+   the teardown on the 10-min test and confirm ASG 0.
+2. **Report bug:** `experiments/pilot_report.py` compared `db_actions.ts` (space) with ISO `T` bounds, so Ours' agent
+   actions were counted under b. Fixed in c30d93a (both parsed as timestamps, test added). Still to add: the tail
+   window and the D-only / first-120-s variants.
 3. `tests/test_night3_trace.py` passes with `final_trace.json`; `validation_trace.json` replays no reserved day.
 4. `pilot_finish.sh precheck`-style checks: ASG 0, only the server, web v1.1 × 3, Locust/cycler 0, no HPA, no scaling
    policy, loop `none`, no pending actions, budget read.
+5. **Cost check:** the budget is re-read (`describe-budgets`, read-only) and the section 11 estimate is shown to the
+   user against the remaining credit; no run starts without their go-ahead.
 
 ## 11. AWS cost of the protocol vs the remaining budget
 
@@ -187,20 +212,35 @@ server $0.10075 + $0.005 + 30 GB gp3 = $0.1095/h):
 | item | hours | cost |
 |---|---|---|
 | validation: load generator ~10.7 h + web worker ≤ 2.1 h × 4 runs (W 1.0 + D ≤ 0.8 + tail ≤ 0.33) | 10.7 + 8.4 | ≈ $1.77 |
-| final (A): load generator ~17.5 h + web worker ≤ 2.1 h × 6 runs + ~1.5 h for the fault phase (incl. the replacement after stop-node) | 17.5 + 14.1 | ≈ $2.92 |
+| final, option A for reference: load generator ~17.5 h + web worker ≤ 2.1 h × 6 runs + ~1.5 h for the fault phase (incl. the replacement after stop-node) | 17.5 + 14.1 | ≈ $2.92 |
 | contingency: one re-run (2 workers × 2.4 h) | 4.8 | ≈ $0.45 |
 | server, 11-25 + 11-26 (runs anyway) | 48 | ≈ $5.26 |
 | detailed monitoring + target-tracking alarms during a/b | not priced from the Pricing API here | check the budget after validation |
-| **total incl. the server** | | **≈ $10.4** (option B ≈ $10.6) |
+| **total incl. the server** | | option A ≈ $10.4; **option B (chosen) ≈ $10.6** |
+
+Validation with b + c0, c1, c2 is the same 4 runs as above (b is shorter without W, so ≤ $1.77).
+**Before each night, the budget is read again and this table is recomputed and shown to the user against the
+remaining credit; no run starts without their go-ahead (decision 4).**
 
 That is well inside the remaining ~$56 to the $100 alert. The worst real risk is a stuck worker after a failed
 teardown (9.2 h ≈ $0.85 in pilot1), which item 10.1 guards against.
 
-## 12. Decisions needed from the user
+## 12. Decisions (made by the user on 2026-11-25)
 
-1. Option A (2 repeats) or B (3 repeats, no W for the baselines) (section 4).
-2. Allow c1 (node-add horizon 3 min, not in the original list of three fixes) as a candidate (section 6).
-3. The measured tail of 20 min and the primary metric window D + tail (section 2). The alternative is D only, as in
-   pilot1, which keeps the censoring that favours slow scale-in.
-4. AWS go-ahead for: ASG to 2 for both nights, the target-tracking policy during a/b, detailed monitoring and
-   `capstone-pilot-asg` (as for pilot1), and `stop-node` in the fault phase.
+1. **Option B:** 3 repeats per method, no warm-up for the baselines; every method starts from the same size on the
+   same trace (sections 2, 4).
+2. **Candidates:** c1 (node-add lead-time fix) is allowed; RL v3 is dropped. Validation candidates: c0 (current
+   hybrid_p1), c1 (+ lead-time fix), c2 (+ demand-only LSTM with a trust gate calibrated on validation). The final
+   version is chosen by the fixed rule (lowest cost with SLA no worse than HPA + ASG on validation), decided and
+   committed before any test run (section 6).
+3. **Window:** D + the 20-min tail for every method (sections 2, 5).
+4. **AWS approved:** worker group max 2 for both nights, the AWS target-tracking policy during a/b, detailed monitoring
+   and the separate pilot group (`capstone-pilot-asg`) as in pilot1, and `stop-node` in the fault phase. Condition:
+   the estimated AWS cost vs the remaining credit is shown to the user before any run starts (sections 10.5, 11).
+   Each AWS command is still shown before it runs.
+
+Also decided: no candidate is implemented before the user's guide meeting on 2026-11-25; implementation and the
+validation run follow it.
+
+Open for the implementation step: c2 is read as c1 + the demand-only LSTM (cumulative, as "+" in the decision). If
+the user meant c0 + LSTM instead, only the c2 row in section 6 changes.
