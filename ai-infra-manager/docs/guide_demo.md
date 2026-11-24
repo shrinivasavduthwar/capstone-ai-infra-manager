@@ -32,7 +32,7 @@ and the Day 7 runs (LSTM recomputed offline; peak times identical, values within
 
 ## Running the loop live (recommend mode) and stopping it
 
-Deployed image (backend + loop): `shrinivas02/ai-manager:c0b6c80` (2026-11-24).
+Deployed image (backend + loop): `shrinivas02/ai-manager:57ef11c` (2026-11-24).
 
 The loop pod (`ai-manager-loop`) already runs `agents.loop --mode recommend --policy hybrid_p1` and idles while
 the control ConfigMap says `loop_location=none`. Starting it = telling it where to run; it never executes anything
