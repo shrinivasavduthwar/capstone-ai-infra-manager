@@ -75,8 +75,10 @@ const POS: Record<Step, { x: number; y: number }> = {
 function chipReason(p: { agents: { reasons?: Record<string, string | null | undefined>; problems?: unknown[] } }, a: "monitoring" | "cost" | "security"): string | null {
   const r = p.agents.reasons?.[a];
   if (r) return r;
-  if (a === "monitoring" && p.agents.problems?.length) return p.agents.problems.map(String).join("; ");
-  return p.agents.reasons ? null : "reason not recorded in this run";
+  if (a === "monitoring" && p.agents.problems) {
+    return p.agents.problems.length ? p.agents.problems.map(String).join("; ") : "all measured values within their limits";
+  }
+  return p.agents.reasons ? null : "its findings are not part of this recording (Live shows them)";
 }
 
 export default function AiActivity() {

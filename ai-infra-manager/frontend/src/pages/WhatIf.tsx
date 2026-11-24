@@ -91,8 +91,8 @@ export default function WhatIf() {
     const atNeed = need ? [rps, need.p95_ms] : null;
     const same = need && c && need.app_copies === c.app_copies && need.workers === c.workers;
     return {
-      grid: { left: 48, right: 24, top: 36, bottom: 40 },
-      legend: { top: 0, left: 0, textStyle: { color: tk.text2, fontSize: 12 }, itemWidth: 18 },
+      grid: { left: 48, right: 24, top: 52, bottom: 40 },
+      legend: { top: 0, left: 56, textStyle: { color: tk.text2, fontSize: 12 }, itemWidth: 18 },
       tooltip: { trigger: "axis", backgroundColor: tk.surface, borderColor: tk.border, textStyle: { color: tk.text1, fontSize: 12 },
                  valueFormatter: (v: number) => `${Math.round(v)} ms` },
       xAxis: { type: "value", min: cv.rps[0], max: cv.rps[cv.rps.length - 1], name: "traffic (req/s)", nameLocation: "middle", nameGap: 26,
@@ -151,7 +151,7 @@ export default function WhatIf() {
               </div>
               {res?.needed_why && <p className="t-body text-warn" data-testid="whatif-none">{res.needed_why}</p>}
               <Card title="Response time vs traffic (ms)" right={busy ? <Loader2 size={16} className="animate-spin text-text-3" /> : null}>
-                <div className="h-60">{res?.curve ? <EChart option={option} className="h-full" reduce={reduce} /> : null}</div>
+                <div className="h-64">{res?.curve ? <EChart option={option} className="h-full" reduce={reduce} /> : null}</div>
                 <p className="t-cap mt-1 text-text-3">
                   Simulation only — nothing is changed. The twin's steady-state p95 at each traffic level for the current setup
                   {need ? " and the needed one" : res?.needed_why ? " and the largest setup (none meets the target)" : ""}; the dots mark the selected traffic.
