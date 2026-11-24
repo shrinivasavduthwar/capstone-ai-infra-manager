@@ -12,7 +12,7 @@ simulated except What-If (labelled). Times on screen are UTC.
 3. Browser at 100 % zoom, full screen (F11), light theme. 1440×900 fits without scrolling.
 4. Open `/replay` once so the run list is cached.
 
-Deep links (work in Live and Replay): `/?run=<run>&at=<seconds from the run start>`.
+Deep links (work in Live and Replay): `/?run=<run>&at=<seconds from the run start>`. Ask the AI: `/ask?ask=<question>&ask=<question>` asks them in order on open (a change request still only becomes a proposal card); what-if questions ("What if traffic doubles?") are answered by the twin and labelled as an estimate.
 
 ## The script
 
@@ -33,7 +33,7 @@ on the **Forecast** page; the Overview shows the forecast peak as a flat dashed 
 
 ## Running the loop live (recommend mode) and stopping it
 
-Deployed image (backend + loop): `shrinivas02/ai-manager:1c493e1` (2026-11-24).
+Deployed image (backend + loop): `shrinivas02/ai-manager:abb28f4` (2026-11-25 IST; pulled by the cluster secret `dockerhub-pull` in a test pod before the rollout).
 
 The loop pod (`ai-manager-loop`) already runs `agents.loop --mode recommend --policy hybrid_p1` and idles while
 the control ConfigMap says `loop_location=none`. Starting it = telling it where to run; it never executes anything
