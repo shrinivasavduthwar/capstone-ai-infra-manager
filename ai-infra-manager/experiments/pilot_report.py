@@ -26,6 +26,22 @@ def price():
         return 0.0923
 
 
+def _utc(t):
+    """Parse timestamps as UTC datetimes. db_actions.csv uses '2026-11-23 01:07:12.1+00' (space, Postgres);
+    planb_samples.csv uses '2026-11-23T01:07:12.1+00:00' (T). Comparing them as strings is wrong (' ' < 'T')."""
+    if isinstance(t, pd.Series):
+        return pd.to_datetime(t, utc=True, format="ISO8601")
+    t = pd.Timestamp(t)
+    return t.tz_localize("UTC") if t.tzinfo is None else t.tz_convert("UTC")
+
+
+def agent_actions(a, frm, to):
+    """Agent rows of db_actions with frm <= ts <= to, as {"<action> <status>": count}."""
+    ts = _utc(a["ts"])
+    w = a[(ts >= _utc(frm)) & (ts <= _utc(to)) & (a["requested_by"] == "agent")]
+    return {f"{k[0]} {k[1]}": int(n) for k, n in w.groupby(["action", "status"]).size().items()}
+
+
 def main(d):
     d = Path(d)
     s = pd.read_csv(d / "planb_samples.csv")
@@ -58,9 +74,7 @@ def main(d):
     if db.exists():
         a = pd.read_csv(db)
         for m, v in out["methods"].items():
-            w = a[(a["ts"] >= v["from"]) & (a["ts"] <= v["to"]) & (a["requested_by"] == "agent")]
-            v["agent_actions"] = w.groupby(["action", "status"]).size().to_dict() if len(w) else {}
-            v["agent_actions"] = {f"{k[0]} {k[1]}": int(n) for k, n in v["agent_actions"].items()}
+            v["agent_actions"] = agent_actions(a, v["from"], v["to"])
     (d / "pilot_report.json").write_text(json.dumps(out, indent=1, default=str))
     print(f"{'method':8}{'SLA s':>8}{'p95 med':>9}{'p95 max':>9}{'rps':>7}{'worker h':>10}{'USD':>8}{'pods':>8}{'pod chg':>9}{'node chg':>10}")
     for m, v in out["methods"].items():

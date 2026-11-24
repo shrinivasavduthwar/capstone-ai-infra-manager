@@ -55,6 +55,7 @@ metadata: {name: ai-manager-planb, namespace: ai-manager, labels: {project: caps
 rules:
   - {apiGroups: [""], resources: [configmaps], verbs: [get, create, update]}     # planb-status (partial saves)
   - {apiGroups: [""], resources: [pods], verbs: [get]}                            # the driver reads its own pod spec
+  - {apiGroups: [""], resources: [pods/eviction], verbs: [create]}                # teardown drain: the loop pod may be on the load generator (pilot1 action 6560: 403)
   - {apiGroups: [batch], resources: [jobs], verbs: [create]}                      # the end-of-night teardown Job
 ---
 apiVersion: rbac.authorization.k8s.io/v1
