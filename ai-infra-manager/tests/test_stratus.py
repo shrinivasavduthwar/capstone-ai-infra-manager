@@ -227,6 +227,9 @@ def api(monkeypatch):
     monkeypatch.setenv("JWT_SECRET", "test-only-secret-not-used-anywhere-else-0123456789")
     monkeypatch.setenv("FAULT_LAB_LIVE", "false")
     monkeypatch.setattr(settings, "prometheus_url", "http://127.0.0.1:9")      # unreachable on purpose
+    from backend.stratus import test_traffic                                    # never the real cluster in tests
+    monkeypatch.setattr(test_traffic, "read", lambda apps_api=None: {"running": False, "rps": None, "source": "test"})
+    monkeypatch.setitem(test_traffic._cache, "v", None)
     auth.add_user("viewer1", "pw-viewer", "viewer", factory)
     auth.add_user("op1", "pw-operator", "operator", factory)
     t = datetime.now(timezone.utc) - timedelta(minutes=10)
@@ -293,6 +296,7 @@ def test_operator_module_allows_only_existing_actions():
 def test_routes(api):
     h = H(api)
     c = api.get("/api/stratus/config", headers=h).json()
+    assert c["test_traffic"] == {"running": False, "rps": None, "source": "test"}
     assert c["sla_ms"] == round(settings.sla_p95_seconds * 1000) and c["max_machines"] == 1 + settings.max_nodes
     assert c["capacity"]["per_pod_rps"] == 52.7 and c["forecast_band"] is None
     d = api.get("/api/stratus/decisions", headers=h).json()
@@ -461,3 +465,21 @@ def test_ppo_twin_and_day4_reason_lines_give_sentences():
                                                                "(70% of the measured 52), more than the 4 the machines can run")
     # no rule line -> no cause (never guessed)
     assert _cause("pods_up", "rules_v2", "pods 3 (Ready per node [3, 0])") is None
+
+
+# ---------------- capacity line while the loop is idle (2026-11-24) ----------------
+
+def test_prometheus_capacity_only_when_asked_and_from_ready_copies():
+    from backend.stratus import service as S
+    series = {"rps": [[1795000000.0, 40.0]], "ready": [[1795000000.0, 3]], "machines": [[1795000000.0, 1]],
+              "spec": [[1795000000.0, 3]], "p95_ms": [], "err": []}
+    plain = S.prom_ticks(series)
+    assert [e["type"] for e in plain] == ["metrics.tick"]                 # exports / passes present: never
+    evs = S.prom_ticks(series, capacity=True)
+    cap = [e for e in evs if e["type"] == "capacity.updated"]
+    assert len(cap) == 1 and cap[0]["data"]["rps"] == round(3 * 52.7, 1) and cap[0]["data"]["source"] == "prometheus"
+    # 6 ready copies on 1 machine: at most 4 count (slots per machine)
+    series["ready"] = [[1795000000.0, 6]]
+    assert [e for e in S.prom_ticks(series, capacity=True) if e["type"] == "capacity.updated"][0]["data"]["rps"] == round(4 * 52.7, 1)
+    series["machines"] = []                                                 # unknown machines -> no line, not a guess
+    assert [e["type"] for e in S.prom_ticks(series, capacity=True)] == ["metrics.tick"]

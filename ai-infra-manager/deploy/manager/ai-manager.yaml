@@ -37,6 +37,19 @@ metadata: {name: ai-manager-backend-watch, namespace: demo, labels: {project: ca
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: ai-manager-backend-watch}
 subjects: [{kind: ServiceAccount, name: ai-manager-backend, namespace: ai-manager}]
 ---
+# Dashboard "test traffic" label: read ONE Deployment (scripts/demo_traffic.sh). get only, by name.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: ai-manager-backend-test-traffic, namespace: loadgen, labels: {project: capstone}}
+rules:
+  - {apiGroups: [apps], resources: [deployments], resourceNames: [demo-traffic], verbs: [get]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: ai-manager-backend-test-traffic, namespace: loadgen, labels: {project: capstone}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: ai-manager-backend-test-traffic}
+subjects: [{kind: ServiceAccount, name: ai-manager-backend, namespace: ai-manager}]
+---
 # ---------- least-privilege RBAC for the loop: exactly what core/actions.py and the collectors call ----------
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole

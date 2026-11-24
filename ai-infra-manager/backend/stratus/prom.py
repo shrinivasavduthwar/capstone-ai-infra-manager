@@ -17,6 +17,10 @@ Q = {
     "err": f'sum(rate(http_requests_total{{namespace="{NS}",status=~"5.."}}[1m]))',
     "ready": f'kube_deployment_status_replicas_available{{namespace="{NS}",deployment="{settings.k8s_deployment}"}}',
     "spec": f'kube_deployment_spec_replicas{{namespace="{NS}",deployment="{settings.k8s_deployment}"}}',
+    # Ready machines that can run app copies (the tainted load-generator worker excluded), for the capacity line
+    # while the loop is idle (backend/stratus/service.py prom_ticks)
+    "machines": 'count((kube_node_status_condition{condition="Ready",status="true"} == 1) '
+                'unless on(node) kube_node_spec_taint{key="capstone/loadgen"})',
 }
 NODE_CPU = '1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[1m]))'
 NODE_MEM = '1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes'
@@ -76,14 +80,16 @@ def tick() -> dict:
             "p95_ms": None if out["p95"] is None else round(out["p95"] * 1000),
             "error_pct": round(100 * err / rps, 2) if (err is not None and rps) else (0.0 if rps else None),
             "ready": None if out["ready"] is None else int(out["ready"]),
-            "spec": None if out["spec"] is None else int(out["spec"])}
+            "spec": None if out["spec"] is None else int(out["spec"]),
+            "machines": None if out["machines"] is None else int(out["machines"])}
 
 
 def series(start: float, end: float, step: float = 15) -> dict:
     """Range series for the hero chart: {"rps": [[t, v], ...], "p95_ms": [...], "ready": [...]}; gaps kept."""
     out = {}
     for k, expr, f in (("rps", Q["rps"], lambda v: round(v, 2)), ("p95_ms", Q["p95"], lambda v: round(v * 1000)),
-                       ("ready", Q["ready"], int), ("spec", Q["spec"], int), ("err", Q["err"], lambda v: round(v, 3))):
+                       ("ready", Q["ready"], int), ("spec", Q["spec"], int), ("err", Q["err"], lambda v: round(v, 3)),
+                       ("machines", Q["machines"], int)):
         res = rng(expr, start, end, step)
         pts = []
         if res:

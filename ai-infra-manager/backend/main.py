@@ -462,6 +462,18 @@ def prom_tick(st: dict) -> dict | None:
     st["last_tick"] = d
     from backend.stratus import events as E
     now = datetime.now(timezone.utc)
+    # loop idle (no pass in 3 min): the capacity line follows Prometheus' ready app copies (never mixed with passes)
+    try:
+        with get_session(SESSION_FACTORY) as s:
+            last = s.query(LoopPass.ts).order_by(LoopPass.id.desc()).first()
+        idle = last is None or (now - (last[0] if last[0].tzinfo else last[0].replace(tzinfo=timezone.utc))).total_seconds() > 180
+    except Exception:
+        idle = False
+    if idle:
+        from backend.stratus import service as S
+        c = S.prom_capacity(now, d)
+        if c:
+            st["capacity"] = c
     try:
         st["usage"] = E.ev("usage.tick", now, {"nodes": prom.node_usage()})
     except Exception:
@@ -497,6 +509,8 @@ async def events(ws: WebSocket, token: str = "", since_minutes: float = 0, strat
                 batch.append(t)
                 if stratus.get("usage"):
                     batch.append(stratus.pop("usage"))
+                if stratus.get("capacity"):
+                    batch.append(stratus.pop("capacity"))
             sent = datetime.now(timezone.utc).isoformat()
             for e in batch:
                 e.setdefault("serverTs", sent)            # every message carries the server time (H13)

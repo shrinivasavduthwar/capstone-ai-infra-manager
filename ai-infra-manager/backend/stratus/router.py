@@ -74,6 +74,8 @@ def config(u=Depends(user)):
     out["last_pass"] = E.iso(p.ts) if p else None
     out["fault_lab_live"] = os.environ.get("FAULT_LAB_LIVE", "false").lower() == "true"
     out["infra_watch"] = _watch_state()
+    from backend.stratus import test_traffic
+    out["test_traffic"] = test_traffic.state()          # scripts/demo_traffic.sh, read-only
     return out
 
 
@@ -96,7 +98,8 @@ def history(minutes: float = Query(30, gt=0, le=240), steps: bool = False, u=Dep
     except Exception as e:
         why = f"Prometheus unreachable ({type(e).__name__}); traffic from loop passes only"
     with get_session(sf()) as s:
-        evs = S.history(s, t0, now, now, include_steps=steps, prom_series=series)
+        # live only: with no loop pass in the window, the capacity line comes from Prometheus (exports never do this)
+        evs = S.history(s, t0, now, now, include_steps=steps, prom_series=series, prom_capacity_ok=True)
     return {"now": E.iso(now), "from": E.iso(t0), "events": evs, "prometheus": series is not None, "why": why,
             "machines": machines_snapshot()}
 

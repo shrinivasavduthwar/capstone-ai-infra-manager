@@ -28,7 +28,9 @@ function useDataController() {
       const urlAt = new URLSearchParams(location.search).get("at");
       const c = await loadConfig();
       const fresh = c?.last_pass && Date.now() - Date.parse(c.last_pass) < 180_000;
-      if (fresh && !urlRun) useStore.getState().set({ source: "live" });
+      // ?live=1 opens Live even while the loop is idle (deep links, screenshots)
+      const urlLive = new URLSearchParams(location.search).get("live") === "1";
+      if (urlLive || (fresh && !urlRun)) useStore.getState().set({ source: "live" });
       else {
         try {
           const runs = await listReplays();

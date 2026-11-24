@@ -184,6 +184,8 @@ export interface Config {
   prices: { worker_usd_per_hour: number; server_usd_per_hour: number; label: string; source: string; region: string };
   forecast_band: null | unknown;
   forecast_band_reason: string;
+  /** scripts/demo_traffic.sh: the backend reads the loadgen/demo-traffic Deployment (read-only) */
+  test_traffic?: { running: boolean; rps: number | null; source: string } | null;
   live_mode?: string;
   live_policy?: string;
   last_pass?: string | null;

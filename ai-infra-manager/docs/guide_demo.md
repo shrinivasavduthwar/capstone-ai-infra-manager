@@ -44,6 +44,18 @@ in recommend mode (rows are `recommended`). From PowerShell:
 The forecast needs one compressed day (60 min) of history with a mean of at least 10 req/s, so with no test
 traffic the trust chip says "Learning" — say so.
 
+## Test traffic for Live (gentle, steady)
+
+Live shows measured traffic only when something sends requests. `scripts/demo_traffic.sh` runs Locust in the
+cluster (`loadgen/demo-traffic`, `/work` `/io` `/payload` only — never `/login` or `/leak`), 30 req/s by default,
+capped at 60 (3 app copies handle ~158 req/s), auto-stop after 4 h. The chart caption then says "test traffic".
+
+- Start (e.g. 30 req/s for 4 h): `wsl bash -lc "cd /mnt/d/capstone/ai-infra-manager && ./scripts/demo_traffic.sh start 30 4"`
+- Status: `wsl bash -lc "cd /mnt/d/capstone/ai-infra-manager && ./scripts/demo_traffic.sh status"`
+- Stop: `wsl bash -lc "cd /mnt/d/capstone/ai-infra-manager && ./scripts/demo_traffic.sh stop"`
+
+Start it at least 60 minutes before the demo if the Live forecast should appear (the loop must also run).
+
 Other good moments: `/?run=day4_e_dead_node&at=470` (machine stops → replaced), `/?run=day7c_memory_leak&at=200`
 (memory leak → rollback), `/results` (three methods).
 

@@ -93,7 +93,7 @@ def blocks(s, now: datetime, hours: float = 24) -> list[dict]:
 
 
 def history(s, t0: datetime, t1: datetime, now: datetime, include_steps: bool = False,
-            prom_series: dict | None = None) -> list[dict]:
+            prom_series: dict | None = None, prom_capacity_ok: bool = False) -> list[dict]:
     """Every dashboard event between t0 and t1, in time order (the live snapshot AND the replay exporter)."""
     passes = s.query(LoopPass).filter(LoopPass.ts >= t0, LoopPass.ts <= t1).order_by(LoopPass.ts).all()
     dids = [p.decision_id for p in passes if p.decision_id]
@@ -136,24 +136,44 @@ def history(s, t0: datetime, t1: datetime, now: datetime, include_steps: bool = 
             out.append(infra_event(r))
     except Exception:          # a database from before infra_events existed (older backend): no recorded infra events
         s.rollback()
-    out += prom_ticks(prom_series)
+    # capacity from Prometheus only when no loop pass in the window gives it (loop idle; never mixed with passes)
+    out += prom_ticks(prom_series, capacity=prom_capacity_ok and not passes)
     out.sort(key=lambda e: e["ts"])
     return out
 
 
-def prom_ticks(series: dict | None) -> list[dict]:
-    """Prometheus range series -> metrics.tick events (one per sample time; a missing series stays missing)."""
+def prom_capacity(ts, d: dict) -> dict | None:
+    """capacity.updated from Prometheus alone (ready app copies over ready web machines x the measured per-copy
+    rate), for when NO loop pass gives the exact per-machine figure (loop idle). None when an input is missing."""
+    from backend.stratus import capacity as cap_mod
+    rps = cap_mod.capacity_rps(ready_pods=d.get("ready"), ready_machines=d.get("machines"))
+    if rps is None:
+        return None
+    return E.ev("capacity.updated", ts, {"rps": rps, "podsPerNode": None, "ready": d.get("ready"),
+                                        "machines": d.get("machines"), "source": "prometheus"})
+
+
+def prom_ticks(series: dict | None, capacity: bool = False) -> list[dict]:
+    """Prometheus range series -> metrics.tick events (one per sample time; a missing series stays missing).
+    capacity=True also emits capacity.updated per sample (only when no loop pass covers the window)."""
     if not series:
         return []
     by_t: dict[float, dict] = {}
-    for key in ("rps", "p95_ms", "ready", "spec"):
+    for key in ("rps", "p95_ms", "ready", "spec", "machines"):
         for t, v in series.get(key, []):
             by_t.setdefault(t, {"source": "prometheus"})[key] = v
     for t, v in series.get("err", []):
         d = by_t.setdefault(t, {"source": "prometheus"})
         if d.get("rps"):
             d["error_pct"] = round(100 * v / d["rps"], 2)
-    return [E.ev("metrics.tick", datetime.fromtimestamp(t, timezone.utc), d) for t, d in sorted(by_t.items())]
+    out = []
+    for t, d in sorted(by_t.items()):
+        ts = datetime.fromtimestamp(t, timezone.utc)
+        out.append(E.ev("metrics.tick", ts, d))
+        c = prom_capacity(ts, d) if capacity else None
+        if c:
+            out.append(c)
+    return out
 
 
 def infra_event(r: InfraEvent) -> dict:
