@@ -85,6 +85,8 @@ export function HeroChart({ onPin }: { onPin?: (id: number) => void }) {
   const option: EOption = useMemo(() => {
     const fcColor = view.trusted ? tk.ai : rgba(tk.ai, 0.3);
     const mins = Math.round(horizon / 60000);
+    const firstT = view.actual.length ? view.actual[0][0] : view.now;
+    const shortTraffic = view.now - Math.max(firstT, view.x0) < 0.25 * (view.x1 - view.x0);
     return {
       grid: { left: 44, right: 150, top: 28, bottom: 28 },
       xAxis: {
@@ -179,7 +181,10 @@ export function HeroChart({ onPin }: { onPin?: (id: number) => void }) {
           itemStyle: { color: tk.system },
           areaStyle: { color: { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: rgba(tk.system, 0.16) }, { offset: 1, color: rgba(tk.system, 0) }] } },
           // above-left of its last point, so it never sits on the forecast that starts at Now
-          endLabel: { show: true, formatter: "Traffic (measured)", color: tk.system, fontSize: 12, fontWeight: 600, align: "right", offset: [-6, -16] },
+          // short run so far (label would hang over the y axis): put it above-right of the line end instead
+          endLabel: shortTraffic
+            ? { show: true, formatter: "Traffic (measured)", color: tk.system, fontSize: 12, fontWeight: 600, align: "left", offset: [4, -16] }
+            : { show: true, formatter: "Traffic (measured)", color: tk.system, fontSize: 12, fontWeight: 600, align: "right", offset: [-6, -16] },
           markLine: {
             silent: true,
             symbol: "none",
