@@ -28,11 +28,12 @@ Deep links (work in Live and Replay): `/?run=<run>&at=<seconds from the run star
 | 6:15–7:00 | **Ask the AI** — "Why was the bad version rolled back?" (cites the decision). Then "Scale to 6 app copies": a **proposed action** card; as viewer the Review button is disabled — "You need the Operator role to do this." Switch the sidebar to **Live** to finish. | "The language model explains and proposes; only an Operator can confirm, and the same guardrails and audit apply." |
 
 The full forecast curve: `/?run=pilot1_c&at=1440` (seasonal naive recomputed offline; every peak matched exactly)
-and the Day 7 runs (LSTM recomputed offline; peak times identical, values within 0.59 req/s, labelled on the chart).
+and the Day 7 runs (LSTM recomputed offline; peak times identical, values within 0.59 req/s). The full curve is
+on the **Forecast** page; the Overview shows the forecast peak as a flat dashed line.
 
 ## Running the loop live (recommend mode) and stopping it
 
-Deployed image (backend + loop): `shrinivas02/ai-manager:57ef11c` (2026-11-24).
+Deployed image (backend + loop): `shrinivas02/ai-manager:1c493e1` (2026-11-24).
 
 The loop pod (`ai-manager-loop`) already runs `agents.loop --mode recommend --policy hybrid_p1` and idles while
 the control ConfigMap says `loop_location=none`. Starting it = telling it where to run; it never executes anything
