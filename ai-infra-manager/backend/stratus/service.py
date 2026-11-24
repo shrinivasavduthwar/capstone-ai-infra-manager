@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from core.config import settings
-from core.db import Action, DecisionRow, InfraEvent, LoopPass, Metric
+from core.db import Action, AgentReportRow, DecisionRow, InfraEvent, LoopPass, Metric
 from backend.stratus import events as E
 from backend.stratus import explain as ex
 
@@ -92,6 +92,37 @@ def blocks(s, now: datetime, hours: float = 24) -> list[dict]:
     return out
 
 
+REPORT_AGENTS = ("security", "cost")
+
+
+def reports_by_pass(s, passes: list) -> dict:
+    """{pass id: {agent: findings}}: the security / cost agent reports written by each pass (same n_log commit;
+    matched by the nearest report within 60 s of the pass). Read-only; {} where none are recorded."""
+    if not passes:
+        return {}
+    t0, t1 = passes[0].ts - timedelta(seconds=60), passes[-1].ts + timedelta(seconds=60)
+    try:
+        rows = (s.query(AgentReportRow.ts, AgentReportRow.agent, AgentReportRow.findings)
+                .filter(AgentReportRow.agent.in_(REPORT_AGENTS), AgentReportRow.ts >= t0, AgentReportRow.ts <= t1)
+                .order_by(AgentReportRow.ts).all())
+    except Exception:
+        s.rollback()
+        return {}
+    by_agent: dict = {}
+    for ts, agent, f in rows:
+        by_agent.setdefault(agent, []).append((E.to_dt(ts), f))
+    out = {}
+    for p in passes:
+        pt = E.to_dt(p.ts)
+        rep = {}
+        for agent, lst in by_agent.items():
+            best = min(lst, key=lambda x: abs((x[0] - pt).total_seconds()))
+            if abs((best[0] - pt).total_seconds()) <= 60:
+                rep[agent] = best[1]
+        out[p.id] = rep
+    return out
+
+
 def history(s, t0: datetime, t1: datetime, now: datetime, include_steps: bool = False,
             prom_series: dict | None = None, prom_capacity_ok: bool = False) -> list[dict]:
     """Every dashboard event between t0 and t1, in time order (the live snapshot AND the replay exporter)."""
@@ -101,9 +132,11 @@ def history(s, t0: datetime, t1: datetime, now: datetime, include_steps: bool = 
     by_d: dict[int, list] = {}
     for a in acts:
         by_d.setdefault(a.decision_id, []).append(j_action(a))
+    reps = reports_by_pass(s, passes)
     out = []
     for p in passes:
-        out += E.pass_events(j_pass(p), by_d.get(p.decision_id, []), SLA_MS, include_steps=include_steps)
+        out += E.pass_events(j_pass(p), by_d.get(p.decision_id, []), SLA_MS, include_steps=include_steps,
+                             reports=reps.get(p.id))
     # outcomes of executed decisions, at action + window end
     for p in passes:
         d = (p.summary or {}).get("decision") or {}

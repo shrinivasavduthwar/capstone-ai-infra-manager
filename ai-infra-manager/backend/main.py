@@ -420,9 +420,11 @@ def stratus_poll(s, st: dict) -> list[dict]:
     from core.db import InfraEvent
     out = []
     now = datetime.now(timezone.utc)
-    for p in s.query(LoopPass).filter(LoopPass.id > st["pass"]).order_by(LoopPass.id).limit(50).all():
+    new = s.query(LoopPass).filter(LoopPass.id > st["pass"]).order_by(LoopPass.id).limit(50).all()
+    reps = S.reports_by_pass(s, new)
+    for p in new:
         acts = [S.j_action(a) for a in s.query(Action).filter(Action.decision_id == p.decision_id).all()]             if p.decision_id else []
-        out += E.pass_events(S.j_pass(p), acts, S.SLA_MS, include_steps=True)
+        out += E.pass_events(S.j_pass(p), acts, S.SLA_MS, include_steps=True, reports=reps.get(p.id))
         st["pass"] = p.id
         for a in acts:
             if a["status"] in ("success", "rolled_back") and a["action"] != "wait":

@@ -1,4 +1,4 @@
-/* Stratus design tokens (spec section B / G.1). The ONLY file with raw colour values. Light is the default. */
+/* Skyward design tokens (spec section B / G.1). The ONLY file with raw colour values. Light is the default. */
 :root {
   --canvas: #f5f6f8;
   --surface: #ffffff;

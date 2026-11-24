@@ -99,8 +99,11 @@ export default function Security() {
         </Card>
         <Card title="Security checks">
           <div className="t-body text-text-1">
-            Security agent status: {lastPass?.agents.security ? <Chip tone={lastPass.agents.security === "critical" ? "bad" : lastPass.agents.security === "warning" ? "warn" : "ok"}>{lastPass.agents.security}</Chip> : "—"}
+            Security agent status: {lastPass?.agents.security ? <Chip tone={lastPass.agents.security === "critical" ? "bad" : lastPass.agents.security === "warning" ? "warn" : "ok"} title={lastPass.agents.reasons?.security ?? undefined}>{lastPass.agents.security}</Chip> : "—"}
           </div>
+          {lastPass?.agents.reasons?.security && (
+            <p className="t-cap mt-1 text-text-2" data-testid="security-reason">Why: {lastPass.agents.reasons.security}</p>
+          )}
           <p className="t-cap mt-2 text-text-3">
             The security agent runs every check: brute-force detection from the app's login logs (sliding 10-minute window), cloud configuration checks (open security-group rules, IAM wildcards, public S3), and a background Trivy image scan cached by image digest. A known critical finding stays visible here until it is fixed by a person.
           </p>

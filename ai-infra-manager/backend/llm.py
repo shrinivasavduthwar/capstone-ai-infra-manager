@@ -143,14 +143,34 @@ def est_tokens(text: str) -> int:
     return math.ceil(len(text) / 4)
 
 
+def _usage_fallback() -> Path:
+    import tempfile
+    return Path(tempfile.gettempdir()) / "llm_usage.jsonl"
+
+
 def log_usage(entry: dict) -> None:
-    USAGE_LOG.parent.mkdir(exist_ok=True)
+    """Append one usage line. Never breaks a request: the in-cluster backend runs with a read-only root
+    filesystem (only /tmp is writable), where writing /app/.cache crashed every answer with HTTP 500
+    (2026-11-25). Then the log moves to the temp dir; if that fails too, the line is dropped with a warning."""
+    global USAGE_LOG
     entry = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
              "day": datetime.now(timezone.utc).strftime("%Y-%m-%d"), **entry}
     if entry.get("error"):
         entry["error"] = redact(entry["error"])[:300]
-    with USAGE_LOG.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(entry) + "\n")
+    line = json.dumps(entry) + "\n"
+    for attempt in range(2):
+        try:
+            USAGE_LOG.parent.mkdir(parents=True, exist_ok=True)
+            with USAGE_LOG.open("a", encoding="utf-8") as f:
+                f.write(line)
+            return
+        except OSError as e:
+            if attempt == 0 and USAGE_LOG != _usage_fallback():
+                print(f"llm: usage log {USAGE_LOG} not writable ({e.strerror}); using {_usage_fallback()}", file=sys.stderr)
+                USAGE_LOG = _usage_fallback()
+                continue
+            print(f"llm: usage log not writable ({e.strerror}); line dropped", file=sys.stderr)
+            return
 
 
 def usage_today(provider: str | None = None) -> dict:
@@ -620,7 +640,7 @@ def _record_text(r: dict) -> str:
             + ". Reasons: " + "; ".join(r["reasons"][:8]))
 
 
-def load_decisions(ids=None, start=None, end=None, limit=15, non_wait=False) -> list[dict]:
+def load_decisions(ids=None, start=None, end=None, limit=15, non_wait=False, actions=None) -> list[dict]:
     """Read-only: decisions + the action executed for each (audit table)."""
     from sqlalchemy import create_engine, text
     from core.config import settings
@@ -636,6 +656,9 @@ def load_decisions(ids=None, start=None, end=None, limit=15, non_wait=False) -> 
         args["end"] = end
     if non_wait:
         where.append("d.action <> 'wait'")
+    if actions:
+        where.append("d.action = any(:actions)")
+        args["actions"] = list(actions)
     q = ("select d.id, d.ts, d.action, d.params, d.reasons, d.mode, a.status, a.message from decisions d "
          "left join actions a on a.decision_id = d.id "
          + ("where " + " and ".join(where) if where else "") + " order by d.ts desc limit :limit")
@@ -688,10 +711,34 @@ def _grounded_call(feature: str, question: str, records: list[dict], provider, w
                 "grounded": True, "fallback_reason": redact(str(e))}
 
 
+ASKED_ACTIONS = [
+    (r"\b(machine|worker|node)s?\b", ["scale_nodes", "replace_node"]),
+    (r"\b(roll(?:ed)?\s*back|rollback|bad\s+version|broken\s+deploy|bad\s+deploy)\b", ["rollback"]),
+    (r"\b(block(?:ed)?|attack|brute|login)\b", ["block_ip"]),
+    (r"\b(restart(?:ed)?)\b", ["restart_pod"]),
+    (r"\b(app\s*cop(?:y|ies)|pods?|replicas?)\b", ["scale_pods"]),
+]
+
+
+def actions_asked(question: str) -> list[str]:
+    """Which decision types a question is about (keywords only), so 'Why did the AI add a machine?' reads the
+    machine decisions instead of the 10 newest ones. [] = no filter."""
+    q = question.lower()
+    for pat, acts in ASKED_ACTIONS:
+        if re.search(pat, q):
+            return acts
+    return []
+
+
 def answer_why(question: str, records: list[dict] | None = None, provider=None) -> dict:
     if records is None:
         ids = [int(x) for x in re.findall(r"#?\b(?:decision\s*)?(\d{1,6})\b", question) if int(x) > 0][:5]
-        records = load_decisions(ids=ids) if ids else load_decisions(non_wait=True, limit=10)
+        acts = actions_asked(question)
+        records = load_decisions(ids=ids) if ids else None
+        if records is None and acts:
+            records = load_decisions(non_wait=True, limit=10, actions=acts) or None
+        if records is None:
+            records = load_decisions(non_wait=True, limit=10)
     if not records:
         return {"answer": "No matching decision is in the log.", "cited_decision_ids": [], "source": "offline",
                 "grounded": True}

@@ -288,9 +288,12 @@ def forecast_accuracy(passes: list[dict]) -> dict:
 def activity(limit: int = Query(20, gt=0, le=200), u=Depends(user)):
     with get_session(sf()) as s:
         ps = s.query(LoopPass).order_by(LoopPass.id.desc()).limit(limit).all()
+        ps = list(reversed(ps))
+        reps = S.reports_by_pass(s, ps)
         out = []
-        for p in reversed(ps):
-            out += [e for e in E.pass_events(S.j_pass(p), [], S.SLA_MS, include_steps=True) if e["type"] in ("pass.summary", "ai.step", "ai.idle")]
+        for p in ps:
+            out += [e for e in E.pass_events(S.j_pass(p), [], S.SLA_MS, include_steps=True, reports=reps.get(p.id))
+                    if e["type"] in ("pass.summary", "ai.step", "ai.idle")]
     return {"events": out}
 
 
@@ -392,9 +395,117 @@ class Ask(BaseModel):
 IP = r"(\d{1,3}(?:\.\d{1,3}){3})"
 
 
-def detect_intent(text: str) -> dict | None:
-    """Deterministic: a state-changing request becomes a PROPOSED action (never executed here)."""
+QUESTION = re.compile(r"^\s*(why|what|when|where|which|who|how|is|are|was|were|did|does|do|has|have|had)\b", re.I)
+WHATIF = re.compile(r"\bwhat\s+if\b|\bwhat\s+would\s+happen\b|\bsuppose\b|\bimagine\b|^\s*if\b|\bwould\s+(?:we|it|the\s+app)\b.*\b(?:cope|handle|meet|be\s+ok)", re.I)
+MULT = {"double": 2.0, "doubles": 2.0, "doubled": 2.0, "triple": 3.0, "triples": 3.0, "tripled": 3.0,
+        "halve": 0.5, "halves": 0.5, "halved": 0.5}
+
+
+def detect_whatif(text: str) -> dict | None:
+    """A what-if question -> inputs for the read-only twin What-If (None = not a what-if question).
+    Missing values are taken from the newest loop pass; relative traffic ("doubles", "+50%") is applied to it."""
     t = text.lower()
+    if not WHATIF.search(t):
+        return None
+    out: dict = {"rps": None, "rps_factor": None, "pods": None, "workers": None, "lose_machine": False}
+    m = re.search(r"(\d+(?:\.\d+)?)\s*(?:req(?:uests)?\s*/\s*s|req/s|rps|requests?\s+(?:per|a)\s+second)", t)
+    if m:
+        out["rps"] = float(m.group(1))
+    else:
+        m = re.search(r"traffic\b[^.?!]*?\b(" + "|".join(MULT) + r")\b", t) or re.search(r"\b(" + "|".join(MULT) + r")\b[^.?!]*\btraffic", t)
+        if m:
+            out["rps_factor"] = MULT[m.group(1)]
+        m = re.search(r"(\d+(?:\.\d+)?)\s*(?:x|times)\b[^.?!]*traffic|traffic\b[^.?!]*?\b(\d+(?:\.\d+)?)\s*(?:x|times)\b", t)
+        if m:
+            out["rps_factor"] = float(m.group(1) or m.group(2))
+        m = re.search(r"traffic\b[^.?!]*?\b(?:rises|grows|goes\s+up|increases|jumps)\s+(?:by\s+)?(\d+(?:\.\d+)?)\s*%", t)
+        if m:
+            out["rps_factor"] = 1 + float(m.group(1)) / 100
+        m = re.search(r"traffic\b[^.?!]*?\b(?:falls|drops|goes\s+down|decreases)\s+(?:by\s+)?(\d+(?:\.\d+)?)\s*%", t)
+        if m:
+            out["rps_factor"] = max(0.0, 1 - float(m.group(1)) / 100)
+    m = re.search(r"(\d+)\s*(?:app\s*cop(?:y|ies)|pods?|replicas?|copies)\b", t)
+    if m:
+        out["pods"] = int(m.group(1))
+    m = re.search(r"(\d+)\s*(?:extra\s+|more\s+)?(?:worker|worker\s+machine|machine|node)s?\b", t)
+    if m:
+        out["workers"] = int(m.group(1))
+    if re.search(r"\b(lose|lost|loses|fails?|dies|goes\s+down|crash(?:es)?)\b[^.?!]*\b(worker|machine|node)\b|\b(worker|machine|node)\b[^.?!]*\b(fails?|dies|goes\s+down|crash(?:es)?|is\s+lost)\b", t):
+        out["lose_machine"] = True
+    if all(out[k] is None for k in ("rps", "rps_factor", "pods", "workers")) and not out["lose_machine"]:
+        return None      # "what if ..." with nothing the twin can vary -> normal grounded answer
+    return out
+
+
+def _latest_state() -> dict | None:
+    """Newest loop pass: traffic and setup (read-only)."""
+    with get_session(sf()) as s:
+        p = s.query(LoopPass).order_by(LoopPass.id.desc()).first()
+        if p is None:
+            return None
+        sm = p.summary or {}
+        st, dm = sm.get("state") or {}, sm.get("demand") or {}
+        return {"ts": p.ts, "rps": dm.get("rps_1m"), "pods": st.get("replicas_spec"), "workers": st.get("workers_ready")}
+
+
+def answer_whatif(w: dict, latest: dict | None, sla_ms: int) -> dict:
+    """Answer a what-if question with the twin's numbers only, labelled as a twin estimate."""
+    from backend.stratus import whatif
+    base = latest or {}
+    notes = []
+    rps = w["rps"]
+    if rps is None:
+        if base.get("rps") is None:
+            return {"answer": "I can't run that what-if: no traffic value was given and no recent loop check has a "
+                              "measured request rate. Ask with a number, e.g. \"what if traffic is 250 req/s?\"",
+                    "cited_decision_ids": [], "source": "twin", "grounded": True}
+        rps = float(base["rps"]) * (w["rps_factor"] or 1.0)
+        notes.append(f"traffic {'= ' if not w['rps_factor'] else ''}{base['rps']:.0f} req/s measured at "
+                     f"{base['ts']:%H:%M} UTC" + (f" × {w['rps_factor']:g}" if w["rps_factor"] else ""))
+    pods = w["pods"] if w["pods"] is not None else base.get("pods")
+    workers = w["workers"] if w["workers"] is not None else base.get("workers")
+    if pods is None or workers is None:
+        return {"answer": "I can't run that what-if: the current setup is not recorded. Say how many app copies and "
+                          "workers to assume.", "cited_decision_ids": [], "source": "twin", "grounded": True}
+    if w["pods"] is None or w["workers"] is None:
+        notes.append(f"setup from the newest check: {base.get('pods')} app copies, {base.get('workers')} workers")
+    lo, hi = whatif.LIMITS["rps"]
+    if not lo <= rps <= hi or not 1 <= pods <= 10 or not 0 <= workers <= 2:
+        notes.append(f"clamped to the twin's validated range (10–340 req/s, 1–10 app copies, 0–2 workers)")
+    r = whatif.run(rps, pods, workers, w["lose_machine"], sla_ms)
+    if not r.get("available"):
+        return {"answer": f"The twin can't answer that: {r.get('why')}.", "cited_decision_ids": [], "source": "twin",
+                "grounded": True}
+    c, n, i = r["current"], r["needed"], r["input"]
+    meets = c["p95_ms"] <= sla_ms
+    def setup(x: dict) -> str:
+        return (f"{x['app_copies']} app cop{'y' if x['app_copies'] == 1 else 'ies'} and "
+                f"{x['workers']} worker{'' if x['workers'] == 1 else 's'}")
+
+    txt = (f"Twin estimate (simulation only — nothing is changed): at {i['rps']:.0f} req/s with {setup(c)}"
+           + (" (after losing one worker)" if i["lose_machine"] else "")
+           + f", the expected p95 is about {c['p95_ms']} ms — {'within' if meets else 'above'} the {sla_ms} ms target.")
+    if n:
+        same = n["app_copies"] == c["app_copies"] and n["workers"] == c["workers"]
+        cost = ("" if n["worker_usd_per_hour"] == c["worker_usd_per_hour"] else
+                f", worker cost ${n['worker_usd_per_hour']:.3f}/h vs ${c['worker_usd_per_hour']:.3f}/h now")
+        txt += (" That is already the smallest setup that meets the target." if same else
+                f" The smallest setup that meets the target is {setup(n)} (p95 about {n['p95_ms']} ms{cost}).")
+    else:
+        txt += f" {r['needed_why']}"
+    if notes:
+        txt += " Assumed: " + "; ".join(notes) + "."
+    txt += " Twin v1 is a steady-state model and is optimistic during fast ramps."
+    return {"answer": txt, "cited_decision_ids": [], "source": "twin", "grounded": True,
+            "whatif": {"input": i, "current": c, "needed": n, "sla_ms": sla_ms}}
+
+
+def detect_intent(text: str) -> dict | None:
+    """Deterministic: a state-changing request becomes a PROPOSED action (never executed here).
+    A question ("Why did the AI add a machine?") is never a request."""
+    t = text.lower()
+    if QUESTION.match(t):
+        return None
     m = re.search(r"(?:scale|set|go)\b.*?\bto\s+(\d+)\s*(?:app\s*cop(?:y|ies)|pods?|replicas?)", t)
     if m:
         return {"action": "scale_pods", "params": {"replicas": int(m.group(1))},
@@ -422,6 +533,11 @@ def detect_intent(text: str) -> dict | None:
 @router.post("/ask")
 def ask(body: Ask, u=Depends(user)):
     from backend import llm
+    w = detect_whatif(body.question)
+    if w:
+        out = answer_whatif(w, _latest_state(), S.SLA_MS)
+        out["proposal"] = None
+        return out
     prop = detect_intent(body.question)
     if prop:
         why = llm.safety_check(body.question)

@@ -25,7 +25,24 @@ def _p95(twin, rps: float, pods: int, workers: int) -> float:
     ps = min(pods, NODE_MAX_PODS) if workers else pods
     sim = TwinSim(pods_server=ps, pods_worker=pods - ps, workers=workers, max_workers=LIMITS["workers"][1],
                   cooldowns=False, usd_per_hour=cost_mod.worker_usd_per_hour(), twin=twin)
+    # TwinSim puts every worker pod on worker 1; spread them round-robin over the workers (the scheduler's
+    # spread), so a second worker adds capacity here too. Only this wrapper's placement, not the twin model.
+    for i, pod in enumerate([p for p in sim.pods if p[0] > 0]):
+        pod[0] = 1 + i % workers
     return sim.p95_at(rps)
+
+
+CURVE_STEP = 10
+
+
+def smallest_setup(p95_fn, rps: float, sla_ms: int) -> tuple[int, int] | None:
+    """The SMALLEST setup the twin predicts keeps p95 <= the target at this traffic, searched over the validated
+    range: fewest workers first (they cost money), then fewest app copies. None if even the largest misses."""
+    for w in range(LIMITS["workers"][0], LIMITS["workers"][1] + 1):
+        for p in range(LIMITS["pods"][0], LIMITS["pods"][1] + 1):
+            if p95_fn(rps, p, w) * 1000 <= sla_ms:
+                return w, p
+    return None
 
 
 def run(rps: float, pods: int, workers: int, lose_machine: bool = False, sla_ms: int = 300) -> dict:
@@ -43,50 +60,45 @@ def run(rps: float, pods: int, workers: int, lose_machine: bool = False, sla_ms:
         lost = "one worker"
     w_now = workers - (1 if lose_machine else 0)
     p_now = min(pods, T.NODE_MAX_PODS * (1 + w_now))    # copies on the lost machine restart on the others (if room)
-    p95_now = _p95(tw, rps, p_now, w_now)
-    best = None
-    if p95_now * 1000 <= sla_ms:          # the current setup already meets the target: nothing needed
-        best = (w_now, p_now)
-    for w in ([] if best else range(0, LIMITS["workers"][1] + 1)):
-        for p in range(max(1, 2), LIMITS["pods"][1] + 1):
-            if _p95(tw, rps, p, w) * 1000 <= sla_ms:
-                cand = (w, p)
-                if best is None or cand < best:
-                    best = cand
-                break
-    prices = cost_mod.TABLE
+
+    cache: dict = {}
+
+    def p95(r: float, p: int, w: int) -> float:
+        k = (r, p, w)
+        if k not in cache:
+            cache[k] = _p95(tw, r, p, w)
+        return cache[k]
+
+    best = smallest_setup(p95, rps, sla_ms)
+    w_price = cost_mod.worker_usd_per_hour()
+
+    def setup(w: int, p: int) -> dict:
+        return {"machines": 1 + w, "workers": w, "app_copies": p, "p95_ms": round(p95(rps, p, w) * 1000),
+                "worker_usd_per_hour": round(w * w_price, 4)}
+
+    big = (LIMITS["workers"][1], LIMITS["pods"][1])
+    lo, hi = LIMITS["rps"]
+    grid = [float(x) for x in range(int(lo), int(hi) + 1, CURVE_STEP)]
+    other = best if best else big
+    curve = {"rps": grid,
+             "current": [round(p95(r, p_now, w_now) * 1000) for r in grid],
+             "needed": [round(p95(r, other[1], other[0]) * 1000) for r in grid],
+             "needed_is_max": best is None}
     sim_action = {"action": "wait", "params": {}}
     if best:
         w_need, p_need = best
-        if w_need > w_now:
-            sim_action = {"action": "scale_nodes", "params": {"delta": 1}, "then_replicas": p_need}
+        if w_need != w_now:
+            sim_action = {"action": "scale_nodes", "params": {"delta": w_need - w_now}, "then_replicas": p_need}
         elif p_need != p_now:
             sim_action = {"action": "scale_pods", "params": {"replicas": p_need}}
-    st = {"rps": rps, "replicas_spec": p_now, "workers_ready": w_now, "workers_joining": 0, "max_workers": LIMITS["workers"][1]}
-    path = []
-    sim = T.TwinSim(pods_server=min(p_now, T.NODE_MAX_PODS) if w_now else p_now,
-                    pods_worker=p_now - (min(p_now, T.NODE_MAX_PODS) if w_now else p_now), workers=w_now,
-                    max_workers=LIMITS["workers"][1], cooldowns=False, usd_per_hour=cost_mod.worker_usd_per_hour(), twin=tw)
-    sim.apply(sim_action["action"], sim_action.get("params") or {})
-    then = sim_action.get("then_replicas")
-    ready0 = sim.workers_ready()
-    for _ in range(LIMITS["horizon_s"] // 30):
-        if then and sim.workers_ready() > ready0 and sim.spec < then:
-            sim.apply("scale_pods", {"replicas": then})
-            then = None
-        s = sim.step(rps, 30)
-        path.append({"t_s": round(s["t"]), "p95_ms": round(s["p95"] * 1000), "pods": s["pods"], "workers": s["workers"]})
-    summary = T.simulate(st, sim_action, horizon_s=300, prices=prices)
-    w_price = cost_mod.worker_usd_per_hour()
     return {
         "available": True, "note": NOTE, "limits": LIMITS, "model": tw[2]["chosen"], "twin": "v1",
         "input": {"rps": rps, "pods": pods, "workers": workers, "lose_machine": lose_machine, "lost": lost},
-        "current": {"machines": 1 + w_now, "app_copies": p_now, "p95_ms": round(p95_now * 1000),
-                    "worker_usd_per_hour": round(w_now * w_price, 4)},
-        "needed": None if best is None else {"machines": 1 + best[0], "app_copies": best[1],
-                                             "p95_ms": round(_p95(tw, rps, best[1], best[0]) * 1000),
-                                             "worker_usd_per_hour": round(best[0] * w_price, 4)},
-        "needed_why": None if best else f"no setup within the guardrails keeps response time under {sla_ms} ms at {rps:.0f} req/s",
-        "plan": sim_action, "path": path, "twin_summary": summary, "sla_ms": sla_ms,
-        "delays": tw[3],
+        "current": setup(w_now, p_now),
+        "needed": None if best is None else setup(best[0], best[1]),
+        "max_setup": setup(*big),
+        "needed_why": None if best else (f"Even the largest setup ({big[1]} app copies, {big[0]} workers) misses the "
+                                         f"{sla_ms} ms target at {rps:.0f} req/s: the twin predicts "
+                                         f"{round(p95(rps, big[1], big[0]) * 1000)} ms."),
+        "plan": sim_action, "curve": curve, "sla_ms": sla_ms, "delays": tw[3],
     }

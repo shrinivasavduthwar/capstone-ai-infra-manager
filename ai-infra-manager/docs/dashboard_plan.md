@@ -1,4 +1,4 @@
-# Stratus dashboard — build plan and data map (2026-11-23)
+# Skyward dashboard (formerly Stratus) — build plan and data map (2026-11-23)
 
 Inputs: `docs/design/stratus_spec.pdf` (36 pages, read in full), the build prompt (wins on conflicts), the
 existing code. This file is the contract between the UI and the backend: **every number on screen has a row in

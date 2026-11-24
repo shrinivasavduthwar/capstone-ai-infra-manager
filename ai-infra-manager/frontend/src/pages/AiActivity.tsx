@@ -3,7 +3,7 @@ import "@xyflow/react/dist/style.css";
 import { motion } from "framer-motion";
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { Answer, Card, Chip, EmptyState } from "@/components/ui";
+import { Answer, Card, Chip, EmptyState, Tooltip } from "@/components/ui";
 import { STEP_LABEL } from "@/copy/strings";
 import { ago, hhmmss } from "@/data/format";
 import { humanFailure } from "@/data/status";
@@ -69,6 +69,15 @@ const POS: Record<Step, { x: number; y: number }> = {
   check: { x: 480, y: 270 },
   explain: { x: 240, y: 270 },
 };
+
+/** The agent's recorded reason for its status (never guessed): the backend's plain-words reason, else (older
+ *  replays) the monitoring agent's own problem lines, else a note that the run did not record it. */
+function chipReason(p: { agents: { reasons?: Record<string, string | null | undefined>; problems?: unknown[] } }, a: "monitoring" | "cost" | "security"): string | null {
+  const r = p.agents.reasons?.[a];
+  if (r) return r;
+  if (a === "monitoring" && p.agents.problems?.length) return p.agents.problems.map(String).join("; ");
+  return p.agents.reasons ? null : "reason not recorded in this run";
+}
 
 export default function AiActivity() {
   const s = useStore(useShallow((x) => ({ step: x.step, passes: x.passes, clock: x.clock, log: x.log, forecast: x.forecast, mode: x.mode, decisions: x.decisions })));
@@ -157,9 +166,17 @@ export default function AiActivity() {
                 <td className="num py-1.5 pr-3 text-text-3">#{p.passId}</td>
                 <td className="py-1.5 pr-3">
                   <div className="flex flex-wrap gap-1">
-                    {(["monitoring", "cost", "security"] as const).map((a) => (
-                      <Chip key={a} tone={p.agents[a] === "critical" ? "bad" : p.agents[a] === "warning" ? "warn" : "neutral"}>{a}: {p.agents[a] ?? "—"}</Chip>
-                    ))}
+                    {(["monitoring", "cost", "security"] as const).map((a) => {
+                      const why = chipReason(p, a);
+                      const text = `${a}: ${p.agents[a] ?? "—"}${why ? ` — ${why}` : ""}`;
+                      return (
+                        <Tooltip key={a} content={<span className="block max-w-[320px] whitespace-normal">{text}</span>}>
+                          <span tabIndex={0} aria-label={text} title={text} data-testid={`chip-${a}`} className="cursor-help rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[var(--system)]">
+                            <Chip tone={p.agents[a] === "critical" ? "bad" : p.agents[a] === "warning" ? "warn" : "neutral"}>{a}: {p.agents[a] ?? "—"}</Chip>
+                          </span>
+                        </Tooltip>
+                      );
+                    })}
                     {p.agents.failure.length > 0 && <Chip tone="warn">failure: {p.agents.failure.length}</Chip>}
                   </div>
                 </td>

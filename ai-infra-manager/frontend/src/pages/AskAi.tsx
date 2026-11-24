@@ -15,7 +15,21 @@ interface Reply {
   cited_decision_ids: number[];
   source: string;
   grounded?: boolean;
+  fallback_reason?: string;
   proposal: Proposal | null;
+}
+
+/** Where an answer came from, said plainly (an offline answer says WHY it is offline). */
+function sourceLabel(r: Reply): string {
+  if (r.source === "intent") return "recognised as a change request";
+  if (r.source === "safety_check") return "refused by the safety check";
+  if (r.source === "twin") return "digital twin estimate (simulation only — nothing is changed)";
+  if (r.source === "offline") {
+    const why = r.fallback_reason ?? "";
+    if (/grounding check/.test(why)) return "answer from the records (the language model's answer used numbers not in the records, so it was not shown)";
+    return why ? `answer from the records (language model not used: ${why})` : "answer from the records";
+  }
+  return `answered by ${r.source}${r.grounded ? " · numbers checked against the records" : ""}`;
 }
 interface Msg {
   who: "me" | "ai";
@@ -29,7 +43,7 @@ interface ActResult {
   applied: boolean;
 }
 
-const SUGGEST = ["Why did the AI add a machine?", "Why was the bad version rolled back?", "Is anything at risk right now?", "Scale to 6 app copies"];
+const SUGGEST = ["Why did the AI add a machine?", "Why was the bad version rolled back?", "Is anything at risk right now?", "What if traffic doubles?", "Scale to 6 app copies"];
 
 function ProposalCard({ p }: { p: Proposal }) {
   const [open, setOpen] = useState(false);
@@ -128,7 +142,7 @@ export default function AskAi() {
                 )}
                 {m.reply && (
                   <div className="t-cap mt-1 text-text-3">
-                    {m.reply.source === "intent" ? "recognised as a change request" : m.reply.source === "offline" ? "offline answer from the records (no language model reachable)" : `answered by ${m.reply.source}${m.reply.grounded ? " · numbers checked against the records" : ""}`}
+                    {sourceLabel(m.reply)}
                   </div>
                 )}
                 {m.reply?.proposal && <ProposalCard p={m.reply.proposal} />}

@@ -1,4 +1,4 @@
-# Stratus — 7-minute demo for the guide (Nov 24)
+# Skyward (formerly Stratus) — 7-minute demo for the guide
 
 Everything on screen is recorded data: loop passes, the audit log, Prometheus, the result files. Nothing is
 simulated except What-If (labelled). Times on screen are UTC.

@@ -1,6 +1,6 @@
 // All user-facing copy (spec section F). Calm, plain, specific. "requests", never "users" or "visitors".
 export const COPY = {
-  product: "Stratus",
+  product: "Skyward",
   productSub: "Cloud Infrastructure Manager",
   banner: {
     healthy: "Everything is running normally",

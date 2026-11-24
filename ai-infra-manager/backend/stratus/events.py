@@ -19,6 +19,7 @@ Built from loop_passes + actions; never a second loop.
 """
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta, timezone
 
 from backend.stratus import capacity as cap_mod
@@ -83,8 +84,10 @@ def forecast_curve_fields(s: dict, fc: dict) -> dict:
     return {"curve": [float(v) for v in c["rps"]], "curveStepS": int(c.get("step_s") or 15), "curveSource": "recorded"}
 
 
-def pass_events(p: dict, actions: list[dict], sla_ms: int, include_steps: bool = True) -> list[dict]:
-    """Events of one recorded loop pass. p = j_pass(...) with summary; actions = audit rows of its decision."""
+def pass_events(p: dict, actions: list[dict], sla_ms: int, include_steps: bool = True,
+                reports: dict | None = None) -> list[dict]:
+    """Events of one recorded loop pass. p = j_pass(...) with summary; actions = audit rows of its decision;
+    reports = {agent: findings} of that pass from agent_reports (live DB; None in older replays)."""
     s = p.get("summary") or {}
     ts = p["ts"]
     f = ex.facts(s)
@@ -118,7 +121,7 @@ def pass_events(p: dict, actions: list[dict], sla_ms: int, include_steps: bool =
                    "security": (s.get("security") or {}).get("status"),
                    "securityProposals": (s.get("security") or {}).get("proposals"),
                    "vetoes": (s.get("security") or {}).get("vetoes"), "recovery": s.get("recovery"),
-                   "anomaly": mon.get("anomaly")},
+                   "anomaly": mon.get("anomaly"), "reasons": agent_reasons(s, reports)},
         "decision": {"id": d0.get("id"), "action": d0.get("action"), "params": d0.get("params")},
         "considered": d0.get("considered") or [], "decidedBy": ex.decided_by(s) if s else None,
         "scaling": s.get("scaling"), "errors": s.get("errors") or {}, "overrun": s.get("overrun")}))
@@ -183,3 +186,79 @@ def config_public(settings) -> dict:
             "forecast_band": None,   # no empirical residual quantiles are served for the live forecaster
             "forecast_band_reason": "the live forecaster gives one value; validation margins are MAE, not quantiles",
             "trust_thresholds": {k: list(v) for k, v in settings.forecast_trust_thresholds.items()}}
+
+
+# ---------------- why each agent chip says what it says (AI Activity, 2026-11-25) ----------------
+
+_PROBLEM = re.compile(r"^(\w+)=([-\d.e+]+) is (warning|critical) \(warning ([-\d.e+]+), critical ([-\d.e+]+)\)$")
+_SEC_KIND = {"iam_wildcard_action": "IAM permissions", "image_vulnerabilities": "image scan", "brute_force": "login check",
+             "s3_account_block_public_access": "S3 account setting", "s3_public_bucket": "S3 bucket",
+             "open_security_group": "security group", "missing_limits": "pod spec", "may_run_as_root": "pod spec",
+             "privileged_pod": "pod spec"}
+
+
+def _problem_text(line: str) -> str:
+    """'cpu_util=1.04 is critical (warning 0.7, critical 0.9)' -> plain words, same numbers."""
+    m = _PROBLEM.match(line or "")
+    if not m:
+        return str(line)
+    name, v, sev, w, c = m.group(1), float(m.group(2)), m.group(3), float(m.group(4)), float(m.group(5))
+    lim = c if sev == "critical" else w
+    if name == "cpu_util":
+        return (f"CPU use {v:.2f}× the app copies' requested CPU ({sev} at ≥ {lim:g}×; a copy at its measured "
+                f"response-time limit uses ~2× its request)")
+    if name == "node_cpu":
+        return f"machine CPU {v * 100:.0f}% busy ({sev} at ≥ {lim * 100:.0f}%)"
+    if name == "p95_latency":
+        return f"response time (p95) {v * 1000:.0f} ms ({sev} at ≥ {lim * 1000:.0f} ms)"
+    if name == "login_fail_rate_max":
+        return f"failed logins {v:.2f}/s from one address ({sev} at ≥ {lim:g}/s)"
+    if name == "mem_util":
+        return f"memory {v * 100:.0f}% of the app copies' limit ({sev} at ≥ {lim * 100:.0f}%)"
+    if name in ("data_disk", "node_disk"):
+        return f"{'app data disk' if name == 'data_disk' else 'machine disk'} {v * 100:.0f}% full ({sev} at ≥ {lim * 100:.0f}%)"
+    return f"{name} {v:g} ({sev} at ≥ {lim:g})"
+
+
+def agent_reasons(s: dict, reports: dict | None = None) -> dict:
+    """The recorded reason behind each agent's status, in plain words (never guessed).
+    s = the pass summary; reports = {agent: findings} from agent_reports for that pass (live DB only)."""
+    reports = reports or {}
+    out: dict = {}
+    mon = s.get("monitoring") or {}
+    st = mon.get("status")
+    if st:
+        probs = mon.get("problems") or []
+        worst = [p for p in probs if f" is {st} " in str(p)] or probs
+        out["monitoring"] = "; ".join(_problem_text(p) for p in worst if not str(p).startswith("anomaly")) \
+            or ("all measured values within their limits" if st == "normal" else None)
+    sec = s.get("security") or {}
+    st = sec.get("status")
+    if st:
+        f = reports.get("security")
+        items = (f or {}).get("findings") if isinstance(f, dict) else None
+        if items is not None:
+            top = [x for x in items if isinstance(x, dict) and x.get("severity") == st] if st != "normal" else []
+            out["security"] = ("; ".join(f"{_SEC_KIND.get(x.get('kind'), x.get('kind'))}: {x.get('message')}" for x in top[:3])
+                               + (f" (+{len(top) - 3} more)" if len(top) > 3 else "")) or "no warning or critical finding"
+        else:
+            c = sec.get("counts") or {}
+            out["security"] = (f"{c.get('critical', 0)} critical, {c.get('warning', 0)} warning findings "
+                               "(their details are not part of this recording)") if c else None
+    cost = s.get("cost") or {}
+    st = cost.get("status")
+    if st:
+        why = []
+        for p in cost.get("proposals") or []:
+            why.append(f"proposes {p.get('action')} {p.get('params')}")
+        f = reports.get("cost") if isinstance(reports.get("cost"), dict) else None
+        if f is not None:
+            for v in f.get("unattached_volumes") or []:
+                why.append(f"unattached EBS volume {v.get('id')} ({v.get('size_gb')} GB) still billed")
+            for x in f.get("cross_zone_risk") or []:
+                why.append(f"worker in another zone than the server: {x}")
+            for x in f.get("unassociated_eips") or []:
+                why.append(f"Elastic IP not attached: {x}")
+        out["cost"] = "; ".join(why) or ("nothing to save" if st == "normal" else
+                                          "warning (its details are not part of this recording)")
+    return out

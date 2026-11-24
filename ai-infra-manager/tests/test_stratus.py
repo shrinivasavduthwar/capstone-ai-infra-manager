@@ -483,3 +483,167 @@ def test_prometheus_capacity_only_when_asked_and_from_ready_copies():
     assert [e for e in S.prom_ticks(series, capacity=True) if e["type"] == "capacity.updated"][0]["data"]["rps"] == round(4 * 52.7, 1)
     series["machines"] = []                                                 # unknown machines -> no line, not a guess
     assert [e["type"] for e in S.prom_ticks(series, capacity=True)] == ["metrics.tick"]
+
+
+# ---------------- Ask the AI (2026-11-25 review) ----------------
+
+class _FakeProvider:
+    """Stands in for Groq: answers with a JSON object citing the first record."""
+    model = "fake"
+    calls = 0
+
+    def __init__(self, model=None):
+        pass
+
+    def complete(self, system, user):
+        _FakeProvider.calls += 1
+        import json as _j, re as _re
+        ids = [int(x) for x in _re.findall(r'"id": (\d+)', user)][:1]
+        return {"text": _j.dumps({"answer": "Nothing is at risk in the recorded checks.", "cited_decision_ids": ids}),
+                "prompt_tokens": 10, "output_tokens": 5, "total_tokens": 15, "finish": "stop"}
+
+
+def test_usage_log_never_breaks_an_answer_on_a_read_only_filesystem(tmp_path, monkeypatch):
+    """Live bug: the in-cluster backend has a read-only root filesystem; writing /app/.cache/llm_usage.jsonl raised
+    OSError and every LLM answer ("Is anything at risk right now?") became HTTP 500."""
+    from backend import llm
+    blocker = tmp_path / "ro"
+    blocker.write_text("a file, so nothing can be created under it")      # mkdir/open below it fail with OSError
+    monkeypatch.setattr(llm, "USAGE_LOG", blocker / ".cache" / "llm_usage.jsonl")
+    monkeypatch.setattr("tempfile.gettempdir", lambda: str(tmp_path / "tmpdir"))
+    (tmp_path / "tmpdir").mkdir()
+    llm.log_usage({"provider": "groq", "ok": True})                         # must not raise
+    assert (tmp_path / "tmpdir" / "llm_usage.jsonl").read_text().count("\n") == 1
+    # and if the fallback is not writable either, the line is dropped, still no exception
+    monkeypatch.setattr(llm, "USAGE_LOG", blocker / "x.jsonl")
+    monkeypatch.setattr("tempfile.gettempdir", lambda: str(blocker))
+    llm.log_usage({"provider": "groq", "ok": True})
+
+
+def test_ask_at_risk_answers_with_a_read_only_usage_log(api, tmp_path, monkeypatch):
+    from backend import llm
+    blocker = tmp_path / "ro"
+    blocker.write_text("x")
+    monkeypatch.setattr(llm, "USAGE_LOG", blocker / ".cache" / "llm_usage.jsonl")
+    monkeypatch.setattr("tempfile.gettempdir", lambda: str(tmp_path))
+    monkeypatch.setitem(llm.PROVIDERS, "groq", _FakeProvider)
+    monkeypatch.setattr(llm.cfg, "llm_provider", "groq:fake")
+    monkeypatch.setattr(llm.cfg, "llm_min_interval_s", 0.0)
+    monkeypatch.setattr(llm, "load_decisions", lambda **k: [{"id": 41, "ts": "2026-11-25 10:00:00 UTC", "action": "wait",
+                                                              "params": {}, "mode": "recommend", "reasons": ["p95 125 ms"],
+                                                              "executed": None}])
+    r = api.post("/api/stratus/ask", json={"question": "Is anything at risk right now?"}, headers=H(api))
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["source"] == "groq" and body["cited_decision_ids"] == [41] and body["proposal"] is None
+
+
+@pytest.mark.parametrize("q", ["Why did the AI add a machine?", "Why was the bad version rolled back?",
+                               "Is anything at risk right now?", "What did the AI do to the node?"])
+def test_questions_are_never_change_requests(q):
+    assert R.detect_intent(q) is None
+
+
+@pytest.mark.parametrize("q,action", [("Scale to 6 app copies", "scale_pods"), ("Add a machine", "scale_nodes"),
+                                      ("please remove a worker", "scale_nodes"), ("block 203.0.113.9 for 10 min", "block_ip")])
+def test_change_requests_still_become_proposals(q, action):
+    assert R.detect_intent(q)["action"] == action
+
+
+@pytest.mark.parametrize("q,exp", [
+    ("if we switch to 2 app copies, what happens?", {"pods": 2, "rps": None, "rps_factor": None}),
+    ("What if traffic doubles?", {"rps_factor": 2.0, "pods": None}),
+    ("what if traffic is 250 req/s with 6 app copies and 1 worker", {"rps": 250.0, "pods": 6, "workers": 1}),
+    ("What if we lose a worker machine?", {"lose_machine": True}),
+    ("what if traffic rises by 50%", {"rps_factor": 1.5}),
+])
+def test_whatif_questions_are_parsed(q, exp):
+    w = R.detect_whatif(q)
+    assert w is not None
+    for k, v in exp.items():
+        assert w[k] == v, (k, w)
+
+
+def test_non_whatif_questions_are_not_routed_to_the_twin():
+    for q in ["Why did the AI add a machine?", "Is anything at risk right now?", "Scale to 6 app copies", "what if?"]:
+        assert R.detect_whatif(q) is None
+
+
+def test_whatif_answer_uses_the_twins_numbers_and_says_estimate():
+    from backend.stratus import whatif
+    latest = {"ts": NOW, "rps": 150.0, "pods": 3, "workers": 0}
+    out = R.answer_whatif(R.detect_whatif("what if traffic doubles?"), latest, SLA)
+    r = whatif.run(300.0, 3, 0, False, SLA)
+    assert out["source"] == "twin" and "Twin estimate" in out["answer"] and "nothing is changed" in out["answer"]
+    assert f"{r['current']['p95_ms']} ms" in out["answer"]
+    assert out["whatif"]["needed"] == r["needed"]
+    assert "150 req/s measured" in out["answer"]
+
+
+def test_ask_routes_whatif_to_the_twin_not_to_a_proposal(api):
+    r = api.post("/api/stratus/ask", json={"question": "If we switch to 2 app copies, are we OK?"}, headers=H(api)).json()
+    assert r["source"] == "twin" and r["proposal"] is None and "2 app copies" in r["answer"]
+
+
+# ---------------- What-If: the SMALLEST setup that meets the target ----------------
+
+def test_whatif_needed_is_the_smallest_setup_not_the_slider():
+    from backend.stratus import whatif
+    r = whatif.run(100, 8, 2, False, SLA)
+    n = r["needed"]
+    assert (n["workers"], n["app_copies"]) < (2, 8)              # fewer than the slider's 8 copies / 2 workers
+    assert n["p95_ms"] <= SLA
+    # nothing smaller meets the target
+    assert whatif.smallest_setup(lambda rps, p, w: whatif._p95(__import__("ml.twin", fromlist=["load"]).load(), rps, p, w),
+                                 100, SLA) == (n["workers"], n["app_copies"])
+    assert r["curve"]["rps"][0] == 10 and r["curve"]["rps"][-1] == 340 and not r["curve"]["needed_is_max"]
+    assert r["current"]["workers"] == 2 and r["needed"]["machines"] == 1 + n["workers"]
+
+
+def test_whatif_says_when_even_the_largest_setup_misses():
+    from backend.stratus import whatif
+    r = whatif.run(340, 4, 0, False, 120)        # 120 ms target: unreachable at 340 req/s
+    assert r["needed"] is None and r["needed_why"].startswith("Even the largest setup")
+    assert r["curve"]["needed_is_max"]
+
+
+def test_smallest_setup_search_order():
+    from backend.stratus import whatif
+    # fake twin: meets the target only with >= 1 worker and >= 5 copies, or 0 workers and >= 9 copies
+    ok = lambda rps, p, w: 0.1 if (w >= 1 and p >= 5) or (w == 0 and p >= 9) else 1.0
+    assert whatif.smallest_setup(ok, 200, SLA) == (0, 9)         # fewest workers first (they cost money)
+    assert whatif.smallest_setup(lambda *a: 1.0, 200, SLA) is None
+
+
+def test_why_questions_read_the_decisions_they_are_about():
+    from backend import llm
+    assert llm.actions_asked("Why did the AI add a machine?") == ["scale_nodes", "replace_node"]
+    assert llm.actions_asked("Why was the bad version rolled back?") == ["rollback"]
+    assert llm.actions_asked("Is anything at risk right now?") == []
+
+
+# ---------------- AI Activity: the recorded reason behind each agent chip ----------------
+
+def test_agent_reasons_quote_the_recorded_problem_and_finding():
+    s = summary("wait", {})
+    s["monitoring"] = {"status": "critical", "problems": ["cpu_util=1.04 is critical (warning 0.7, critical 0.9)",
+                                                          "anomaly score 0.7 above 0.68 (evidence only)"]}
+    s["security"] = {"status": "critical", "counts": {"critical": 1, "warning": 11, "info": 9}}
+    s["cost"] = {"status": "warning", "proposals": []}
+    rep = {"security": {"findings": [{"kind": "iam_wildcard_action", "severity": "critical", "target": "user:admin",
+                                      "message": "user:admin / AdministratorAccess: Action \"*\" on Resource ['*']"},
+                                     {"kind": "missing_limits", "severity": "warning", "target": "x", "message": "no limits"}]},
+           "cost": {"unattached_volumes": [{"id": "vol-1", "size_gb": 20}]}}
+    r = E.agent_reasons(s, rep)
+    assert r["monitoring"].startswith("CPU use 1.04× the app copies' requested CPU (critical at ≥ 0.9×")
+    assert "anomaly" not in r["monitoring"]
+    assert r["security"] == "IAM permissions: user:admin / AdministratorAccess: Action \"*\" on Resource ['*']"
+    assert r["cost"] == "unattached EBS volume vol-1 (20 GB) still billed"
+    old = E.agent_reasons(s, None)                      # a replay without agent reports: counts, said honestly
+    assert old["security"] == "1 critical, 11 warning findings (their details are not part of this recording)"
+
+
+def test_pass_summary_event_carries_reasons(api):
+    ev = api.get("/api/stratus/activity?limit=3", headers=H(api)).json()["events"]
+    ps = [e for e in ev if e["type"] == "pass.summary"]
+    assert ps and all("reasons" in e["data"]["agents"] for e in ps)

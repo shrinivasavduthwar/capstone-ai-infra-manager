@@ -151,6 +151,8 @@ export interface PassSummary {
     vetoes?: string[];
     recovery?: { action?: string; params?: Record<string, unknown> } | null;
     anomaly?: { score?: number | null; threshold?: number | null; anomalous?: boolean | null } | null;
+    // the recorded reason behind each status, in plain words (backend events.agent_reasons; absent in older replays)
+    reasons?: { monitoring?: string | null; cost?: string | null; security?: string | null };
   };
   decision: { id?: number; action?: string; params?: Record<string, unknown> };
   considered: { source?: string; action: string; params?: Record<string, unknown>; why_not?: string | null }[];

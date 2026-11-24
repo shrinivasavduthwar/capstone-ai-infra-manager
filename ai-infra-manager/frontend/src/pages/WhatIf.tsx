@@ -1,22 +1,30 @@
 import { FlaskConical, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
-import { useTokens } from "@/charts/EChart";
+import { EChart, useTokens, type EOption } from "@/charts/EChart";
 import { Answer, Card, EmptyState, useDebounced } from "@/components/ui";
 import { COPY } from "@/copy/strings";
 import { useShallow } from "zustand/react/shallow";
 import { useStore, valueAt } from "@/data/store";
 import { post } from "@/lib/api";
+import { useMotion } from "@/motion/tokens";
 
+interface Setup {
+  machines: number;
+  workers: number;
+  app_copies: number;
+  p95_ms: number;
+  worker_usd_per_hour: number;
+}
 interface Res {
   available: boolean;
   why?: string;
   note?: string;
   limits?: { rps: [number, number]; pods: [number, number]; workers: [number, number] };
-  current?: { machines: number; app_copies: number; p95_ms: number; worker_usd_per_hour: number };
-  needed?: { machines: number; app_copies: number; p95_ms: number; worker_usd_per_hour: number } | null;
+  current?: Setup;
+  needed?: Setup | null;
+  max_setup?: Setup;
   needed_why?: string | null;
-  path?: { t_s: number; p95_ms: number; pods: number; workers: number }[];
+  curve?: { rps: number[]; current: number[]; needed: number[]; needed_is_max: boolean };
   sla_ms?: number;
   model?: string;
 }
@@ -34,22 +42,24 @@ function Slider({ label, value, min, max, step = 1, onChange, unit }: { label: s
   );
 }
 
-function Big({ label, now, next, unit, digits = 0, prefix = "" }: { label: string; now: number | undefined; next: number | undefined | null; unit: string; digits?: number; prefix?: string }) {
+function Big({ label, now, next, unit, digits = 0, prefix = "", sub }: { label: string; now: number | undefined; next: number | undefined | null; unit: string; digits?: number; prefix?: string; sub?: string }) {
   const f = (v: number | undefined | null) => (v === undefined || v === null ? "—" : `${prefix}${v.toFixed(digits)}`);
   return (
-    <div className="rounded-[12px] border border-border p-4">
+    <div className="rounded-[12px] border border-border p-4" data-testid={`whatif-${label}`}>
       <div className="t-label text-text-2">{label}</div>
       <div className="mt-1 flex items-baseline gap-2">
         <span className="t-label num text-text-3">{f(now)} →</span>
         <span className="t-hero num text-text-1">{f(next)}</span>
         <span className="t-label text-text-2">{unit}</span>
       </div>
+      {sub && <div className="t-cap mt-1 text-text-3">{sub}</div>}
     </div>
   );
 }
 
 export default function WhatIf() {
   const tk = useTokens();
+  const { reduce } = useMotion();
   const cur = useStore(useShallow((s) => ({ rps: valueAt(s.rpsLoop.length ? s.rpsLoop : s.rps, s.clock), ready: s.loopLatest?.spec ?? s.loopLatest?.ready ?? null, workers: s.loopLatest?.workers_ready ?? null })));
   const [rps, setRps] = useState(() => Math.max(10, Math.min(340, Math.round(cur.rps ?? 100))));
   const [pods, setPods] = useState(() => Math.max(1, Math.min(10, cur.ready ?? 4)));
@@ -65,7 +75,48 @@ export default function WhatIf() {
       .catch((e) => setRes({ available: false, why: String(e.message ?? e) }))
       .finally(() => setBusy(false));
   }, [input]);
-  const chart = useMemo(() => (res?.path ?? []).map((p) => ({ m: p.t_s / 60, p95: p.p95_ms })), [res]);
+
+  const maxW = res?.limits?.workers?.[1] ?? 2;
+  const need = res?.needed ?? null;
+  const c = res?.current;
+  const curveLabel = (s: Setup | undefined | null) => (s ? `${s.app_copies} app copies, ${s.workers} worker${s.workers === 1 ? "" : "s"}` : "");
+  const neededSetup = need ?? res?.max_setup ?? null;
+  const option: EOption = useMemo(() => {
+    const cv = res?.curve;
+    if (!cv || !res?.sla_ms) return {};
+    const sla = res.sla_ms;
+    const top = Math.max(...cv.current, ...cv.needed);
+    const yMax = Math.max(Math.ceil((sla * 1.3) / 100) * 100, Math.min(Math.ceil(top / 100) * 100, sla * 4));
+    const at = res.current ? [rps, res.current.p95_ms] : null;
+    const atNeed = need ? [rps, need.p95_ms] : null;
+    const same = need && c && need.app_copies === c.app_copies && need.workers === c.workers;
+    return {
+      grid: { left: 48, right: 24, top: 36, bottom: 40 },
+      legend: { top: 0, left: 0, textStyle: { color: tk.text2, fontSize: 12 }, itemWidth: 18 },
+      tooltip: { trigger: "axis", backgroundColor: tk.surface, borderColor: tk.border, textStyle: { color: tk.text1, fontSize: 12 },
+                 valueFormatter: (v: number) => `${Math.round(v)} ms` },
+      xAxis: { type: "value", min: cv.rps[0], max: cv.rps[cv.rps.length - 1], name: "traffic (req/s)", nameLocation: "middle", nameGap: 26,
+               nameTextStyle: { color: tk.text3, fontSize: 12 }, axisLabel: { color: tk.text3, fontSize: 12 }, axisLine: { lineStyle: { color: tk.border } }, splitLine: { show: false } },
+      yAxis: { type: "value", min: 0, max: yMax, name: "p95 (ms)", nameTextStyle: { color: tk.text3, fontSize: 12, align: "right" },
+               axisLabel: { color: tk.text3, fontSize: 12 }, splitLine: { lineStyle: { color: tk.border, type: "dashed" } } },
+      series: [
+        { name: `Current: ${curveLabel(c)}`, type: "line", data: cv.rps.map((r, i) => [r, cv.current[i]]), showSymbol: false, smooth: 0.2,
+          lineStyle: { width: 2, color: tk.system }, itemStyle: { color: tk.system }, clip: true,
+          markLine: { silent: true, symbol: "none", data: [
+            { yAxis: sla, lineStyle: { color: tk.warn, type: [6, 4], width: 1.5 }, label: { formatter: `target ${sla} ms`, color: tk.warnText, fontSize: 12, position: "insideEndTop" } },
+            { xAxis: rps, lineStyle: { color: tk.text3, width: 1 }, label: { formatter: `${rps} req/s`, color: tk.text3, fontSize: 12, position: "end" } },
+          ] },
+          markPoint: at ? { symbol: "circle", symbolSize: 9, data: [{ coord: at, itemStyle: { color: tk.system } }], label: { show: false } } : undefined },
+        ...(same ? [] : [{
+          name: `${need ? "Needed" : "Largest setup"}: ${curveLabel(neededSetup)}`, type: "line", data: cv.rps.map((r, i) => [r, cv.needed[i]]), showSymbol: false, smooth: 0.2,
+          lineStyle: { width: 2, color: tk.ai, type: [6, 4] }, itemStyle: { color: tk.ai }, clip: true,
+          markPoint: atNeed ? { symbol: "circle", symbolSize: 9, data: [{ coord: atNeed, itemStyle: { color: tk.ai } }], label: { show: false } } : undefined,
+        }]),
+      ],
+    };
+  }, [res, rps, tk, need, c, neededSetup]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const offChart = res?.curve && res.sla_ms ? Math.max(...res.curve.current, ...res.curve.needed) > res.sla_ms * 4 : false;
   return (
     <div className="space-y-4">
       <Answer>What would happen if traffic changed or a machine was lost? The digital twin estimates it; nothing is changed.</Answer>
@@ -82,7 +133,7 @@ export default function WhatIf() {
               <input type="checkbox" checked={lose} onChange={(e) => setLose(e.target.checked)} /> Lose a worker machine
             </label>
             <p className="t-cap text-text-3">
-              Limited to the range twin v1 was fitted and checked on: 10–340 req/s, 1–10 app copies, 0–2 workers. Twin v1 is a steady-state model (no ramp term), so there is no ramp-speed control; it is optimistic during fast ramps.
+              "Needed" is the smallest setup (fewest workers, then fewest app copies) that the twin predicts keeps response time under the target at this traffic, searched over the range twin v1 was fitted and checked on: 10–340 req/s, 1–10 app copies, 0–2 workers. Twin v1 is a steady-state model (no ramp term); it is optimistic during fast ramps.
             </p>
           </div>
         </Card>
@@ -92,26 +143,20 @@ export default function WhatIf() {
           ) : (
             <>
               <div className="grid grid-cols-2 gap-4">
-                <Big label="Machines needed" now={res?.current?.machines} next={res?.needed?.machines} unit="" />
-                <Big label="App copies needed" now={res?.current?.app_copies} next={res?.needed?.app_copies} unit="" />
-                <Big label="Expected response time (p95)" now={res?.current?.p95_ms} next={res?.needed?.p95_ms} unit="ms" />
-                <Big label="Worker cost" now={res?.current?.worker_usd_per_hour} next={res?.needed?.worker_usd_per_hour} unit="/ hour" digits={3} prefix="$" />
+                <Big label="Machines needed (server + workers)" now={c?.machines} next={need?.machines} unit=""
+                     sub={need ? `Workers: ${need.workers} of ${maxW} max (now ${c?.workers ?? "—"})` : c ? `Workers now: ${c.workers} of ${maxW} max` : undefined} />
+                <Big label="App copies needed" now={c?.app_copies} next={need?.app_copies} unit="" />
+                <Big label="Expected response time (p95)" now={c?.p95_ms} next={need?.p95_ms} unit="ms" sub={res?.sla_ms ? `target under ${res.sla_ms} ms` : undefined} />
+                <Big label="Worker cost" now={c?.worker_usd_per_hour} next={need?.worker_usd_per_hour} unit="/ hour" digits={3} prefix="$" sub="the server is always on and not included" />
               </div>
-              {res?.needed_why && <p className="t-body text-warn">{res.needed_why}</p>}
-              <Card title="Simulated next 30 minutes: response time (ms)" right={busy ? <Loader2 size={16} className="animate-spin text-text-3" /> : null}>
-                <div className="h-52">
-                  <ResponsiveContainer>
-                    <LineChart data={chart} margin={{ top: 8, right: 70, left: 0, bottom: 0 }}>
-                      <CartesianGrid vertical={false} stroke={tk.border} strokeDasharray="4 4" />
-                      <XAxis dataKey="m" type="number" domain={[0, 30]} unit=" min" tick={{ fill: tk.text3, fontSize: 12 }} axisLine={{ stroke: tk.border }} tickLine={false} />
-                      <YAxis domain={[0, "auto"]} tick={{ fill: tk.text3, fontSize: 12 }} axisLine={false} tickLine={false} width={44} />
-                      <RTooltip contentStyle={{ background: tk.surface, border: `1px solid ${tk.border}`, borderRadius: 8, fontSize: 12 }} formatter={(v: number) => [`${v} ms`, "expected p95"]} labelFormatter={(v) => `minute ${Number(v).toFixed(1)}`} />
-                      {res?.sla_ms && <ReferenceLine y={res.sla_ms} stroke={tk.warn} strokeDasharray="4 4" label={{ value: `target ${res.sla_ms} ms`, fill: tk.warnText, fontSize: 12, position: "right" }} />}
-                      <Line type="monotone" dataKey="p95" stroke={tk.ai} strokeWidth={2} dot={false} isAnimationActive={false} />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
-                <p className="t-cap mt-1 text-text-3">The twin applies the needed change now (with the measured start-up delays: app copy ~4–7 s, machine ~45 s) and holds the traffic constant.</p>
+              {res?.needed_why && <p className="t-body text-warn" data-testid="whatif-none">{res.needed_why}</p>}
+              <Card title="Response time vs traffic (ms)" right={busy ? <Loader2 size={16} className="animate-spin text-text-3" /> : null}>
+                <div className="h-60">{res?.curve ? <EChart option={option} className="h-full" reduce={reduce} /> : null}</div>
+                <p className="t-cap mt-1 text-text-3">
+                  Simulation only — nothing is changed. The twin's steady-state p95 at each traffic level for the current setup
+                  {need ? " and the needed one" : res?.needed_why ? " and the largest setup (none meets the target)" : ""}; the dots mark the selected traffic.
+                  {offChart ? ` Values above ${res!.sla_ms! * 4} ms are off the chart.` : ""}
+                </p>
               </Card>
             </>
           )}
