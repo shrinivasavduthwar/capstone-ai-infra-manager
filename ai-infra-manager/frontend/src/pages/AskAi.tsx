@@ -1,5 +1,5 @@
 import { Loader2, Send, ShieldCheck, Sparkles, User } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Answer, Button, Card, Chip, ConfirmDialog, OperatorButton } from "@/components/ui";
 import { post } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -110,6 +110,17 @@ export default function AskAi() {
     }
     setBusy(false);
   }
+  // Deep link /ask?ask=<question>&ask=<question>: asks them in order on open (demo / screenshots). Same endpoint as
+  // typing; a change request still only becomes a proposed action card.
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    const qs = new URLSearchParams(window.location.search).getAll("ask").map((x) => x.trim()).filter(Boolean).slice(0, 8);
+    (async () => {
+      for (const x of qs) await ask(x);
+    })();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="space-y-4">
       <Answer>Ask about what the AI did and why. Answers are grounded in the recorded decisions; changes are only proposed, never run directly.</Answer>
