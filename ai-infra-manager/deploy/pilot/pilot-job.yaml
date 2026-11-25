@@ -45,6 +45,7 @@ metadata: {name: ai-manager-planb, namespace: loadgen, labels: {project: capston
 rules:
   - {apiGroups: [apps], resources: [deployments, deployments/scale], verbs: [get, patch]}   # safe state: Locust / cycler 0
   - {apiGroups: [""], resources: [pods, pods/log], verbs: [get, list]}                     # Locust log -> S3 before stop
+  - {apiGroups: [""], resources: [pods/eviction], verbs: [create]}                         # teardown drain of the load generator: the Locust pod may still be terminating (valtest 2026-11-25, action 9517: 403)
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
