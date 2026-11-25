@@ -2,6 +2,8 @@
 # Pilot launcher (docs/pilot_protocol.md). From WSL in ai-infra-manager/. The run is in-cluster (Job pilot-<run>).
 #   ./experiments/pilot.sh setup                 night3.sh setup (ASG -> 2: tainted load generator + web worker)
 #   ./experiments/pilot.sh start <run> [--test]  pilot code + trace, driver Job (first TRACE_START = now + 10 min)
+#     env (final protocol): METHODS=b,c0,c1,c1b SKIP_W=b TAIL_S=1200 TRACE_FILE=experiments/traces/validation_trace.json
+#     TEARDOWN=1 also tears down after a --test run (default: only after a full run)
 #   ./experiments/pilot.sh status [<run>]
 #   ./experiments/pilot.sh safe-stop <run>       delete the Job (SIGTERM -> the driver's cleanup + safe state)
 # Finish: docs/pilot_finish.md (experiments/pilot_finish.sh).
@@ -31,7 +33,7 @@ case "${1:-}" in
     kc -n ai-manager create configmap pilot-code --from-file=pilot.py=experiments/pilot.py --from-file=planb.py=experiments/planb.py \
       --from-file=pilot_trace.json=$TRACE_FILE --dry-run=client -o yaml | kc apply -f - >/dev/null
     kc apply -f deploy/manager/ai-manager.yaml >/dev/null; kc apply -f deploy/manager/imds-policy.yaml >/dev/null
-    IMAGE=$IMAGE RUN=$run TRACE_START=$ts TEST=$test TEARDOWN=$(( 1 - test )) DEADLINE=$deadline \
+    IMAGE=$IMAGE RUN=$run TRACE_START=$ts TEST=$test TEARDOWN=${TEARDOWN:-$(( 1 - test ))} DEADLINE=$deadline \
       METHODS=$METHODS SKIP_W=$SKIP_W TAIL_S=$TAIL_S \
       envsubst '${IMAGE} ${RUN} ${TRACE_START} ${TEST} ${TEARDOWN} ${DEADLINE} ${METHODS} ${SKIP_W} ${TAIL_S}' < deploy/pilot/pilot-job.yaml | kc apply -f - >/dev/null
     echo "methods $METHODS (no warm-up: ${SKIP_W:-none}), tail $T s, trace $TRACE_FILE"
