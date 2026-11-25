@@ -31,6 +31,26 @@ TEST = os.getenv("TEST", "0") == "1"
 W_S, D_S = (240, 480) if TEST else (DAY, DAY)
 METHODS = os.getenv("METHODS", "a,b,c").split(",")
 GAP_S = 300                                    # between methods: Locust restart, settle
+# Final protocol (2026-11-25), all opt-in so the pilot schedule is unchanged without them:
+#  TAIL_S  measured tail after D (the next day's first 20 min, in the trace file): phase "tail", method still on
+#  SKIP_W  methods that start straight at D (no warm-up day; they use no history): web 3 pods, no web worker
+#  c0 / c1 / c1b  our system with the candidate's loop settings ("c" = c0, the pilot's name)
+TAIL_S = min(int(os.getenv("TAIL_S", "0")), 120) if TEST else int(os.getenv("TAIL_S", "0"))
+SKIP_W = {m for m in os.getenv("SKIP_W", "").split(",") if m}
+CANDIDATES = {"c": {}, "c0": {}, "c1": {"NODE_FORECAST_HORIZON_S": "180"},
+              "c1b": {"NODE_FORECAST_HORIZON_S": "180", "PODS_WITH_WORKER": "10"}}
+CAND_VARS = ("NODE_FORECAST_HORIZON_S", "PODS_WITH_WORKER")
+
+
+def kind(m: str) -> str:
+    """a / b / c (our system, any candidate)."""
+    return "c" if m in CANDIDATES else m
+
+
+def cand_env(m: str | None) -> list[dict]:
+    """The candidate's settings; every other candidate variable is deleted (strategic merge on env by name)."""
+    s = CANDIDATES.get(m or "", {})
+    return [{"name": k, "value": v} for k, v in s.items()] + [{"name": k, "$patch": "delete"} for k in CAND_VARS if k not in s]
 TT_POLICY = "pilot-target-tracking-server-cpu"
 STOP = planb.STOP
 
@@ -99,21 +119,23 @@ def loop_location(where: str):
     ev(event="loop_location", value=where)
 
 
-def loop_configure(trace_start: int):
-    """Loop AUTONOMOUS with this method's forecast origin; it stays IDLE until loop_location = cluster."""
+def loop_configure(trace_start: int, m: str = "c"):
+    """Loop AUTONOMOUS with this method's forecast origin and candidate settings; IDLE until loop_location = cluster."""
     c = k8s()
     patch = {"spec": {"template": {"spec": {"containers": [{"name": "loop",
              "args": ["python", "-m", "agents.loop", "--mode", "autonomous", "--allow-autonomous", "--policy", "hybrid_p1", "--interval", "30"],
              "env": [{"name": "FORECAST_DAY_ORIGIN_EPOCH", "value": str(trace_start)},
-                     {"name": "FORECAST_DAY_SECONDS", "value": str(DAY)}]}]}}}}
+                     {"name": "FORECAST_DAY_SECONDS", "value": str(DAY)}] + cand_env(m)}]}}}}
     c.AppsV1Api().patch_namespaced_deployment("ai-manager-loop", "ai-manager", patch)
-    ev(event="loop_configured", mode="autonomous", forecast_origin=trace_start)
+    ev(event="loop_configured", mode="autonomous", forecast_origin=trace_start, method=m, settings=CANDIDATES.get(m, {}))
 
 
 def loop_recommend():
+    """Back to recommend mode with c0's settings (every candidate variable removed)."""
     c = k8s()
     patch = {"spec": {"template": {"spec": {"containers": [{"name": "loop",
-             "args": ["python", "-m", "agents.loop", "--mode", "recommend", "--policy", "hybrid_p1", "--interval", "30"]}]}}}}
+             "args": ["python", "-m", "agents.loop", "--mode", "recommend", "--policy", "hybrid_p1", "--interval", "30"],
+             "env": cand_env(None)}]}}}}
     c.AppsV1Api().patch_namespaced_deployment("ai-manager-loop", "ai-manager", patch)
     ev(event="loop_configured", mode="recommend")
 
@@ -202,6 +224,17 @@ def extra_sample(row_kind):
         return {}
 
 
+def schedule(t_first: int, methods=None) -> tuple[dict, dict, int]:
+    """Per method: trace start (the start of W in trace time) and D start. A SKIP_W method starts at D, so its trace
+    start is W_S before its D start (Locust then plays D directly). Returns (starts, d_starts, end + GAP_S)."""
+    starts, d_starts, t = {}, {}, t_first
+    for m in methods or METHODS:
+        d_starts[m] = t if m in SKIP_W else t + W_S
+        starts[m] = d_starts[m] - W_S
+        t = d_starts[m] + D_S + TAIL_S + GAP_S
+    return starts, d_starts, t
+
+
 def run():
     planb.RUN = os.getenv("RUN", "pilot")
     os.environ.setdefault("SAVE_PREFIX", "experiments/pilot")
@@ -210,13 +243,13 @@ def run():
     import signal
     signal.signal(signal.SIGTERM, lambda *a: (STOP.set(), ev(event="sigterm")))
     reason = "finished"
-    starts = {}
-    t = t_first
-    for m in METHODS:
-        starts[m] = t
-        t += 2 * DAY + GAP_S if not TEST else W_S + D_S + GAP_S
+    starts, d_starts, t = schedule(t_first)
+    unknown = [m for m in METHODS if kind(m) not in ("a", "b", "c")]
+    if unknown:
+        raise SystemExit(f"unknown methods {unknown}")
     ev(event="pilot_start", run=planb.RUN, test=TEST, methods=METHODS,
-       trace_starts={m: planb.utc(s) for m, s in starts.items()}, w_s=W_S, d_s=D_S,
+       trace_starts={m: planb.utc(s) for m, s in starts.items()}, d_starts={m: planb.utc(s) for m, s in d_starts.items()},
+       w_s=W_S, d_s=D_S, tail_s=TAIL_S, skip_w=sorted(SKIP_W), settings={m: CANDIDATES.get(m) for m in METHODS},
        planned_end=planb.utc(t - GAP_S), trace_days=plan["days"], spike=plan["spike"])
     last_save = time.time()
     try:
@@ -224,51 +257,70 @@ def run():
         loop_recommend()
         tt_off(); hpa(False)
         for m in METHODS:
-            ts = starts[m]
-            # ---- warm-up W: fixed 8 pods + one web worker, nothing scales ----
-            ev(event="method_prepare", method=m)
-            web_patch(image="shrinivas02/web:v1.1", replicas=8)
-            ensure_one_web_worker()
-            if m == "c":
-                loop_configure(ts)               # restarts the loop pod now, during W (idle: loop_location none)
-            set_locust(ts, ts + W_S + D_S + 600)
-            wait_abs(ts)
-            ev(event="phase", method=m, phase="W", start=planb.utc(ts))
-            seg = {"id": f"{m}-W", "kind": "W"}
-            k = 0
-            while not STOP.is_set() and time.time() < ts + W_S:
-                planb.sample(seg, None)
-                planb.SAMPLES[-1].update({"method": m, "phase": "W", **extra_sample("W")})
-                if time.time() - last_save > 1800:
-                    planb.save(); last_save = time.time()
-                wait_abs(min(ts + (int((time.time() - ts) // 15) + 1) * 15, ts + W_S))
-            if STOP.is_set():
-                reason = "sigterm"; break
-            # ---- boundary: 3 pods, no web worker; switch the method on ----
-            web_patch(replicas=3)
-            for iid in planb.web_worker_ids()[0]:
-                planb.remove_worker(iid, f"{m}-boundary")
+            ts, td = starts[m], d_starts[m]
+            k_ = kind(m)
+            ev(event="method_prepare", method=m, kind=k_, skip_w=m in SKIP_W, settings=CANDIDATES.get(m))
+            if m in SKIP_W:
+                # ---- no warm-up: the same start state as after a W boundary (3 pods, no web worker) ----
+                web_patch(image="shrinivas02/web:v1.1", replicas=3)
+                for iid in planb.web_worker_ids()[0]:
+                    planb.remove_worker(iid, f"{m}-prepare")
+                set_locust(ts, td + D_S + TAIL_S + 600)
+                wait_abs(td)
+            else:
+                # ---- warm-up W: fixed 8 pods + one web worker, nothing scales ----
+                web_patch(image="shrinivas02/web:v1.1", replicas=8)
+                ensure_one_web_worker()
+                if k_ == "c":
+                    loop_configure(ts, m)        # restarts the loop pod now, during W (idle: loop_location none)
+                set_locust(ts, td + D_S + TAIL_S + 600)
+                wait_abs(ts)
+                ev(event="phase", method=m, phase="W", start=planb.utc(ts))
+                seg = {"id": f"{m}-W", "kind": "W"}
+                while not STOP.is_set() and time.time() < ts + W_S:
+                    planb.sample(seg, None)
+                    planb.SAMPLES[-1].update({"method": m, "phase": "W", **extra_sample("W")})
+                    if time.time() - last_save > 1800:
+                        planb.save(); last_save = time.time()
+                    wait_abs(min(ts + (int((time.time() - ts) // 15) + 1) * 15, ts + W_S))
+                if STOP.is_set():
+                    reason = "sigterm"; break
+                # ---- boundary: 3 pods, no web worker ----
+                web_patch(replicas=3)
+                for iid in planb.web_worker_ids()[0]:
+                    planb.remove_worker(iid, f"{m}-boundary")
+            # ---- the start state at D (protocol section 2: identical for every method), recorded ----
+            try:
+                spec = k8s().AppsV1Api().read_namespaced_deployment_scale("web", "demo").spec.replicas
+            except Exception:
+                spec = None
+            ev(event="start_state", method=m, web_replicas=spec, web_workers=len(planb.web_worker_ids()[0]))
+            # ---- switch the method on ----
             stop_thr = threading.Event()
-            if m == "a":
+            if k_ == "a":
                 tt_on(); threading.Thread(target=threshold, args=(stop_thr,), daemon=True).start()
                 ev(event="threshold_on")
-            elif m == "b":
+            elif k_ == "b":
                 tt_on(); hpa(True)
-            elif m == "c":
+            elif k_ == "c":
                 loop_location("cluster")
-            td = ts + W_S
             ev(event="phase", method=m, phase="D", start=planb.utc(td))
-            seg = {"id": f"{m}-D", "kind": "D"}
-            while not STOP.is_set() and time.time() < td + D_S:
-                planb.sample(seg, None)
-                planb.SAMPLES[-1].update({"method": m, "phase": "D", **extra_sample("D")})
-                if time.time() - last_save > 1800:
-                    planb.save(); last_save = time.time()
-                wait_abs(min(td + (int((time.time() - td) // 15) + 1) * 15, td + D_S))
+            for phase, t0, t1 in (("D", td, td + D_S), ("tail", td + D_S, td + D_S + TAIL_S)):
+                if t1 <= t0:
+                    continue
+                if phase == "tail":
+                    ev(event="phase", method=m, phase="tail", start=planb.utc(t0))
+                seg = {"id": f"{m}-{phase}", "kind": phase}
+                while not STOP.is_set() and time.time() < t1:
+                    planb.sample(seg, None)
+                    planb.SAMPLES[-1].update({"method": m, "phase": phase, **extra_sample(phase)})
+                    if time.time() - last_save > 1800:
+                        planb.save(); last_save = time.time()
+                    wait_abs(min(t0 + (int((time.time() - t0) // 15) + 1) * 15, t1))
             # ---- switch everything off ----
-            stop_thr.set(); ev(event="threshold_off") if m == "a" else None
+            stop_thr.set(); ev(event="threshold_off") if k_ == "a" else None
             tt_off(); hpa(False); loop_location("none")
-            if m == "c":
+            if k_ == "c":
                 loop_recommend()
             save_locust_log(m)
             ev(event="phase_end", method=m)

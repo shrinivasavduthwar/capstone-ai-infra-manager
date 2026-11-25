@@ -7,7 +7,7 @@
 # Finish: docs/pilot_finish.md (experiments/pilot_finish.sh).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-IMAGE=${IMAGE:-shrinivas02/ai-manager:1356f35}
+IMAGE=${IMAGE:-shrinivas02/ai-manager:a9e94d1}
 R=experiments/results
 kc() { kubectl --request-timeout=30s "$@"; }
 asg() { aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names capstone-workers --region ap-south-1 \
@@ -21,15 +21,20 @@ case "${1:-}" in
   start)
     run=${2:?run}; test=0; [[ ${3:-} == --test ]] && test=1
     kc get nodes -l capstone/loadgen=true --no-headers | grep -q ' Ready' || { echo "no load-generator worker: run setup"; exit 1; }
-    per=$(( test == 1 ? 180 + 360 + 300 : 7200 + 300 )); n=3
-    ts=$(( $(date +%s) + 600 )); end=$(( ts + n * per - 300 )); deadline=$(( n * per + 600 + 2700 ))
+    # final protocol (opt-in): METHODS (default a,b,c), SKIP_W (methods without the warm-up day), TAIL_S, TRACE_FILE
+    METHODS=${METHODS:-a,b,c}; SKIP_W=${SKIP_W:-}; TAIL_S=${TAIL_S:-0}; TRACE_FILE=${TRACE_FILE:-experiments/traces/pilot_trace.json}
+    if (( test == 1 )); then W=240; D=480; T=$(( TAIL_S < 120 ? TAIL_S : 120 )); else W=3600; D=3600; T=$TAIL_S; fi
+    total=0; for m in ${METHODS//,/ }; do w=$W; [[ ",$SKIP_W," == *",$m,"* ]] && w=0; total=$(( total + w + D + T + 300 )); done
+    ts=$(( $(date +%s) + 600 )); end=$(( ts + total - 300 )); deadline=$(( total + 600 + 2700 ))
     kc -n loadgen create configmap locustfile --from-file=locustfile.py=experiments/locustfile.py \
-      --from-file=trace.json=experiments/traces/pilot_trace.json --dry-run=client -o yaml | kc apply -f - >/dev/null
+      --from-file=trace.json=$TRACE_FILE --dry-run=client -o yaml | kc apply -f - >/dev/null
     kc -n ai-manager create configmap pilot-code --from-file=pilot.py=experiments/pilot.py --from-file=planb.py=experiments/planb.py \
-      --from-file=pilot_trace.json=experiments/traces/pilot_trace.json --dry-run=client -o yaml | kc apply -f - >/dev/null
+      --from-file=pilot_trace.json=$TRACE_FILE --dry-run=client -o yaml | kc apply -f - >/dev/null
     kc apply -f deploy/manager/ai-manager.yaml >/dev/null; kc apply -f deploy/manager/imds-policy.yaml >/dev/null
     IMAGE=$IMAGE RUN=$run TRACE_START=$ts TEST=$test TEARDOWN=$(( 1 - test )) DEADLINE=$deadline \
-      envsubst '${IMAGE} ${RUN} ${TRACE_START} ${TEST} ${TEARDOWN} ${DEADLINE}' < deploy/pilot/pilot-job.yaml | kc apply -f - >/dev/null
+      METHODS=$METHODS SKIP_W=$SKIP_W TAIL_S=$TAIL_S \
+      envsubst '${IMAGE} ${RUN} ${TRACE_START} ${TEST} ${TEARDOWN} ${DEADLINE} ${METHODS} ${SKIP_W} ${TAIL_S}' < deploy/pilot/pilot-job.yaml | kc apply -f - >/dev/null
+    echo "methods $METHODS (no warm-up: ${SKIP_W:-none}), tail $T s, trace $TRACE_FILE"
     [[ -f $R/pilot_runs.csv ]] || echo "run,test,first_trace_start_utc,planned_end_utc,deadline_s,image" > $R/pilot_runs.csv
     echo "$run,$test,$(date -u -d @$ts +%FT%TZ),$(date -u -d @$end +%FT%TZ),$deadline,$IMAGE" >> $R/pilot_runs.csv
     echo "pilot $run: first trace start $(date -u -d @$ts +%H:%M:%SZ), planned end $(date -u -d @$end +%H:%M:%SZ) ($(TZ=Asia/Kolkata date -d @$end '+%H:%M IST %a %d %b')), then teardown" ;;
