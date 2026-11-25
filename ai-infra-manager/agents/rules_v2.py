@@ -34,6 +34,8 @@ class RulesV2Params:
     down_window_min: int = 20
     down_frac: float = 0.4
     max_workers: int = 1
+    # candidate c1: forecast window for the WORKER request only (s). None = the whole 10-min forecast (c0).
+    node_fc_horizon_s: float | None = None
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -66,6 +68,18 @@ class RulesV2:
         mae = fc.get("val_mae_at_peak") or 0.0
         return max(0.0, max(rps[:n]) - mae) if rps else fc.get("demand_peak_conservative")
 
+    def node_forecast(self, o: dict, fc10: float | None) -> tuple[float | None, str]:
+        """The forecast term of the worker request. c0 (node_fc_horizon_s None): the 10-min conservative peak, with
+        the original reason text. c1: the conservative peak of the next node_fc_horizon_s only (the curve's first
+        points minus the same validation margin); no curve recorded -> no forecast term (projection only)."""
+        h = self.p.node_fc_horizon_s
+        if h is None:
+            return fc10, "forecast "
+        fc = o.get("forecast") or {}
+        if not fc.get("usable") or not fc.get("rps"):
+            return None, f"forecast next {h:.0f} s "
+        return self.forecast_peak(o, h / 60), f"forecast next {h:.0f} s "
+
     def decide(self, o: dict) -> tuple[str, dict, str]:
         p, cap = self.p, self.server_cap()
         rps, rps5 = o["rps_1m"], o.get("rps_5m") or o["rps_1m"]
@@ -73,6 +87,8 @@ class RulesV2:
         projected = rps + max(0.0, trend_per_s) * p.lookahead_s
         fc10 = self.forecast_peak(o, 10)
         planned = max(projected, fc10 or 0.0)
+        fc_node, node_label = self.node_forecast(o, fc10)
+        planned_node = max(projected, fc_node or 0.0)
         nodes_ready = 1 + o["workers_ready"]
         cool = o["in_cooldown"]
 
@@ -83,10 +99,10 @@ class RulesV2:
             return "scale_pods", {"replicas": room}, f"p95 {o['p95']:.3f} s above the SLA: pods -> {room} now"
 
         # 2. earlier node request
-        if o["workers"] < p.max_workers and planned > p.node_up_frac * cap and not cool("scale_nodes", {"delta": 1}):
+        if o["workers"] < p.max_workers and planned_node > p.node_up_frac * cap and not cool("scale_nodes", {"delta": 1}):
             return ("scale_nodes", {"delta": 1},
-                    f"planned demand {planned:.0f} req/s (projected {projected:.0f}, forecast "
-                    f"{'n/a' if fc10 is None else f'{fc10:.0f}'}) > {p.node_up_frac:.0%} of the server's {cap:.0f}")
+                    f"planned demand {planned_node:.0f} req/s (projected {projected:.0f}, {node_label}"
+                    f"{'n/a' if fc_node is None else f'{fc_node:.0f}'}) > {p.node_up_frac:.0%} of the server's {cap:.0f}")
 
         # 1. pods follow the Ready nodes
         target = self.pods_target(o, nodes_ready, max(planned, rps))

@@ -46,7 +46,14 @@ class Settings(BaseSettings):
     # Since 2026-11-20 seasonal_naive: the LSTM's inputs include configuration-dependent features (server CPU busy,
     # p95) that shift when the agent itself moves / scales pods (controller-induced feature shift, measured on Day 7:
     # MAE 10.3 -> 16.5 on the same days; pipeline parity confirmed, ml/forecast_parity.py). lstm_night3 stays selectable.
-    forecaster: Literal["lstm_night3", "seasonal_naive"] = "seasonal_naive"
+    # Candidate c2 (2026-11-25): "lstm_demand_only" = plan c's demand-only LSTM (request rate + time of day only),
+    # margins / trust gate calibrated on Night 3 validation only (ml/forecast_demand_only.py).
+    forecaster: Literal["lstm_night3", "seasonal_naive", "lstm_demand_only"] = "seasonal_naive"
+    # Candidate c1 (2026-11-25): how far ahead the forecast may request a WORKER (rules v2 step 2 and the twin
+    # override's add-a-worker branch). None = the whole 10-min forecast (c0, unchanged). 180 s = the longest measured
+    # request -> first web pod Ready on a new worker (129.7 s, Day 4; pilot1 78 s) + one 30-s loop pass, rounded up
+    # to a whole minute. Pod targets, scale-down and the PPO features keep the 10-min forecast.
+    node_forecast_horizon_s: float | None = None
     # Live scaling policy (Day 7): hybrid_p1 = rules v2 + forecast own scale-up (+ twin safety override),
     # PPO owns worker removal (chosen on validation, confirmed on Night 4); rules_v2 = one setting away;
     # rules = the Day 4 capacity model (v1). Missing / failing PPO -> rules v2 for scale-down, said in the reasons.
@@ -77,7 +84,9 @@ class Settings(BaseSettings):
     # per model: (max error_ratio = backtest MAE of the last 10 min / mean validation MAE,
     #             max pattern_dev = |last 10 min - same 10 min one day earlier| / level), both val p99 rounded up
     forecast_trust_thresholds: dict[str, tuple[float, float]] = {"lstm_night3": (2.2, 0.19),
-                                                                  "seasonal_naive": (2.7, 0.19)}
+                                                                  "seasonal_naive": (2.7, 0.19),
+                                                                  # c2_demand_only_calibration.json (val p99)
+                                                                  "lstm_demand_only": (2.4, 0.19)}
 
     # Monitoring thresholds: (warning, critical). A value >= threshold gets that status.
     th_cpu_util: tuple[float, float] = (0.70, 0.90)        # cores used / cores requested

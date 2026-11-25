@@ -102,7 +102,10 @@ class ScalingPolicyV2:
         if name not in POLICIES:
             raise ValueError(f"unknown policy {name}")
         self.name = name
-        self.rules = RulesV2(load_rules_params())
+        params = load_rules_params()
+        if settings.node_forecast_horizon_s is not None:      # candidate c1 (None = c0, rules exactly as validated)
+            params.node_fc_horizon_s = float(settings.node_forecast_horizon_s)
+        self.rules = RulesV2(params)
         self.window: list[float] = []                       # rps_1m per pass (rules v2 scale-down window)
         self.last_down: float | None = None                  # epoch of the last scale-down we proposed
         self.model_path = Path(model_path or MODELS / "rl_hybrid_p1_seed0.zip")
@@ -237,7 +240,8 @@ class ScalingPolicyV2:
                 if o["spec"] < full and not o["in_cooldown"]("scale_pods", {"replicas": full}):
                     out.update(action="scale_pods", params={"replicas": full}, kind="scale_up", confidence=0.85,
                                trigger="twin_safety", reasons=facts + [line, f"pods {o['spec']} -> {full}"])
-                elif o["workers"] < self.rules.p.max_workers and not o["in_cooldown"]("scale_nodes", {"delta": 1}):
+                elif (o["workers"] < self.rules.p.max_workers and not o["in_cooldown"]("scale_nodes", {"delta": 1})
+                      and self._node_override_ok(o, proj)):
                     out.update(action="scale_nodes", params={"delta": 1}, kind="scale_up", confidence=0.85,
                                trigger="twin_safety", reasons=facts + [line, "add a worker"])
             if out["action"] == "wait" and not rules_only:
@@ -256,6 +260,20 @@ class ScalingPolicyV2:
             out["target"] = min(settings.max_pods, settings.server_max_pods * (2 + o["workers_ready"]))
         out["policy_detail"]["policy_ms"] = round((time.perf_counter() - t0) * 1000, 1)
         return out
+
+    def _node_override_ok(self, o: dict, proj: float) -> bool:
+        """c0: always (the override's worker branch uses the 10-min planned demand, as validated). c1: the twin must
+        ALSO predict p95 > SLA at the demand planned over the node horizon only, so a forecast further ahead than a
+        worker needs to start cannot request it early through the override either."""
+        h = self.rules.p.node_fc_horizon_s
+        if h is None:
+            return True
+        fc_node, _ = self.rules.node_forecast(o, None)
+        planned_node = max(proj, fc_node or 0.0, o["rps_1m"])
+        try:
+            return Nominal.p95(o["pods_by_node"], planned_node) > settings.sla_p95_seconds
+        except Exception:
+            return True
 
     def _ppo_scale_down(self, o: dict, planned: float, facts: list[str]) -> dict:
         """PPO may remove the web worker when the mask allows it (rl2.mask_hybrid with rules_acted False)."""

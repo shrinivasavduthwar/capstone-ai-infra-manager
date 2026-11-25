@@ -397,13 +397,21 @@ def predict_live(now: datetime | None = None, fetch=fetch_history, model: str | 
     x = h[FEATS].to_numpy(np.float32)[-N_IN:][None, :]
     if model == "seasonal_naive":
         pred_fn = lambda xx, ss: ss                                         # noqa: E731
+    elif model == "lstm_demand_only":                                       # candidate c2
+        from ml import forecast_demand_only as fdo
+        net, meta = (loader or fdo.load_model)()
+        pred_fn = fdo.pred_fn(net, meta)
     else:
         net, meta = (loader or load_model)()
         pred_fn = lambda xx, ss: predict(net, meta, xx, ss)                 # noqa: E731
     pred = np.asarray(pred_fn(x, seas))[0]
     if not np.isfinite(pred).all():
         return {**out, "usable": False, "why": "forecast not finite: no forecast, reactive only"}
-    m = json.loads(MARGINS_JSON.read_text())[model]
+    if model == "lstm_demand_only":
+        from ml import forecast_demand_only as fdo
+        m = fdo.margins()                                                   # c2: its own validation margins
+    else:
+        m = json.loads(MARGINS_JSON.read_text())[model]
     k = int(pred.argmax())
     rps_now = float(x[0, -1, 0])
     # contiguous recent history only (a gap would shift the "one day earlier" alignment)

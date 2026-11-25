@@ -212,7 +212,7 @@ def human_failure(f: str) -> str:
 # The rule lines the policy code writes into the decision's reasons (agents/rules_v2.py RulesV2.decide,
 # agents/policy_v2.py, agents/decision.py for Day 4). Sentences quote THESE numbers and thresholds; when a line is
 # missing the cause is left out rather than paraphrased.
-R_NODE_UP = re.compile(r"rules v2: planned demand (\d+) req/s \(projected (\d+), forecast (n/a|\d+)\) > (\d+)% of the "
+R_NODE_UP = re.compile(r"rules v2: planned demand (\d+) req/s \(projected (\d+), forecast(?: next (\d+) s)? (n/a|\d+)\) > (\d+)% of the "
                        r"server's (\d+)")
 R_FULL = re.compile(r"rules v2: pods (\d+) -> (\d+) \((full|need), (\d+) Ready node\(s\)\)")
 R_SLA = re.compile(r"rules v2: p95 ([\d.]+) s above the SLA: pods -> (\d+) now")
@@ -241,10 +241,14 @@ def cause_for(kind: str, by: str, f: dict, params: dict, sla_ms: int) -> str | N
             m = _find(R_NODE_UP, rs)
             if not m:
                 return None
-            planned, proj, fcv, pct, cap = int(m[1]), int(m[2]), m[3], int(m[4]), int(m[5])
+            planned, proj, win, fcv, pct, cap = int(m[1]), int(m[2]), m[3], m[4], int(m[5]), int(m[6])
             limit = f"above the rule's limit of {pct}% of the server's planned {cap} req/s ({pct * cap / 100:.0f} req/s)"
+            if win is None:
+                within = "within 10 minutes"
+            else:
+                within = f"within the next {int(win) // 60} minutes" if int(win) % 60 == 0 else f"within the next {win} s"
             if by == "forecast" and fcv != "n/a":
-                return f"the forecast expects about {fcv} req/s within 10 minutes (after subtracting its validation error), {limit}"
+                return f"the forecast expects about {fcv} req/s {within} (after subtracting its validation error), {limit}"
             return f"traffic projected 2 minutes ahead reaches {planned} req/s, {limit}"
         if kind == "pods_up":
             m = _find(R_SLA, rs)

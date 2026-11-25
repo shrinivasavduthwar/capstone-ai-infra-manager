@@ -84,6 +84,8 @@ def test_live_default_is_seasonal_naive_with_its_own_validation_gate():
     cal = json.loads((f3.ROOT / "experiments" / "results" / "forecast_trust_calibration.json").read_text())
     assert settings.forecaster == "seasonal_naive"
     for model, (ratio, dev) in settings.forecast_trust_thresholds.items():
+        if model == "lstm_demand_only":       # candidate c2: its own validation file (tests/test_candidates.py)
+            continue
         assert (ratio, dev) == (cal[model]["chosen"]["max_error_ratio"], cal[model]["chosen"]["max_pattern_dev"])
 
 
