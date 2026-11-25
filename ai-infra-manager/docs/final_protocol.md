@@ -265,3 +265,22 @@ Decided on 2026-11-25 (second message): drop c2; add c1b = c1 + 10 app copies wh
 candidates b, c0, c1, c1b; the selection rule of section 6 (lowest worker cost with SLA seconds no worse than b; 3 %
 cost tie -> lower p95 max; none eligible -> c1 if it equals c0 on SLA, else c0). Validation planned for the morning of
 11-26 IST (or earlier the same night if everything is ready).
+
+## 13. Harness changes from the offline dry run (2026-11-26, before any final run)
+
+`docs/final_run_checklist.md` has the commands, checks and failure rules. These changes concern the driver, the scripts
+and the fault injection only. The methods, the candidates, the selection rule and every metric definition are
+unchanged.
+- **One Job runs all 9 runs.** Entries are `<method>@<repeat>`. `final_trace.json` holds one 3-day block per repeat
+  (W, D, the next day), and each run replays its own block.
+- **The start state is checked at every D start.** One repair is attempted. A failed check makes that run "failed:
+  start state" (section 4 rule).
+- **The fault phase runs in-cluster after the last run** (`experiments/faultcmp.py`), with a fixed slot order:
+  brute-force plain → ours (Ours' 30-min block would otherwise already stop the plain attack), broken-deploy ours →
+  plain, memory-leak plain → ours, stop-node ours → plain (last: it is dropped first when time is short).
+- **Observation window.** Every slot observes the full 10 min from START, then resets. The recovery time is polled
+  every 5 s.
+- **Memory-leak injection = /leak calls until the first OOMKilled** (at most 240), for both conditions. The fixed 60
+  calls may not reach the limit while Ours runs 8–10 copies with a worker (twin, SIMULATION).
+- **stop-node from the cluster needs `ec2:StopInstances`** on `capstone-workers` instances only
+  (`scripts/pilot_aws.sh apply-faults`, removed by `remove`). Without it the pair is skipped with that reason.

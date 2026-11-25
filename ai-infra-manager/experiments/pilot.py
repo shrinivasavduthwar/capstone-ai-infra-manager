@@ -14,6 +14,10 @@ for day 1 (D, measured, with the same injected spike), then switched off again.
      (loop_location cluster during D only; forecast origin = this method's TRACE_START, one day of history).
 Samples every 15 s (planb queries + ASG desired, workers Ready); every switch is an event; saves every 30 min.
 End: safe state, then the teardown Job (planb.teardown) -> ASG 0.
+
+Final runs (docs/final_run_checklist.md): METHODS entries "<method>@<repeat>" (final_methods(choice) gives the fixed
+order), each repeat replays its own block of final_trace.json; FAULTS=1 then runs the fault comparison
+(experiments/faultcmp.py) until FAULT_END before the safe state and teardown.
 """
 import json
 import os
@@ -29,7 +33,7 @@ from planb import ev, k8s, prom, wait_abs, web_patch  # noqa: E402
 DAY = 3600
 TEST = os.getenv("TEST", "0") == "1"
 W_S, D_S = (240, 480) if TEST else (DAY, DAY)
-METHODS = os.getenv("METHODS", "a,b,c").split(",")
+METHODS = [m for m in os.getenv("METHODS", "a,b,c").split(",") if m]      # empty: fault phase only (FAULTS=1)
 GAP_S = 300                                    # between methods: Locust restart, settle
 # Final protocol (2026-11-25), all opt-in so the pilot schedule is unchanged without them:
 #  TAIL_S  measured tail after D (the next day's first 20 min, in the trace file): phase "tail", method still on
@@ -42,14 +46,50 @@ CANDIDATES = {"c": {}, "c0": {}, "c1": {"NODE_FORECAST_HORIZON_S": "180"},
 CAND_VARS = ("NODE_FORECAST_HORIZON_S", "PODS_WITH_WORKER")
 
 
+# Final runs (2026-11-27): one entry per run, "<method>@<repeat>" (e.g. "c1@r2"); the repeat picks its block of the
+# trace file (final_trace.json "repeats": {"r1": {"offset_s": ...}}), so ONE Job plays all 9 runs on their own days.
+FINAL_ORDER = [("a", "r1"), ("b", "r1"), ("c", "r1"), ("c", "r2"), ("b", "r2"), ("a", "r2"),
+               ("b", "r3"), ("c", "r3"), ("a", "r3")]           # docs/final_protocol.md section 4, fixed
+FAULTS = os.getenv("FAULTS", "0") == "1"                          # fault comparison after the last run (section 9)
+FAULT_END = float(os.getenv("FAULT_END", "0"))                    # absolute deadline of the fault phase (epoch)
+
+
+def final_methods(choice: str) -> str:
+    """METHODS for the final runs with the frozen candidate as c."""
+    if choice not in CANDIDATES:
+        raise SystemExit(f"unknown candidate {choice}")
+    return ",".join(f"{choice if m == 'c' else m}@{r}" for m, r in FINAL_ORDER)
+
+
+def method(e: str) -> str:
+    """The method / candidate part of a run entry ("c1@r2" -> "c1")."""
+    return e.split("@", 1)[0]
+
+
+def repeat(e: str) -> str | None:
+    return e.split("@", 1)[1] if "@" in e else None
+
+
+def trace_offset(e: str, plan: dict) -> int:
+    """Seconds into the trace file where this entry's W day starts (0 without repeats)."""
+    r = repeat(e)
+    if r is None:
+        return 0
+    reps = plan.get("repeats") or {}
+    if r not in reps:
+        raise SystemExit(f"repeat {r} not in the trace file (has {sorted(reps)})")
+    return int(reps[r]["offset_s"])
+
+
 def kind(m: str) -> str:
     """a / b / c (our system, any candidate)."""
+    m = method(m)
     return "c" if m in CANDIDATES else m
 
 
 def cand_env(m: str | None) -> list[dict]:
     """The candidate's settings; every other candidate variable is deleted (strategic merge on env by name)."""
-    s = CANDIDATES.get(m or "", {})
+    s = CANDIDATES.get(method(m or ""), {})
     return [{"name": k, "value": v} for k, v in s.items()] + [{"name": k, "$patch": "delete"} for k in CAND_VARS if k not in s]
 TT_POLICY = "pilot-target-tracking-server-cpu"
 STOP = planb.STOP
@@ -127,17 +167,18 @@ def loop_configure(trace_start: int, m: str = "c"):
              "env": [{"name": "FORECAST_DAY_ORIGIN_EPOCH", "value": str(trace_start)},
                      {"name": "FORECAST_DAY_SECONDS", "value": str(DAY)}] + cand_env(m)}]}}}}
     c.AppsV1Api().patch_namespaced_deployment("ai-manager-loop", "ai-manager", patch)
-    ev(event="loop_configured", mode="autonomous", forecast_origin=trace_start, method=m, settings=CANDIDATES.get(m, {}))
+    ev(event="loop_configured", mode="autonomous", forecast_origin=trace_start, method=m,
+       settings=CANDIDATES.get(method(m), {}))
 
 
-def loop_recommend():
-    """Back to recommend mode with c0's settings (every candidate variable removed)."""
+def loop_recommend(m: str | None = None):
+    """Recommend mode; with m the candidate's settings (fault-phase warm-up), else c0's (every variable removed)."""
     c = k8s()
     patch = {"spec": {"template": {"spec": {"containers": [{"name": "loop",
              "args": ["python", "-m", "agents.loop", "--mode", "recommend", "--policy", "hybrid_p1", "--interval", "30"],
-             "env": cand_env(None)}]}}}}
+             "env": cand_env(m)}]}}}}
     c.AppsV1Api().patch_namespaced_deployment("ai-manager-loop", "ai-manager", patch)
-    ev(event="loop_configured", mode="recommend")
+    ev(event="loop_configured", mode="recommend", method=m)
 
 
 def threshold(stop: threading.Event):
@@ -224,12 +265,93 @@ def extra_sample(row_kind):
         return {}
 
 
+def check_entries(entries):
+    """Refuse a bad METHODS list before anything changes: unknown methods, a repeated entry (its samples would be
+    merged in the report), or a mix of plain and @repeat entries."""
+    unknown = [m for m in entries if kind(m) not in ("a", "b", "c")]
+    if unknown:
+        raise SystemExit(f"unknown methods {unknown}")
+    if len(set(entries)) != len(entries):
+        raise SystemExit(f"repeated run entry in {entries}")
+    if entries and len({repeat(m) is None for m in entries}) > 1:
+        raise SystemExit("mix of entries with and without @repeat")
+
+
+def start_state(m: str) -> bool:
+    """Protocol section 2: web 3 pods, no web worker requested, no HPA. One repair attempt (web -> 3, remove a web
+    worker still requested); the result is an event (ok false = the run is reported as failed, it still runs: the
+    schedule is absolute and the next run must not move)."""
+    def read():
+        apps = k8s().AppsV1Api()
+        spec = apps.read_namespaced_deployment_scale("web", "demo").spec.replicas
+        g = extra_sample("D")                     # ASG desired / listed (a terminating W worker stays listed ~1 min)
+        try:
+            k8s().AutoscalingV2Api().read_namespaced_horizontal_pod_autoscaler("web", "demo")
+            hpa_left = True
+        except Exception:
+            hpa_left = False
+        return {"web_replicas": spec, "asg_desired": g.get("asg_desired"), "asg_instances": g.get("asg_instances"),
+                "web_workers_listed": len(planb.web_worker_ids()[0]), "hpa": hpa_left}
+
+    def ok(s):
+        return s["web_replicas"] == 3 and s["asg_desired"] in (1, None) and not s["hpa"]
+    try:
+        s = read()
+        repaired = []
+        if not ok(s):
+            if s["web_replicas"] != 3:
+                web_patch(replicas=3); repaired.append("web->3")
+            if s["hpa"]:
+                hpa(False); repaired.append("hpa deleted")
+            if (s["asg_desired"] or 1) > 1:
+                for iid in planb.web_worker_ids()[0]:
+                    planb.remove_worker(iid, f"{m}-start-repair"); repaired.append(f"removed {iid}")
+            s = read()
+        ev(event="start_state", method=m, ok=ok(s), repaired=repaired, **s)
+        return ok(s)
+    except Exception as e:
+        ev(event="start_state", method=m, ok=False, error=f"{type(e).__name__}: {str(e)[:200]}")
+        return False
+
+
+def fault_phase(candidate: str) -> str:
+    """Section 9 after the last run, with 15-s samples (phase "fault") and 30-min saves in a background thread."""
+    import faultcmp
+    tt_off(); hpa(False)
+    done = threading.Event()
+
+    def sampler():
+        last = time.time()
+        while not done.is_set() and not STOP.is_set():
+            planb.sample({"id": "faults", "kind": "fault"}, None)
+            planb.SAMPLES[-1].update({"method": "faults", "phase": "fault", **extra_sample("fault")})
+            if time.time() - last > 1800:
+                planb.save(); last = time.time()
+            done.wait(15)
+    th = threading.Thread(target=sampler, daemon=True)
+    th.start()
+    faultcmp.configure(TEST)
+    end_by = FAULT_END or time.time() + faultcmp.typical_s() + 1200
+
+    def sleep(s):
+        if STOP.wait(s):
+            raise faultcmp.Stopped()
+    try:
+        faultcmp.run_phase(faultcmp.K8sCluster(planb, sys.modules[__name__]), ev, end_by, candidate, sleep=sleep)
+    except faultcmp.Stopped:
+        pass
+    finally:
+        done.set(); th.join(timeout=30)
+        save_locust_log("faults")
+    return "sigterm" if STOP.is_set() else "finished"
+
+
 def schedule(t_first: int, methods=None) -> tuple[dict, dict, int]:
     """Per method: trace start (the start of W in trace time) and D start. A SKIP_W method starts at D, so its trace
     start is W_S before its D start (Locust then plays D directly). Returns (starts, d_starts, end + GAP_S)."""
     starts, d_starts, t = {}, {}, t_first
-    for m in methods or METHODS:
-        d_starts[m] = t if m in SKIP_W else t + W_S
+    for m in METHODS if methods is None else methods:
+        d_starts[m] = t if method(m) in SKIP_W else t + W_S
         starts[m] = d_starts[m] - W_S
         t = d_starts[m] + D_S + TAIL_S + GAP_S
     return starts, d_starts, t
@@ -244,13 +366,15 @@ def run():
     signal.signal(signal.SIGTERM, lambda *a: (STOP.set(), ev(event="sigterm")))
     reason = "finished"
     starts, d_starts, t = schedule(t_first)
-    unknown = [m for m in METHODS if kind(m) not in ("a", "b", "c")]
-    if unknown:
-        raise SystemExit(f"unknown methods {unknown}")
+    check_entries(METHODS)
+    offsets = {m: trace_offset(m, plan) for m in METHODS}
+    fault_c = os.getenv("FAULT_C") or next((method(m) for m in METHODS if kind(m) == "c"), "c0")
     ev(event="pilot_start", run=planb.RUN, test=TEST, methods=METHODS,
        trace_starts={m: planb.utc(s) for m, s in starts.items()}, d_starts={m: planb.utc(s) for m, s in d_starts.items()},
-       w_s=W_S, d_s=D_S, tail_s=TAIL_S, skip_w=sorted(SKIP_W), settings={m: CANDIDATES.get(m) for m in METHODS},
-       planned_end=planb.utc(t - GAP_S), trace_days=plan["days"], spike=plan["spike"])
+       trace_offsets=offsets, w_s=W_S, d_s=D_S, tail_s=TAIL_S, skip_w=sorted(SKIP_W),
+       settings={m: CANDIDATES.get(method(m)) for m in METHODS},
+       planned_end=planb.utc(t - GAP_S), trace_days=plan["days"], spike=plan["spike"],
+       faults=FAULTS, fault_candidate=fault_c if FAULTS else None, fault_end=planb.utc(FAULT_END) if FAULTS else None)
     last_save = time.time()
     try:
         loop_location("none")
@@ -259,13 +383,15 @@ def run():
         for m in METHODS:
             ts, td = starts[m], d_starts[m]
             k_ = kind(m)
-            ev(event="method_prepare", method=m, kind=k_, skip_w=m in SKIP_W, settings=CANDIDATES.get(m))
-            if m in SKIP_W:
+            skip_w = method(m) in SKIP_W
+            ev(event="method_prepare", method=m, kind=k_, skip_w=skip_w, settings=CANDIDATES.get(method(m)),
+               trace_offset=offsets[m])
+            if skip_w:
                 # ---- no warm-up: the same start state as after a W boundary (3 pods, no web worker) ----
                 web_patch(image="shrinivas02/web:v1.1", replicas=3)
                 for iid in planb.web_worker_ids()[0]:
                     planb.remove_worker(iid, f"{m}-prepare")
-                set_locust(ts, td + D_S + TAIL_S + 600)
+                set_locust(ts - offsets[m], td + D_S + TAIL_S + 600)
                 wait_abs(td)
             else:
                 # ---- warm-up W: fixed 8 pods + one web worker, nothing scales ----
@@ -273,7 +399,7 @@ def run():
                 ensure_one_web_worker()
                 if k_ == "c":
                     loop_configure(ts, m)        # restarts the loop pod now, during W (idle: loop_location none)
-                set_locust(ts, td + D_S + TAIL_S + 600)
+                set_locust(ts - offsets[m], td + D_S + TAIL_S + 600)
                 wait_abs(ts)
                 ev(event="phase", method=m, phase="W", start=planb.utc(ts))
                 seg = {"id": f"{m}-W", "kind": "W"}
@@ -289,14 +415,8 @@ def run():
                 web_patch(replicas=3)
                 for iid in planb.web_worker_ids()[0]:
                     planb.remove_worker(iid, f"{m}-boundary")
-            # ---- the start state at D (protocol section 2: identical for every method), recorded ----
-            try:
-                spec = k8s().AppsV1Api().read_namespaced_deployment_scale("web", "demo").spec.replicas
-            except Exception:
-                spec = None
-            g = extra_sample("D")                     # ASG desired / listed (a terminating W worker stays listed ~1 min)
-            ev(event="start_state", method=m, web_replicas=spec, web_workers_listed=len(planb.web_worker_ids()[0]),
-               asg_desired=g.get("asg_desired"), asg_instances=g.get("asg_instances"))
+            # ---- the start state at D (protocol section 2: identical for every method), checked + recorded ----
+            start_state(m)
             # ---- switch the method on ----
             stop_thr = threading.Event()
             if k_ == "a":
@@ -329,6 +449,8 @@ def run():
             planb.save(); last_save = time.time()
             if STOP.is_set():
                 reason = "sigterm"; break
+        if FAULTS and not STOP.is_set():
+            reason = fault_phase(fault_c)
     except Exception as e:
         reason = f"error: {type(e).__name__}: {e}"[:300]
     finally:
@@ -349,4 +471,7 @@ def run():
 
 
 if __name__ == "__main__":
-    run()
+    if sys.argv[1:2] == ["final-methods"]:        # laptop: METHODS for the final runs, e.g. final-methods c1
+        print(final_methods(sys.argv[2]))
+    else:
+        run()

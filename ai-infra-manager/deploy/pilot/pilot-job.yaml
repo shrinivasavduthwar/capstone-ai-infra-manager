@@ -32,6 +32,8 @@ rules:
   - {apiGroups: [autoscaling], resources: [horizontalpodautoscalers], verbs: [get, create, delete]}   # baseline (b)
   - {apiGroups: [""], resources: [configmaps], resourceNames: [ai-manager-control], verbs: [get, update]}  # loop on/off
   - {apiGroups: [""], resources: [configmaps], verbs: [create]}
+  - {apiGroups: [""], resources: [configmaps], resourceNames: [web-blocklist], verbs: [get]}   # fault phase: block auto-expiry check
+  - {apiGroups: [autoscaling], resources: [horizontalpodautoscalers], verbs: [list]}           # start-state check
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -97,6 +99,9 @@ spec:
             - {name: TEARDOWN_AT_END, value: "${TEARDOWN}"}   # 0 for the test (the full run reuses the worker)
             - {name: METHODS, value: "${METHODS}"}           # final protocol: e.g. b,c0,c1,c1b
             - {name: SKIP_W, value: "${SKIP_W}"}             # methods without the warm-up day (b)
+            - {name: FAULTS, value: "${FAULTS}"}             # 1: fault comparison after the last run (faultcmp.py)
+            - {name: FAULT_END, value: "${FAULT_END}"}       # its absolute deadline (epoch)
+            - {name: FAULT_C, value: "${FAULT_C}"}           # frozen candidate for Ours (default: the c entries')
             - {name: TAIL_S, value: "${TAIL_S}"}             # measured tail after D (1200)
             - {name: HOME, value: /tmp}
           resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: 500m, memory: 768Mi}}

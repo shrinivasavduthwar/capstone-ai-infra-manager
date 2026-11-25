@@ -27,7 +27,7 @@ case "${1:-}" in
     t0=$(date -u -d "$(field first_trace_start_utc) - 15 minutes" +%FT%TZ); t1=$(date -u -d "$(field planned_end_utc) + 20 minutes" +%FT%TZ)
     [[ -s $D/pilot_metrics.csv ]] || $PY -m core.metrics export --start "$t0" --end "$t1" --out "$D/pilot_metrics.csv"
     [[ -s $D/asg_activities.json ]] || aws autoscaling describe-scaling-activities --auto-scaling-group-name capstone-workers \
-        --region ap-south-1 --max-items 60 --output json > "$D/asg_activities.json"
+        --region ap-south-1 --max-items 300 --output json > "$D/asg_activities.json"
     [[ -s $D/db_actions.csv ]] || kc -n ai-manager exec ai-manager-postgres-0 -- sh -c \
       "psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -c \"\\copy (select id, ts, action, params, requested_by, mode, status, verified, message from actions where ts >= '$t0' order by id) to stdout with csv header\"" > "$D/db_actions.csv"
     [[ -s $D/db_loop_passes.csv ]] || kc -n ai-manager exec ai-manager-postgres-0 -- sh -c \
