@@ -112,6 +112,7 @@ class ScalingPolicyV2:
         self.last_down: float | None = None                  # epoch of the last scale-down we proposed
         self.model_path = Path(model_path or MODELS / "rl_hybrid_p1_seed0.zip")
         self.ppo, self.ppo_error = None, None
+        self.twin_override = True       # offline ablation hook only (docs/analysis): never changed by settings / live
         if name == "hybrid_p1":
             self._load_ppo()
             try:
@@ -243,7 +244,7 @@ class ScalingPolicyV2:
                 out["policy_detail"]["twin_error"] = f"{type(e).__name__}: {e}"
             out["policy_detail"]["twin_p95_now_pods"] = None if pred is None else round(pred, 4)
             full = self.full_pods(o)
-            if pred is not None and pred > settings.sla_p95_seconds:
+            if self.twin_override and pred is not None and pred > settings.sla_p95_seconds:
                 line = (f"safety override: the twin predicts p95 {pred * 1000:.0f} ms > SLA for the Ready pods "
                         f"{o['pods_by_node']} at the planned {planned:.0f} req/s")
                 if o["spec"] < full and not o["in_cooldown"]("scale_pods", {"replicas": full}):

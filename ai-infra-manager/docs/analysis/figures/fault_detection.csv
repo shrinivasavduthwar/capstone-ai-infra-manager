@@ -1,0 +1,17 @@
+set,fault,observable,detected,missed,mean_ttd_s
+A_live_11_15,broken-deploy,3,3,0,13.3
+A_live_11_15,brute-force,1,1,0,26.0
+A_live_11_15,fill-disk,2,1,1,70.0
+A_live_11_15,kill-pod,1,1,0,2.0
+A_live_11_15,memory-leak,3,3,0,53.7
+A_live_11_15,stop-node,1,1,0,52.0
+B1_recorded_planb1,broken-deploy,0,0,0,
+B1_recorded_planb1,brute-force,2,2,0,16.3
+B1_recorded_planb1,fill-disk,0,0,0,
+B1_recorded_planb1,kill-pod,0,0,0,
+B1_recorded_planb1,memory-leak,0,0,0,
+B2_offline_replay_planb1,broken-deploy,2,2,0,15.0
+B2_offline_replay_planb1,brute-force,0,0,0,
+B2_offline_replay_planb1,fill-disk,2,0,2,
+B2_offline_replay_planb1,kill-pod,2,0,2,
+B2_offline_replay_planb1,memory-leak,2,2,0,67.5

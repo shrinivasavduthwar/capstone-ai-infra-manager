@@ -1,0 +1,4 @@
+method,label,window,sla_violation_s,p95_median_ms,p95_max_ms,web_worker_hours,web_worker_usd,pod_changes,node_changes
+a,Threshold + ASG,D,45,121.3,455.7,0.708,0.0654,8,2
+b,HPA + ASG,D,0,123.3,193.7,0.696,0.0642,8,2
+c,Ours,D,0,133.3,241.1,0.767,0.0708,3,3

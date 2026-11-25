@@ -1,0 +1,5 @@
+model,mae,rmse,mae_at_10min,overload_precision,overload_recall,overload_onsets_warned,overload_mean_lead_s,flash_sales_warned,flash_mean_lead_s
+seasonal_naive,5.7,7.82,6.52,0.841,1.0,6/6,600.0,2/2,555.0
+lstm_night3,6.91,9.9,11.15,0.834,0.996,6/6,597.5,2/2,592.5
+lstm_demand_only,7.23,9.62,9.6,0.976,0.84,6/6,502.5,2/2,547.5
+moving_average,40.66,52.31,56.14,0.149,0.029,0/6,,0/2,

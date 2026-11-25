@@ -1,0 +1,304 @@
+{
+ "split": "Night 3 test days 10-11 (2026-11-12, 11-13)",
+ "windows": 441,
+ "table": [
+  {
+   "model": "seasonal_naive",
+   "mae": 5.7,
+   "rmse": 7.82,
+   "mae_at_10min": 6.52,
+   "overload_precision": 0.841,
+   "overload_recall": 1.0,
+   "overload_onsets_warned": "6/6",
+   "overload_mean_lead_s": 600.0,
+   "flash_sales_warned": "2/2",
+   "flash_mean_lead_s": 555.0
+  },
+  {
+   "model": "lstm_night3",
+   "mae": 6.91,
+   "rmse": 9.9,
+   "mae_at_10min": 11.15,
+   "overload_precision": 0.834,
+   "overload_recall": 0.996,
+   "overload_onsets_warned": "6/6",
+   "overload_mean_lead_s": 597.5,
+   "flash_sales_warned": "2/2",
+   "flash_mean_lead_s": 592.5
+  },
+  {
+   "model": "lstm_demand_only",
+   "mae": 7.23,
+   "rmse": 9.62,
+   "mae_at_10min": 9.6,
+   "overload_precision": 0.976,
+   "overload_recall": 0.84,
+   "overload_onsets_warned": "6/6",
+   "overload_mean_lead_s": 502.5,
+   "flash_sales_warned": "2/2",
+   "flash_mean_lead_s": 547.5
+  },
+  {
+   "model": "moving_average",
+   "mae": 40.66,
+   "rmse": 52.31,
+   "mae_at_10min": 56.14,
+   "overload_precision": 0.149,
+   "overload_recall": 0.029,
+   "overload_onsets_warned": "0/6",
+   "overload_mean_lead_s": null,
+   "flash_sales_warned": "0/2",
+   "flash_mean_lead_s": null
+  }
+ ],
+ "detail": {
+  "seasonal_naive": {
+   "errors": {
+    "mae": 5.7,
+    "rmse": 7.82,
+    "mae_at_10min": 6.52
+   },
+   "early_warning": {
+    "2 pods": {
+     "precision": 0.965,
+     "recall": 1.0,
+     "tp": 83,
+     "fp": 3,
+     "fn": 0,
+     "onsets": 2,
+     "onsets_warned": 2,
+     "mean_lead_s": 600.0
+    },
+    "3 pods": {
+     "precision": 0.994,
+     "recall": 1.0,
+     "tp": 160,
+     "fp": 1,
+     "fn": 0,
+     "onsets": 4,
+     "onsets_warned": 4,
+     "mean_lead_s": 600.0
+    },
+    "4 pods": {
+     "precision": 0.0,
+     "recall": null,
+     "tp": 0,
+     "fp": 42,
+     "fn": 0,
+     "onsets": 0,
+     "onsets_warned": 0,
+     "mean_lead_s": null
+    },
+    "all thresholds": {
+     "precision": 0.841,
+     "recall": 1.0,
+     "onsets": 6,
+     "onsets_warned": 6,
+     "mean_lead_s": 600.0
+    }
+   },
+   "flash_sale": [
+    {
+     "day": 10,
+     "lead_s": 555,
+     "forecast_peak_5min_before": 234.8,
+     "actual_peak": 225.0,
+     "value_5min_before": 131.8
+    },
+    {
+     "day": 11,
+     "lead_s": 555,
+     "forecast_peak_5min_before": 225.0,
+     "actual_peak": 221.2,
+     "value_5min_before": 128.3
+    }
+   ]
+  },
+  "lstm_night3": {
+   "errors": {
+    "mae": 6.91,
+    "rmse": 9.9,
+    "mae_at_10min": 11.15
+   },
+   "early_warning": {
+    "2 pods": {
+     "precision": 1.0,
+     "recall": 0.988,
+     "tp": 82,
+     "fp": 0,
+     "fn": 1,
+     "onsets": 2,
+     "onsets_warned": 2,
+     "mean_lead_s": 592.5
+    },
+    "3 pods": {
+     "precision": 0.842,
+     "recall": 1.0,
+     "tp": 160,
+     "fp": 30,
+     "fn": 0,
+     "onsets": 4,
+     "onsets_warned": 4,
+     "mean_lead_s": 600.0
+    },
+    "4 pods": {
+     "precision": 0.0,
+     "recall": null,
+     "tp": 0,
+     "fp": 18,
+     "fn": 0,
+     "onsets": 0,
+     "onsets_warned": 0,
+     "mean_lead_s": null
+    },
+    "all thresholds": {
+     "precision": 0.834,
+     "recall": 0.996,
+     "onsets": 6,
+     "onsets_warned": 6,
+     "mean_lead_s": 597.5
+    }
+   },
+   "flash_sale": [
+    {
+     "day": 10,
+     "lead_s": 600,
+     "forecast_peak_5min_before": 216.5,
+     "actual_peak": 225.0,
+     "value_5min_before": 131.8
+    },
+    {
+     "day": 11,
+     "lead_s": 585,
+     "forecast_peak_5min_before": 212.1,
+     "actual_peak": 221.2,
+     "value_5min_before": 128.3
+    }
+   ]
+  },
+  "lstm_demand_only": {
+   "errors": {
+    "mae": 7.23,
+    "rmse": 9.62,
+    "mae_at_10min": 9.6
+   },
+   "early_warning": {
+    "2 pods": {
+     "precision": 1.0,
+     "recall": 0.651,
+     "tp": 54,
+     "fp": 0,
+     "fn": 29,
+     "onsets": 2,
+     "onsets_warned": 2,
+     "mean_lead_s": 382.5
+    },
+    "3 pods": {
+     "precision": 1.0,
+     "recall": 0.938,
+     "tp": 150,
+     "fp": 0,
+     "fn": 10,
+     "onsets": 4,
+     "onsets_warned": 4,
+     "mean_lead_s": 562.5
+    },
+    "4 pods": {
+     "precision": 0.0,
+     "recall": null,
+     "tp": 0,
+     "fp": 5,
+     "fn": 0,
+     "onsets": 0,
+     "onsets_warned": 0,
+     "mean_lead_s": null
+    },
+    "all thresholds": {
+     "precision": 0.976,
+     "recall": 0.84,
+     "onsets": 6,
+     "onsets_warned": 6,
+     "mean_lead_s": 502.5
+    }
+   },
+   "flash_sale": [
+    {
+     "day": 10,
+     "lead_s": 555,
+     "forecast_peak_5min_before": 220.7,
+     "actual_peak": 225.0,
+     "value_5min_before": 131.8
+    },
+    {
+     "day": 11,
+     "lead_s": 540,
+     "forecast_peak_5min_before": 215.9,
+     "actual_peak": 221.2,
+     "value_5min_before": 128.3
+    }
+   ]
+  },
+  "moving_average": {
+   "errors": {
+    "mae": 40.66,
+    "rmse": 52.31,
+    "mae_at_10min": 56.14
+   },
+   "early_warning": {
+    "2 pods": {
+     "precision": 0.0,
+     "recall": 0.0,
+     "tp": 0,
+     "fp": 11,
+     "fn": 83,
+     "onsets": 2,
+     "onsets_warned": 0,
+     "mean_lead_s": null
+    },
+    "3 pods": {
+     "precision": 0.194,
+     "recall": 0.044,
+     "tp": 7,
+     "fp": 29,
+     "fn": 153,
+     "onsets": 4,
+     "onsets_warned": 0,
+     "mean_lead_s": null
+    },
+    "4 pods": {
+     "precision": null,
+     "recall": null,
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "onsets": 0,
+     "onsets_warned": 0,
+     "mean_lead_s": null
+    },
+    "all thresholds": {
+     "precision": 0.149,
+     "recall": 0.029,
+     "onsets": 6,
+     "onsets_warned": 0,
+     "mean_lead_s": null
+    }
+   },
+   "flash_sale": [
+    {
+     "day": 10,
+     "lead_s": null,
+     "forecast_peak_5min_before": 125.8,
+     "actual_peak": 225.0,
+     "value_5min_before": 131.8
+    },
+    {
+     "day": 11,
+     "lead_s": null,
+     "forecast_peak_5min_before": 126.9,
+     "actual_peak": 221.2,
+     "value_5min_before": 128.3
+    }
+   ]
+  }
+ }
+}

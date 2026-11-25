@@ -1,0 +1,13 @@
+set,variant,worker_hours_mean,sla_violation_min_sum,worker_add_min_mean
+pilot1 D,aws_tt,0.742,2.0,15.5
+pilot1 D,c0,0.75,2.0,12.5
+pilot1 D,c1,0.642,2.0,19.0
+pilot1 D,c2,0.683,2.0,19.0
+Night 3,aws_tt,0.756,8.0,12.8
+Night 3,c0,0.739,8.0,14.4
+Night 3,c1,0.658,8.0,19.2
+Night 3,c2,0.651,8.0,19.2
+Night 4,aws_tt,0.771,11.0,9.9
+Night 4,c0,0.752,11.0,13.5
+Night 4,c1,0.658,11.0,19.1
+Night 4,c2,0.655,11.0,19.2

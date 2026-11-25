@@ -1,0 +1,6 @@
+variant,episodes,sla_violation_s_sum,p95_max_ms,p95_median_ms_median,worker_hours_mean,worker_usd_sum,pod_changes_mean,node_changes_mean,worker_add_min_mean,sla_violation_s_sum_k0.8
+full,11,720,580,134.0,0.74,0.7514,3.09,2.55,19.0,840
+no_forecast,11,720,580,132.0,1.015,1.0296,2.0,1.0,19.1,840
+no_twin,11,720,580,134.0,0.74,0.7514,3.09,2.55,19.0,840
+rules_scaledown,11,720,580,134.0,0.845,0.8582,3.27,2.82,19.0,840
+no_lead_fix,11,720,580,130.0,0.903,0.9166,3.55,2.55,13.5,840

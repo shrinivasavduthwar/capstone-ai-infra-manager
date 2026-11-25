@@ -640,7 +640,7 @@ def _record_text(r: dict) -> str:
             + ". Reasons: " + "; ".join(r["reasons"][:8]))
 
 
-def load_decisions(ids=None, start=None, end=None, limit=15, non_wait=False, actions=None) -> list[dict]:
+def load_decisions(ids=None, start=None, end=None, limit=15, non_wait=False, actions=None, oldest=False) -> list[dict]:
     """Read-only: decisions + the action executed for each (audit table)."""
     from sqlalchemy import create_engine, text
     from core.config import settings
@@ -661,11 +661,11 @@ def load_decisions(ids=None, start=None, end=None, limit=15, non_wait=False, act
         args["actions"] = list(actions)
     q = ("select d.id, d.ts, d.action, d.params, d.reasons, d.mode, a.status, a.message from decisions d "
          "left join actions a on a.decision_id = d.id "
-         + ("where " + " and ".join(where) if where else "") + " order by d.ts desc limit :limit")
+         + ("where " + " and ".join(where) if where else "") + (" order by d.ts asc limit :limit" if oldest else " order by d.ts desc limit :limit"))
     with create_engine(settings.database_url).connect() as c:
         rows = c.execute(text(q), args).mappings().all()
     out = []
-    for r in reversed(rows):
+    for r in (rows if oldest else reversed(rows)):
         out.append({"id": r["id"], "ts": r["ts"].strftime("%Y-%m-%d %H:%M:%S UTC"), "action": r["action"],
                     "params": r["params"], "mode": r["mode"],
                     "reasons": [redact(x) for x in (r["reasons"] or [])],
@@ -730,15 +730,53 @@ def actions_asked(question: str) -> list[str]:
     return []
 
 
+ID_RE = re.compile(r"(?:#\s*|\bdecision\s+#?\s*)(\d{1,7})\b", re.I)
+TIME_RE = re.compile(r"\b([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?\b")
+MONTHS = {m: i + 1 for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"))}
+DATE_RE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b|\b(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b", re.I)
+
+
+def question_window(question: str, now: datetime | None = None) -> tuple[datetime, datetime] | None:
+    """The time range a question names (UTC): a time + a date -> +-60 s around it; dates only -> those whole days.
+    Before 2026-11-26 every number in a question was read as a decision id, so "What did the AI decide at 01:07:06 UTC
+    on 23 Nov?" searched decisions #1, #7, #6, #23 and found nothing (docs/analysis/explanations.md)."""
+    now = now or datetime.now(timezone.utc)
+    days = []
+    for m in DATE_RE.finditer(question):
+        if m.group(1):
+            days.append(datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)), tzinfo=timezone.utc))
+        else:
+            mon = MONTHS[m.group(6).lower()[:3]]
+            for d in filter(None, (m.group(4), m.group(5))):
+                y = now.year if (mon, int(d)) <= (now.month, now.day) else now.year - 1
+                days.append(datetime(y, mon, int(d), tzinfo=timezone.utc))
+    if not days:
+        return None
+    t = TIME_RE.search(question)
+    if t:
+        at = days[0].replace(hour=int(t.group(1)), minute=int(t.group(2)), second=int(t.group(3) or 0))
+        return at - timedelta(seconds=60), at + timedelta(seconds=60)
+    return min(days), max(days) + timedelta(days=1)
+
+
 def answer_why(question: str, records: list[dict] | None = None, provider=None) -> dict:
     if records is None:
-        ids = [int(x) for x in re.findall(r"#?\b(?:decision\s*)?(\d{1,6})\b", question) if int(x) > 0][:5]
+        ids = [int(x) for x in ID_RE.findall(question) if int(x) > 0][:5]
         acts = actions_asked(question)
+        win = question_window(question)
+        first = bool(re.search(r"\b(first|earliest)\b", question, re.I))
+        precise = win is not None and win[1] - win[0] <= timedelta(seconds=120)
+        kw = {"limit": 10, "oldest": first, "non_wait": not precise}
+        if win:
+            kw.update(start=win[0], end=win[1])
         records = load_decisions(ids=ids) if ids else None
-        if records is None and acts:
-            records = load_decisions(non_wait=True, limit=10, actions=acts) or None
+        if records is None and acts and not precise:
+            records = load_decisions(actions=acts, **kw) or None
         if records is None:
-            records = load_decisions(non_wait=True, limit=10)
+            records = load_decisions(**kw)
+        if not records and win:
+            return {"answer": f"No decision is recorded between {win[0]:%Y-%m-%d %H:%M:%S} and {win[1]:%Y-%m-%d %H:%M:%S} UTC.",
+                    "cited_decision_ids": [], "source": "offline", "grounded": True}
     if not records:
         return {"answer": "No matching decision is in the log.", "cited_decision_ids": [], "source": "offline",
                 "grounded": True}

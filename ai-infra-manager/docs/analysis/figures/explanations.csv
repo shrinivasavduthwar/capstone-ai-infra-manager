@@ -1,0 +1,11 @@
+version,kind,correct,dont_know,wrong,n
+deployed,why,13,2,0,15
+deployed,what,0,14,0,14
+deployed,when,0,6,0,6
+deployed,trick,5,0,0,5
+deployed,all,18,22,0,40
+fixed,why,13,2,0,15
+fixed,what,14,0,0,14
+fixed,when,5,1,0,6
+fixed,trick,5,0,0,5
+fixed,all,37,3,0,40

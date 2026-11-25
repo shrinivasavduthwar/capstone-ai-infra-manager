@@ -1,0 +1,2 @@
+# Laptop-only tools (not in the image): figures for the report (scripts/make_figures.py)
+matplotlib==3.10.0

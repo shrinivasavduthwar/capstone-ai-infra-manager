@@ -1,0 +1,413 @@
+{
+ "faults": 21,
+ "A_live_11_15": {
+  "per_type": [
+   {
+    "fault": "broken-deploy",
+    "observable": 3,
+    "detected": 3,
+    "missed": 0,
+    "mean_ttd_s": 13.3
+   },
+   {
+    "fault": "brute-force",
+    "observable": 1,
+    "detected": 1,
+    "missed": 0,
+    "mean_ttd_s": 26.0
+   },
+   {
+    "fault": "fill-disk",
+    "observable": 2,
+    "detected": 1,
+    "missed": 1,
+    "mean_ttd_s": 70.0
+   },
+   {
+    "fault": "kill-pod",
+    "observable": 1,
+    "detected": 1,
+    "missed": 0,
+    "mean_ttd_s": 2.0
+   },
+   {
+    "fault": "memory-leak",
+    "observable": 3,
+    "detected": 3,
+    "missed": 0,
+    "mean_ttd_s": 53.7
+   },
+   {
+    "fault": "stop-node",
+    "observable": 1,
+    "detected": 1,
+    "missed": 0,
+    "mean_ttd_s": 52.0
+   }
+  ],
+  "false_alarms": []
+ },
+ "B1_recorded_planb1": {
+  "per_type": [
+   {
+    "fault": "broken-deploy",
+    "observable": 0,
+    "detected": 0,
+    "missed": 0,
+    "mean_ttd_s": null
+   },
+   {
+    "fault": "brute-force",
+    "observable": 2,
+    "detected": 2,
+    "missed": 0,
+    "mean_ttd_s": 16.3
+   },
+   {
+    "fault": "fill-disk",
+    "observable": 0,
+    "detected": 0,
+    "missed": 0,
+    "mean_ttd_s": null
+   },
+   {
+    "fault": "kill-pod",
+    "observable": 0,
+    "detected": 0,
+    "missed": 0,
+    "mean_ttd_s": null
+   },
+   {
+    "fault": "memory-leak",
+    "observable": 0,
+    "detected": 0,
+    "missed": 0,
+    "mean_ttd_s": null
+   }
+  ],
+  "note": "loop state/observation collectors failed (NoCredentialsError) on all 2693 passes"
+ },
+ "B2_offline_replay_planb1": {
+  "per_type": [
+   {
+    "fault": "broken-deploy",
+    "observable": 2,
+    "detected": 2,
+    "missed": 0,
+    "mean_ttd_s": 15.0
+   },
+   {
+    "fault": "brute-force",
+    "observable": 0,
+    "detected": 0,
+    "missed": 0,
+    "mean_ttd_s": null
+   },
+   {
+    "fault": "fill-disk",
+    "observable": 2,
+    "detected": 0,
+    "missed": 2,
+    "mean_ttd_s": null
+   },
+   {
+    "fault": "kill-pod",
+    "observable": 2,
+    "detected": 0,
+    "missed": 2,
+    "mean_ttd_s": null
+   },
+   {
+    "fault": "memory-leak",
+    "observable": 2,
+    "detected": 2,
+    "missed": 0,
+    "mean_ttd_s": 67.5
+   }
+  ],
+  "false_alarms": 0,
+  "false_alarm_types": {},
+  "run_hours": 8.05
+ },
+ "rows": [
+  {
+   "set": "A live (11-15)",
+   "fault": "memory-leak",
+   "start": "2026-11-15T08:44:17+00:00",
+   "detected": true,
+   "ttd_s": 54.0,
+   "first_finding": "oom_killed",
+   "side_findings": "crash_loop;replica_dip"
+  },
+  {
+   "set": "A live (11-15)",
+   "fault": "broken-deploy",
+   "start": "2026-11-15T08:53:49+00:00",
+   "detected": true,
+   "ttd_s": 12.0,
+   "first_finding": "crash_loop",
+   "side_findings": ""
+  },
+  {
+   "set": "A live (11-15)",
+   "fault": "fill-disk",
+   "start": "2026-11-15T09:01:14+00:00",
+   "detected": false,
+   "ttd_s": null,
+   "first_finding": null,
+   "side_findings": "replica_dip"
+  },
+  {
+   "set": "A live (11-15)",
+   "fault": "fill-disk",
+   "start": "2026-11-15T09:09:23+00:00",
+   "detected": true,
+   "ttd_s": 70.0,
+   "first_finding": "evicted_disk_full",
+   "side_findings": "replica_dip"
+  },
+  {
+   "set": "A live (11-15)",
+   "fault": "kill-pod",
+   "start": "2026-11-15T09:16:08+00:00",
+   "detected": true,
+   "ttd_s": 2.0,
+   "first_finding": "replica_dip",
+   "side_findings": ""
+  },
+  {
+   "set": "A live (11-15)",
+   "fault": "brute-force",
+   "start": "2026-11-15T09:21:04+00:00",
+   "detected": true,
+   "ttd_s": 26.0,
+   "first_finding": "login_failures",
+   "side_findings": ""
+  },
+  {
+   "set": "A live (11-15)",
+   "fault": "stop-node",
+   "start": "2026-11-15T09:31:33+00:00",
+   "detected": true,
+   "ttd_s": 52.0,
+   "first_finding": "node_not_ready",
+   "side_findings": "replica_dip"
+  },
+  {
+   "set": "A live (11-15)",
+   "fault": "memory-leak",
+   "start": "2026-11-15T09:45:44+00:00",
+   "detected": true,
+   "ttd_s": 51.0,
+   "first_finding": "oom_killed",
+   "side_findings": ""
+  },
+  {
+   "set": "A live (11-15)",
+   "fault": "broken-deploy",
+   "start": "2026-11-15T09:53:08+00:00",
+   "detected": true,
+   "ttd_s": 7.0,
+   "first_finding": "crash_loop",
+   "side_findings": ""
+  },
+  {
+   "set": "A live (11-15)",
+   "fault": "memory-leak",
+   "start": "2026-11-15T10:00:50+00:00",
+   "detected": true,
+   "ttd_s": 56.0,
+   "first_finding": "oom_killed",
+   "side_findings": ""
+  },
+  {
+   "set": "A live (11-15)",
+   "fault": "broken-deploy",
+   "start": "2026-11-15T10:07:53+00:00",
+   "detected": true,
+   "ttd_s": 21.0,
+   "first_finding": "crash_loop",
+   "side_findings": ""
+  },
+  {
+   "set": "B1 recorded (planb1)",
+   "fault": "fill-disk",
+   "start": "2026-11-21T01:53:01+00:00",
+   "detected": null,
+   "ttd_s": null,
+   "first_finding": "not observable (collector NoCredentialsError)",
+   "side_findings": ""
+  },
+  {
+   "set": "B1 recorded (planb1)",
+   "fault": "brute-force",
+   "start": "2026-11-21T02:03:01+00:00",
+   "detected": true,
+   "ttd_s": 16.3,
+   "first_finding": "block_ip proposal (security agent, app login logs)",
+   "side_findings": ""
+  },
+  {
+   "set": "B1 recorded (planb1)",
+   "fault": "broken-deploy",
+   "start": "2026-11-21T02:13:01+00:00",
+   "detected": null,
+   "ttd_s": null,
+   "first_finding": "not observable (collector NoCredentialsError)",
+   "side_findings": ""
+  },
+  {
+   "set": "B1 recorded (planb1)",
+   "fault": "memory-leak",
+   "start": "2026-11-21T02:23:01+00:00",
+   "detected": null,
+   "ttd_s": null,
+   "first_finding": "not observable (collector NoCredentialsError)",
+   "side_findings": ""
+  },
+  {
+   "set": "B1 recorded (planb1)",
+   "fault": "kill-pod",
+   "start": "2026-11-21T02:33:01+00:00",
+   "detected": null,
+   "ttd_s": null,
+   "first_finding": "not observable (collector NoCredentialsError)",
+   "side_findings": ""
+  },
+  {
+   "set": "B1 recorded (planb1)",
+   "fault": "memory-leak",
+   "start": "2026-11-21T02:43:01+00:00",
+   "detected": null,
+   "ttd_s": null,
+   "first_finding": "not observable (collector NoCredentialsError)",
+   "side_findings": ""
+  },
+  {
+   "set": "B1 recorded (planb1)",
+   "fault": "kill-pod",
+   "start": "2026-11-21T02:53:01+00:00",
+   "detected": null,
+   "ttd_s": null,
+   "first_finding": "not observable (collector NoCredentialsError)",
+   "side_findings": ""
+  },
+  {
+   "set": "B1 recorded (planb1)",
+   "fault": "broken-deploy",
+   "start": "2026-11-21T03:03:01+00:00",
+   "detected": null,
+   "ttd_s": null,
+   "first_finding": "not observable (collector NoCredentialsError)",
+   "side_findings": ""
+  },
+  {
+   "set": "B1 recorded (planb1)",
+   "fault": "brute-force",
+   "start": "2026-11-21T03:13:01+00:00",
+   "detected": true,
+   "ttd_s": 16.3,
+   "first_finding": "block_ip proposal (security agent, app login logs)",
+   "side_findings": ""
+  },
+  {
+   "set": "B1 recorded (planb1)",
+   "fault": "fill-disk",
+   "start": "2026-11-21T03:23:01+00:00",
+   "detected": null,
+   "ttd_s": null,
+   "first_finding": "not observable (collector NoCredentialsError)",
+   "side_findings": ""
+  },
+  {
+   "set": "B2 offline replay (planb1)",
+   "fault": "fill-disk",
+   "start": "2026-11-21T01:53:01+00:00",
+   "detected": false,
+   "ttd_s": null,
+   "first_finding": null,
+   "side_findings": ""
+  },
+  {
+   "set": "B2 offline replay (planb1)",
+   "fault": "brute-force",
+   "start": "2026-11-21T02:03:01+00:00",
+   "detected": null,
+   "ttd_s": null,
+   "first_finding": "not replayable from the samples (see B1)",
+   "side_findings": ""
+  },
+  {
+   "set": "B2 offline replay (planb1)",
+   "fault": "broken-deploy",
+   "start": "2026-11-21T02:13:01+00:00",
+   "detected": true,
+   "ttd_s": 15.0,
+   "first_finding": "replica_dip",
+   "side_findings": ""
+  },
+  {
+   "set": "B2 offline replay (planb1)",
+   "fault": "memory-leak",
+   "start": "2026-11-21T02:23:01+00:00",
+   "detected": true,
+   "ttd_s": 60.0,
+   "first_finding": "replica_dip",
+   "side_findings": ""
+  },
+  {
+   "set": "B2 offline replay (planb1)",
+   "fault": "kill-pod",
+   "start": "2026-11-21T02:33:01+00:00",
+   "detected": false,
+   "ttd_s": null,
+   "first_finding": null,
+   "side_findings": ""
+  },
+  {
+   "set": "B2 offline replay (planb1)",
+   "fault": "memory-leak",
+   "start": "2026-11-21T02:43:01+00:00",
+   "detected": true,
+   "ttd_s": 75.0,
+   "first_finding": "restarts",
+   "side_findings": ""
+  },
+  {
+   "set": "B2 offline replay (planb1)",
+   "fault": "kill-pod",
+   "start": "2026-11-21T02:53:01+00:00",
+   "detected": false,
+   "ttd_s": null,
+   "first_finding": null,
+   "side_findings": ""
+  },
+  {
+   "set": "B2 offline replay (planb1)",
+   "fault": "broken-deploy",
+   "start": "2026-11-21T03:03:01+00:00",
+   "detected": true,
+   "ttd_s": 15.0,
+   "first_finding": "replica_dip",
+   "side_findings": ""
+  },
+  {
+   "set": "B2 offline replay (planb1)",
+   "fault": "brute-force",
+   "start": "2026-11-21T03:13:01+00:00",
+   "detected": null,
+   "ttd_s": null,
+   "first_finding": "not replayable from the samples (see B1)",
+   "side_findings": ""
+  },
+  {
+   "set": "B2 offline replay (planb1)",
+   "fault": "fill-disk",
+   "start": "2026-11-21T03:23:01+00:00",
+   "detected": false,
+   "ttd_s": null,
+   "first_finding": null,
+   "side_findings": ""
+  }
+ ]
+}

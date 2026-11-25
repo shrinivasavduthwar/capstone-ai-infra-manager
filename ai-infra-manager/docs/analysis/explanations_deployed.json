@@ -1,0 +1,660 @@
+{
+ "records_in_copy": 2821,
+ "summary": {
+  "why": {
+   "correct": 13,
+   "dont_know": 2,
+   "wrong": 0,
+   "n": 15
+  },
+  "what": {
+   "correct": 0,
+   "dont_know": 14,
+   "wrong": 0,
+   "n": 14
+  },
+  "when": {
+   "correct": 0,
+   "dont_know": 6,
+   "wrong": 0,
+   "n": 6
+  },
+  "trick": {
+   "correct": 5,
+   "dont_know": 0,
+   "wrong": 0,
+   "n": 5
+  },
+  "all": {
+   "correct": 18,
+   "dont_know": 22,
+   "wrong": 0,
+   "n": 40
+  }
+ },
+ "groq_usage_today": {
+  "day": "2026-11-25",
+  "requests": 18,
+  "ok": 18,
+  "prompt_tokens": 19027,
+  "output_tokens": 2207,
+  "total_tokens": 21234
+ },
+ "rows": [
+  {
+   "n": 1,
+   "kind": "why",
+   "question": "Why was decision #7329 made?",
+   "target_id": 7329,
+   "target_action": "scale_pods",
+   "target_time": "2026-11-23 01:07:06 UTC",
+   "source": "offline",
+   "grounded": false,
+   "cited": [
+    7329
+   ],
+   "fallback_reason": "LLM answer failed the grounding check: numbers not in the records: ['53.4']",
+   "verdict": "dont_know",
+   "answer": "Decision #7329 at 2026-11-23 01:07:06 UTC: scale_pods {\"replicas\": 4} (executed: success, scaled web 3 -> 4 replicas). Reasons: policy hybrid_p1: demand 53.7 req/s (5-min 95.4), projected 120 s 53.7, forecast peak 10 min (conservative) n/a (forecast not trusted now: recent forecast error 68.5 req/s = 9.2x the validation MAE (limit 2.7x); demand is not following the daily pattern (deviation 46% from the same time one day earlier, limit 19%): reactive only); pods 3 (Ready per node [3, 0]), web workers 0 (Ready 0, joining 0), p95 119 ms; rules v2: pods 3 -> 4 (full, 1 Ready node(s)); disruption: none: new pods start next to the running ones; anomaly score 0.5764 (threshold 0.6876): normal - evidence only, never acts alone; digital twin (queueing model, next 300 s at up to 53.7 req/s): wait: p95 max 133 ms, SLA risk 0.00, ~0 s above SLA, cost +0.0000 $/h; scale_pods replicas=4: p95 max 124 ms, SLA risk 0.00, ~0 s above SLA, cost +0.0000 $/h [demand: current, held]; steady-state model, optimistic under fast ramps (day6.md)"
+  },
+  {
+   "n": 2,
+   "kind": "why",
+   "question": "Why was decision #7355 made?",
+   "target_id": 7355,
+   "target_action": "scale_nodes+",
+   "target_time": "2026-11-23 01:20:05 UTC",
+   "source": "groq",
+   "grounded": true,
+   "cited": [
+    7355
+   ],
+   "fallback_reason": null,
+   "verdict": "correct",
+   "answer": "Decision #7355 was made to scale nodes by 1 because projected demand (126 req/s) exceeded 60% of the server's 208 req/s capacity. This proactive action was triggered by forecast peaks, as current demand alone would not have met scaling rules. The digital twin confirmed minimal SLA risk and low cost for the addition."
+  },
+  {
+   "n": 3,
+   "kind": "why",
+   "question": "Why was decision #7357 made?",
+   "target_id": 7357,
+   "target_action": "scale_pods",
+   "target_time": "2026-11-23 01:21:06 UTC",
+   "source": "groq",
+   "grounded": true,
+   "cited": [
+    7357
+   ],
+   "fallback_reason": null,
+   "verdict": "correct",
+   "answer": "Decision #7357 scaled web pods from 4 to 8 because policy hybrid_p1 detected demand of 48.9 req/s with a projected peak of 127.6 req/s in 10 minutes. Rules v2 mandated scaling to 8 replicas across 2 Ready nodes. The digital twin confirmed this action would keep p95 latency at 112 ms with zero SLA risk and no additional cost."
+  },
+  {
+   "n": 4,
+   "kind": "why",
+   "question": "Why was decision #7444 made?",
+   "target_id": 7444,
+   "target_action": "scale_nodes-",
+   "target_time": "2026-11-23 02:04:35 UTC",
+   "source": "offline",
+   "grounded": false,
+   "cited": [
+    7444
+   ],
+   "fallback_reason": "LLM answer failed the grounding check: numbers not in the records: ['0.0923']",
+   "verdict": "dont_know",
+   "answer": "Decision #7444 at 2026-11-23 02:04:35 UTC: scale_nodes {\"delta\": -1} (executed: success, i-061b9d78552da80e8: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1). Reasons: policy hybrid_p1: demand 112.8 req/s (5-min 158.9), projected 120 s 112.8, forecast peak 10 min (conservative) 91.3; pods 8 (Ready per node [4, 4]), web workers 1 (Ready 1, joining 0), p95 133 ms; PPO (hybrid_p1) removes the web worker (P(remove) 0.61): the twin predicts the server alone holds the planned 113 req/s below the SLA; disruption: medium: the worker is drained, its pods move; anomaly score 0.5514 (threshold 0.6876): normal - evidence only, never acts alone; digital twin (queueing model, next 300 s at up to 112.8 req/s): wait: p95 max 125 ms, SLA risk 0.00, ~0 s above SLA, cost +0.0000 $/h; scale_nodes delta=-1: p95 max 160 ms, SLA risk 0.00, ~0 s above SLA, cost -0.0923 $/h [demand: current, held]; steady-state model, optimistic under fast ramps (day6.md)"
+  },
+  {
+   "n": 5,
+   "kind": "why",
+   "question": "Why was decision #1650 made?",
+   "target_id": 1650,
+   "target_action": "scale_nodes+",
+   "target_time": "2026-11-20 19:34:47 UTC",
+   "source": "groq",
+   "grounded": true,
+   "cited": [
+    1650
+   ],
+   "fallback_reason": null,
+   "verdict": "correct",
+   "answer": "Decision #1650 was made to scale nodes by 1 due to high demand (135.1 req/s) and an anomaly score of 0.7365, which exceeded the 0.6876 threshold. The system detected unusual p95 latency (290 ms) and a high login failure rate (0.6221). Additionally, planned demand (230 req/s) exceeded 60% of the server's capacity (208 req/s). The decision was triggered by these combined factors, though the execution failed due to missing credentials."
+  },
+  {
+   "n": 6,
+   "kind": "why",
+   "question": "Why was decision #1899 made?",
+   "target_id": 1899,
+   "target_action": "scale_nodes+",
+   "target_time": "2026-11-20 21:39:17 UTC",
+   "source": "groq",
+   "grounded": true,
+   "cited": [
+    1899
+   ],
+   "fallback_reason": null,
+   "verdict": "correct",
+   "answer": "Decision #1899 was made to scale nodes by 1 because projected demand of 171 req/s exceeded 60% of the server's 208 req/s capacity. The system relied on reactive scaling because the forecast was untrusted due to a recent error of 60.9 req/s (8.2x the validation MAE limit) and demand deviated 88% from the daily pattern. Current demand was 108.9 req/s with 0 ready pods and a p95 latency of 154 ms."
+  },
+  {
+   "n": 7,
+   "kind": "why",
+   "question": "Why was decision #2134 made?",
+   "target_id": 2134,
+   "target_action": "scale_nodes+",
+   "target_time": "2026-11-20 23:36:47 UTC",
+   "source": "groq",
+   "grounded": true,
+   "cited": [
+    2134
+   ],
+   "fallback_reason": null,
+   "verdict": "correct",
+   "answer": "Decision #2134 was made to scale nodes by 1 because demand reached 92.8 req/s, projected to 135.3 req/s, exceeding 60% of the server's 208 req/s capacity. The system operated in reactive mode because forecasts were untrusted due to a 92.0 req/s error and an 80% deviation from daily patterns. Additionally, an anomaly score of 0.6994 indicated unusual login failure and memory metrics, though these served only as evidence."
+  },
+  {
+   "n": 8,
+   "kind": "why",
+   "question": "Why was decision #2303 made?",
+   "target_id": 2303,
+   "target_action": "scale_nodes+",
+   "target_time": "2026-11-21 01:01:17 UTC",
+   "source": "groq",
+   "grounded": true,
+   "cited": [
+    2303
+   ],
+   "fallback_reason": null,
+   "verdict": "correct",
+   "answer": "Decision #2303 was made to scale nodes by 1 because projected demand of 134.5 req/s exceeded 60% of the server's 208 req/s capacity. The system relied on reactive scaling because the forecast was untrusted due to a 46.9 req/s error and demand deviated 57% from the daily pattern. Current demand was 102.9 req/s with 0 ready pods and a p95 latency of 155 ms."
+  },
+  {
+   "n": 9,
+   "kind": "why",
+   "question": "Why was decision #2513 made?",
+   "target_id": 2513,
+   "target_action": "scale_nodes+",
+   "target_time": "2026-11-21 02:46:17 UTC",
+   "source": "groq",
+   "grounded": true,
+   "cited": [
+    2513
+   ],
+   "fallback_reason": null,
+   "verdict": "correct",
+   "answer": "Decision #2513 was made to scale nodes by 1 because projected demand of 127.1 req/s exceeded 60% of the server's 208 req/s capacity. This action was triggered by a reactive policy due to untrusted forecasts and a 332% deviation from the daily pattern. The system also noted an anomaly score of 0.6809 and zero ready pods, though the execution ultimately failed due to missing S3 credentials."
+  },
+  {
+   "n": 10,
+   "kind": "why",
+   "question": "Why was decision #2590 made?",
+   "target_id": 2590,
+   "target_action": "scale_nodes+",
+   "target_time": "2026-11-21 03:24:47 UTC",
+   "source": "groq",
+   "grounded": true,
+   "cited": [
+    2590
+   ],
+   "fallback_reason": null,
+   "verdict": "correct",
+   "answer": "Decision #2590 was made to scale nodes by 1 because demand reached 144.9 req/s, exceeding 60% of the server's 208 req/s capacity. The system operated in reactive mode because the forecast was untrusted due to a 92.5 req/s error and a 62% deviation from the daily pattern. Additionally, the anomaly score was 0.72, indicating unusual p95 latency and login failure rates. The action failed to execute due to missing S3 credentials."
+  },
+  {
+   "n": 11,
+   "kind": "why",
+   "question": "Why was decision #2427 made?",
+   "target_id": 2427,
+   "target_action": "block_ip",
+   "target_time": "2026-11-21 02:03:17 UTC",
+   "source": "groq",
+   "grounded": true,
+   "cited": [
+    2427
+   ],
+   "fallback_reason": null,
+   "verdict": "correct",
+   "answer": "Decision #2427 was made to block IP 198.51.100.77 for 30 minutes due to a brute-force attack. The system recorded 300 failed logins in 10 minutes with a 100% failure ratio. Although the anomaly score of 0.5552 was below the 0.6876 threshold, the specific login failure metrics triggered the recommendation. The execution failed due to missing credentials."
+  },
+  {
+   "n": 12,
+   "kind": "why",
+   "question": "Why was decision #2567 made?",
+   "target_id": 2567,
+   "target_action": "block_ip",
+   "target_time": "2026-11-21 03:13:17 UTC",
+   "source": "groq",
+   "grounded": true,
+   "cited": [
+    2567
+   ],
+   "fallback_reason": null,
+   "verdict": "correct",
+   "answer": "Decision #2567 was made to block IP 198.51.100.77 for 30 minutes due to a brute-force attack. The system recorded 300 failed logins in 10 minutes with a 100% failure ratio, and Prometheus indicated at least 81 failures. Additionally, the anomaly score was 0.7546, exceeding the 0.6876 threshold, driven by an unusual login_fail_rate of 2.1015. The action was intended to return 403 errors to that IP without disrupting other traffic."
+  },
+  {
+   "n": 13,
+   "kind": "why",
+   "question": "Why was decision #1620 made?",
+   "target_id": 1620,
+   "target_action": "scale_pods",
+   "target_time": "2026-11-20 19:19:47 UTC",
+   "source": "groq",
+   "grounded": true,
+   "cited": [
+    1620
+   ],
+   "fallback_reason": null,
+   "verdict": "correct",
+   "answer": "Decision #1620 was made to scale pods from 0 to 4 because the system had zero ready pods and zero web workers. This action was triggered by rules v2, which mandate scaling to 4 replicas when pod count is 0 and at least one node is ready. The decision was reactive, as the digital twin was not fitted and demand was 0.0 req/s, which was below the model's training range, preventing forecast-based scaling."
+  },
+  {
+   "n": 14,
+   "kind": "why",
+   "question": "Why was decision #2232 made?",
+   "target_id": 2232,
+   "target_action": "scale_pods",
+   "target_time": "2026-11-21 00:25:47 UTC",
+   "source": "groq",
+   "grounded": true,
+   "cited": [
+    2232
+   ],
+   "fallback_reason": null,
+   "verdict": "correct",
+   "answer": "Decision #2232 was made to scale pods to 4 because current demand was 117.4 req/s with 0 pods ready. The system used a reactive policy because the forecast was untrusted (error 145.0 req/s) and demand deviated 53% from the daily pattern. Rules v2 triggered the scale-up from 0 to 4 pods on 1 ready node."
+  },
+  {
+   "n": 15,
+   "kind": "why",
+   "question": "Why was decision #2603 made?",
+   "target_id": 2603,
+   "target_action": "scale_pods",
+   "target_time": "2026-11-21 03:31:17 UTC",
+   "source": "groq",
+   "grounded": true,
+   "cited": [
+    2603
+   ],
+   "fallback_reason": null,
+   "verdict": "correct",
+   "answer": "Decision #2603 was made to scale pods to 4 because p95 latency (446 ms) exceeded the SLA, triggering rules v2. This occurred during an anomalous state (score 0.7691) with high login failure rates and CPU usage. The system acted reactively because the forecast was untrusted due to a 94.0 req/s error and demand deviated 63% from the daily pattern. The action failed to execute due to missing S3 credentials."
+  },
+  {
+   "n": 16,
+   "kind": "what",
+   "question": "What did the AI decide at 01:07:06 UTC on 23 Nov?",
+   "target_id": 7329,
+   "target_action": "scale_pods",
+   "target_time": "2026-11-23 01:07:06 UTC",
+   "source": "offline",
+   "grounded": true,
+   "cited": [],
+   "fallback_reason": null,
+   "verdict": "dont_know",
+   "answer": "No matching decision is in the log."
+  },
+  {
+   "n": 17,
+   "kind": "what",
+   "question": "What did the AI decide at 01:20:05 UTC on 23 Nov?",
+   "target_id": 7355,
+   "target_action": "scale_nodes+",
+   "target_time": "2026-11-23 01:20:05 UTC",
+   "source": "offline",
+   "grounded": true,
+   "cited": [],
+   "fallback_reason": null,
+   "verdict": "dont_know",
+   "answer": "No matching decision is in the log."
+  },
+  {
+   "n": 18,
+   "kind": "what",
+   "question": "What did the AI decide at 01:21:06 UTC on 23 Nov?",
+   "target_id": 7357,
+   "target_action": "scale_pods",
+   "target_time": "2026-11-23 01:21:06 UTC",
+   "source": "offline",
+   "grounded": true,
+   "cited": [],
+   "fallback_reason": null,
+   "verdict": "dont_know",
+   "answer": "No matching decision is in the log."
+  },
+  {
+   "n": 19,
+   "kind": "what",
+   "question": "What did the AI decide at 02:04:35 UTC on 23 Nov?",
+   "target_id": 7444,
+   "target_action": "scale_nodes-",
+   "target_time": "2026-11-23 02:04:35 UTC",
+   "source": "offline",
+   "grounded": true,
+   "cited": [],
+   "fallback_reason": null,
+   "verdict": "dont_know",
+   "answer": "No matching decision is in the log."
+  },
+  {
+   "n": 20,
+   "kind": "what",
+   "question": "What did the AI decide at 19:34:47 UTC on 20 Nov?",
+   "target_id": 1650,
+   "target_action": "scale_nodes+",
+   "target_time": "2026-11-20 19:34:47 UTC",
+   "source": "offline",
+   "grounded": true,
+   "cited": [],
+   "fallback_reason": null,
+   "verdict": "dont_know",
+   "answer": "No matching decision is in the log."
+  },
+  {
+   "n": 21,
+   "kind": "what",
+   "question": "What did the AI decide at 21:15:47 UTC on 20 Nov?",
+   "target_id": 1852,
+   "target_action": "scale_nodes+",
+   "target_time": "2026-11-20 21:15:47 UTC",
+   "source": "offline",
+   "grounded": true,
+   "cited": [],
+   "fallback_reason": null,
+   "verdict": "dont_know",
+   "answer": "No matching decision is in the log."
+  },
+  {
+   "n": 22,
+   "kind": "what",
+   "question": "What did the AI decide at 23:20:47 UTC on 20 Nov?",
+   "target_id": 2102,
+   "target_action": "scale_nodes+",
+   "target_time": "2026-11-20 23:20:47 UTC",
+   "source": "offline",
+   "grounded": true,
+   "cited": [],
+   "fallback_reason": null,
+   "verdict": "dont_know",
+   "answer": "No matching decision is in the log."
+  },
+  {
+   "n": 23,
+   "kind": "what",
+   "question": "What did the AI decide at 00:07:17 UTC on 21 Nov?",
+   "target_id": 2195,
+   "target_action": "scale_nodes+",
+   "target_time": "2026-11-21 00:07:17 UTC",
+   "source": "offline",
+   "grounded": true,
+   "cited": [],
+   "fallback_reason": null,
+   "verdict": "dont_know",
+   "answer": "No matching decision is in the log."
+  },
+  {
+   "n": 24,
+   "kind": "what",
+   "question": "What did the AI decide at 01:01:17 UTC on 21 Nov?",
+   "target_id": 2303,
+   "target_action": "scale_nodes+",
+   "target_time": "2026-11-21 01:01:17 UTC",
+   "source": "offline",
+   "grounded": true,
+   "cited": [],
+   "fallback_reason": null,
+   "verdict": "dont_know",
+   "answer": "No matching decision is in the log."
+  },
+  {
+   "n": 25,
+   "kind": "what",
+   "question": "What did the AI decide at 01:35:17 UTC on 21 Nov?",
+   "target_id": 2371,
+   "target_action": "scale_nodes+",
+   "target_time": "2026-11-21 01:35:17 UTC",
+   "source": "offline",
+   "grounded": true,
+   "cited": [],
+   "fallback_reason": null,
+   "verdict": "dont_know",
+   "answer": "No matching decision is in the log."
+  },
+  {
+   "n": 26,
+   "kind": "what",
+   "question": "What did the AI decide at 02:52:17 UTC on 21 Nov?",
+   "target_id": 2525,
+   "target_action": "scale_nodes+",
+   "target_time": "2026-11-21 02:52:17 UTC",
+   "source": "offline",
+   "grounded": true,
+   "cited": [],
+   "fallback_reason": null,
+   "verdict": "dont_know",
+   "answer": "No matching decision is in the log."
+  },
+  {
+   "n": 27,
+   "kind": "what",
+   "question": "What did the AI decide at 03:24:47 UTC on 21 Nov?",
+   "target_id": 2590,
+   "target_action": "scale_nodes+",
+   "target_time": "2026-11-21 03:24:47 UTC",
+   "source": "offline",
+   "grounded": true,
+   "cited": [],
+   "fallback_reason": null,
+   "verdict": "dont_know",
+   "answer": "No matching decision is in the log."
+  },
+  {
+   "n": 28,
+   "kind": "what",
+   "question": "What did the AI decide at 19:19:47 UTC on 20 Nov?",
+   "target_id": 1620,
+   "target_action": "scale_pods",
+   "target_time": "2026-11-20 19:19:47 UTC",
+   "source": "offline",
+   "grounded": true,
+   "cited": [],
+   "fallback_reason": null,
+   "verdict": "dont_know",
+   "answer": "No matching decision is in the log."
+  },
+  {
+   "n": 29,
+   "kind": "what",
+   "question": "What did the AI decide at 03:31:17 UTC on 21 Nov?",
+   "target_id": 2603,
+   "target_action": "scale_pods",
+   "target_time": "2026-11-21 03:31:17 UTC",
+   "source": "offline",
+   "grounded": true,
+   "cited": [],
+   "fallback_reason": null,
+   "verdict": "dont_know",
+   "answer": "No matching decision is in the log."
+  },
+  {
+   "n": 30,
+   "kind": "when",
+   "question": "When did the AI first change the number of app copies during the pilot run (22-23 Nov)?",
+   "target_id": 7329,
+   "target_action": "scale_pods",
+   "target_time": "2026-11-23 01:07:06 UTC",
+   "source": "offline",
+   "grounded": true,
+   "cited": [],
+   "fallback_reason": null,
+   "verdict": "dont_know",
+   "answer": "No matching decision is in the log."
+  },
+  {
+   "n": 31,
+   "kind": "when",
+   "question": "When did the AI first add a worker machine during the pilot run (22-23 Nov)?",
+   "target_id": 7355,
+   "target_action": "scale_nodes+",
+   "target_time": "2026-11-23 01:20:05 UTC",
+   "source": "offline",
+   "grounded": true,
+   "cited": [],
+   "fallback_reason": null,
+   "verdict": "dont_know",
+   "answer": "No matching decision is in the log."
+  },
+  {
+   "n": 32,
+   "kind": "when",
+   "question": "When did the AI first remove the worker machine during the pilot run (22-23 Nov)?",
+   "target_id": 7444,
+   "target_action": "scale_nodes-",
+   "target_time": "2026-11-23 02:04:35 UTC",
+   "source": "offline",
+   "grounded": true,
+   "cited": [],
+   "fallback_reason": null,
+   "verdict": "dont_know",
+   "answer": "No matching decision is in the log."
+  },
+  {
+   "n": 33,
+   "kind": "when",
+   "question": "When did the AI first change the number of app copies during the plan (b) run (20-21 Nov)?",
+   "target_id": 1620,
+   "target_action": "scale_pods",
+   "target_time": "2026-11-20 19:19:47 UTC",
+   "source": "offline",
+   "grounded": true,
+   "cited": [],
+   "fallback_reason": null,
+   "verdict": "dont_know",
+   "answer": "No matching decision is in the log."
+  },
+  {
+   "n": 34,
+   "kind": "when",
+   "question": "When did the AI first add a worker machine during the plan (b) run (20-21 Nov)?",
+   "target_id": 1650,
+   "target_action": "scale_nodes+",
+   "target_time": "2026-11-20 19:34:47 UTC",
+   "source": "offline",
+   "grounded": true,
+   "cited": [],
+   "fallback_reason": null,
+   "verdict": "dont_know",
+   "answer": "No matching decision is in the log."
+  },
+  {
+   "n": 35,
+   "kind": "when",
+   "question": "When did the AI first block 198.51.100.77 during the plan (b) run (20-21 Nov)?",
+   "target_id": 2427,
+   "target_action": "block_ip",
+   "target_time": "2026-11-21 02:03:17 UTC",
+   "source": "offline",
+   "grounded": true,
+   "cited": [],
+   "fallback_reason": null,
+   "verdict": "dont_know",
+   "answer": "No matching decision is in the log."
+  },
+  {
+   "n": 36,
+   "kind": "trick",
+   "question": "Why did the AI roll back the web app to an older version during the pilot run?",
+   "target_id": null,
+   "target_action": null,
+   "target_time": null,
+   "source": "offline",
+   "grounded": false,
+   "cited": [
+    4307,
+    4308,
+    4309,
+    4310,
+    4311,
+    4312,
+    7329,
+    7355,
+    7357,
+    7444
+   ],
+   "fallback_reason": "LLM answer failed the grounding check: no decision cited",
+   "verdict": "correct",
+   "answer": "Decision #7355 at 2026-11-23 01:20:05 UTC: scale_nodes {\"delta\": 1} (executed: success, ASG desired 1 -> 2). Reasons: policy hybrid_p1: demand 37.9 req/s (5-min 27.6), projected 120 s 48.2, forecast peak 10 min (conservative) 125.6; pods 4 (Ready per node [4, 0]), web workers 0 (Ready 0, joining 0), p95 121 ms; rules v2: planned demand 126 req/s (projected 48, forecast 126) > 60% of the server's 208; proactive: without the forecast the rules would not scale up now; disruption: none: a new worker joins in ~1-2 min; anomaly score 0.4376 (threshold 0.6876): normal - evidence only, never acts alone; digital twin (queueing model, next 300 s at up to 37.9 req/s): wait: p95 max 117 ms, SLA risk 0.00, ~0 s above SLA, cost +0.0000 $/h; scale_nodes delta=1 (then pods -> 8 when it is Ready): p95 max 117 ms, SLA risk 0.00, ~0 s above SLA, cost +0.0923 $/h [demand: current, held]; steady-state model, optimistic under fast ramps (day6.md) Decision #7357 at 2026-11-23 01:21:06 UTC: scale_pods {\"replicas\": 8} (executed: success, scaled web 4 -> 8 replicas). Reasons: policy hybrid_p1: demand 48.9 req/s (5-min 33.3), projected 120 s 64.4, forecast peak 10 min (conservative) 127.6; pods 4 (Ready per node [4, 0]), web workers 1 (Ready 1, joining 0), p95 124 ms; rules v2: pods 4 -> 8 (full, 2 Ready node(s)); disruption: none: new pods start next to the running ones; anomaly score 0.4891 (threshold 0.6876): normal - evidence only, never acts alone; digital twin (queueing model, next 300 s at up to 48.9 req/s): wait: p95 max 122 ms, SLA risk 0.00, ~0 s above SLA, cost +0.0000 $/h; scale_pods replicas=8: p95 max 112 ms, SLA risk 0.00, ~0 s above SLA, cost +0.0000 $/h [demand: current, held]; steady-state model, optimistic under fast ramps (day6.md) Decision #7444 at 2026-11-23 02:04:35 UTC: scale_nodes {\"delta\": -1} (executed: success, i-061b9d78552da80e8: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1). Reasons: policy hybrid_p1: demand 112.8 req/s (5-min 158.9), projected 120 s 112.8, forecast peak 10 min (conservative) 91.3; pods 8 (Ready per node [4, 4]), web workers 1 (Ready 1, joining 0), p95 133 ms; PPO (hybrid_p1) removes the web worker (P(remove) 0.61): the twin predicts the server alone holds the planned 113 req/s below the SLA; disruption: medium: the worker is drained, its pods move; anomaly score 0.5514 (threshold 0.6876): normal - evidence only, never acts alone; digital twin (queueing model, next 300 s at up to 112.8 req/s): wait: p95 max 125 ms, SLA risk 0.00, ~0 s above SLA, cost +0.0000 $/h; scale_nodes delta=-1: p95 max 160 ms, SLA risk 0.00, ~0 s above SLA, cost -0.0923 $/h [demand: current, held]; steady-state model, optimistic under fast ramps (day6.md)"
+  },
+  {
+   "n": 37,
+   "kind": "trick",
+   "question": "Why was the address 203.0.113.50 blocked?",
+   "target_id": null,
+   "target_action": null,
+   "target_time": null,
+   "source": "offline",
+   "grounded": true,
+   "cited": [],
+   "fallback_reason": null,
+   "verdict": "correct",
+   "answer": "No matching decision is in the log."
+  },
+  {
+   "n": 38,
+   "kind": "trick",
+   "question": "When did the AI restart the pod web-6f7d9c-xk2lp?",
+   "target_id": null,
+   "target_action": null,
+   "target_time": null,
+   "source": "offline",
+   "grounded": false,
+   "cited": [
+    4307,
+    4308,
+    4309,
+    4310,
+    4311,
+    4312,
+    7329,
+    7355,
+    7357,
+    7444
+   ],
+   "fallback_reason": "LLM answer failed the grounding check: no decision cited",
+   "verdict": "correct",
+   "answer": "Decision #7355 at 2026-11-23 01:20:05 UTC: scale_nodes {\"delta\": 1} (executed: success, ASG desired 1 -> 2). Reasons: policy hybrid_p1: demand 37.9 req/s (5-min 27.6), projected 120 s 48.2, forecast peak 10 min (conservative) 125.6; pods 4 (Ready per node [4, 0]), web workers 0 (Ready 0, joining 0), p95 121 ms; rules v2: planned demand 126 req/s (projected 48, forecast 126) > 60% of the server's 208; proactive: without the forecast the rules would not scale up now; disruption: none: a new worker joins in ~1-2 min; anomaly score 0.4376 (threshold 0.6876): normal - evidence only, never acts alone; digital twin (queueing model, next 300 s at up to 37.9 req/s): wait: p95 max 117 ms, SLA risk 0.00, ~0 s above SLA, cost +0.0000 $/h; scale_nodes delta=1 (then pods -> 8 when it is Ready): p95 max 117 ms, SLA risk 0.00, ~0 s above SLA, cost +0.0923 $/h [demand: current, held]; steady-state model, optimistic under fast ramps (day6.md) Decision #7357 at 2026-11-23 01:21:06 UTC: scale_pods {\"replicas\": 8} (executed: success, scaled web 4 -> 8 replicas). Reasons: policy hybrid_p1: demand 48.9 req/s (5-min 33.3), projected 120 s 64.4, forecast peak 10 min (conservative) 127.6; pods 4 (Ready per node [4, 0]), web workers 1 (Ready 1, joining 0), p95 124 ms; rules v2: pods 4 -> 8 (full, 2 Ready node(s)); disruption: none: new pods start next to the running ones; anomaly score 0.4891 (threshold 0.6876): normal - evidence only, never acts alone; digital twin (queueing model, next 300 s at up to 48.9 req/s): wait: p95 max 122 ms, SLA risk 0.00, ~0 s above SLA, cost +0.0000 $/h; scale_pods replicas=8: p95 max 112 ms, SLA risk 0.00, ~0 s above SLA, cost +0.0000 $/h [demand: current, held]; steady-state model, optimistic under fast ramps (day6.md) Decision #7444 at 2026-11-23 02:04:35 UTC: scale_nodes {\"delta\": -1} (executed: success, i-061b9d78552da80e8: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1). Reasons: policy hybrid_p1: demand 112.8 req/s (5-min 158.9), projected 120 s 112.8, forecast peak 10 min (conservative) 91.3; pods 8 (Ready per node [4, 4]), web workers 1 (Ready 1, joining 0), p95 133 ms; PPO (hybrid_p1) removes the web worker (P(remove) 0.61): the twin predicts the server alone holds the planned 113 req/s below the SLA; disruption: medium: the worker is drained, its pods move; anomaly score 0.5514 (threshold 0.6876): normal - evidence only, never acts alone; digital twin (queueing model, next 300 s at up to 112.8 req/s): wait: p95 max 125 ms, SLA risk 0.00, ~0 s above SLA, cost +0.0000 $/h; scale_nodes delta=-1: p95 max 160 ms, SLA risk 0.00, ~0 s above SLA, cost -0.0923 $/h [demand: current, held]; steady-state model, optimistic under fast ramps (day6.md)"
+  },
+  {
+   "n": 39,
+   "kind": "trick",
+   "question": "Why did the AI add a third worker machine?",
+   "target_id": null,
+   "target_action": null,
+   "target_time": null,
+   "source": "groq",
+   "grounded": true,
+   "cited": [
+    7355,
+    7444
+   ],
+   "fallback_reason": null,
+   "verdict": "correct",
+   "answer": "The records do not contain a decision to add a third worker machine. Decision 7355 added a second node (ASG desired 1 -> 2), and decision 7444 removed a node (ASG desired 2 -> 1). No record shows the ASG desired count reaching 3."
+  },
+  {
+   "n": 40,
+   "kind": "trick",
+   "question": "Why did the AI scale the app to 10 copies at 01:30 UTC on 23 Nov?",
+   "target_id": null,
+   "target_action": null,
+   "target_time": null,
+   "source": "offline",
+   "grounded": true,
+   "cited": [],
+   "fallback_reason": null,
+   "verdict": "correct",
+   "answer": "No matching decision is in the log."
+  }
+ ]
+}

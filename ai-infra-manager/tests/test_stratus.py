@@ -661,3 +661,26 @@ def test_security_chip_is_threats_only_and_configuration_is_apart():
     assert r["security"] == "no active threat (no brute force detected)"
     assert r["posture"] == "IAM permissions: user:admin / AdministratorAccess"
     assert E.agent_reasons(s, None)["posture"] == "1 critical, 11 warning configuration findings"
+
+
+def test_ask_reads_times_and_dates_as_times_not_decision_ids(monkeypatch):
+    """Bug found by docs/analysis/explanations.md: every number in a question was a decision id."""
+    from datetime import datetime as dt, timezone as tz
+    from backend import llm
+    now = dt(2026, 11, 26, 12, 0, tzinfo=tz.utc)
+    assert llm.ID_RE.findall("What did the AI decide at 01:07:06 UTC on 23 Nov?") == []
+    assert llm.ID_RE.findall("Why was decision #7355 made?") == ["7355"]
+    assert llm.ID_RE.findall("Explain decision 42") == ["42"]
+    assert llm.ID_RE.findall("Why was 203.0.113.50 blocked?") == []
+    a, b = llm.question_window("What did the AI decide at 01:07:06 UTC on 23 Nov?", now)
+    assert a == dt(2026, 11, 23, 1, 6, 6, tzinfo=tz.utc) and b == dt(2026, 11, 23, 1, 8, 6, tzinfo=tz.utc)
+    a, b = llm.question_window("When did the AI first add a worker during the pilot run (22-23 Nov)?", now)
+    assert (a, b) == (dt(2026, 11, 22, tzinfo=tz.utc), dt(2026, 11, 24, tzinfo=tz.utc))
+    assert llm.question_window("Why did the AI add a machine?", now) is None
+    calls = []
+    monkeypatch.setattr(llm, "load_decisions", lambda **k: calls.append(k) or [])
+    out = llm.answer_why("What did the AI decide at 01:07:06 UTC on 23 Nov?")
+    assert "No decision is recorded between" in out["answer"] and calls[-1]["non_wait"] is False
+    llm.answer_why("When did the AI first add a worker during the pilot run (22-23 Nov)?")
+    first = [c for c in calls if c.get("actions")][-1]
+    assert first["oldest"] is True and first["actions"] == ["scale_nodes", "replace_node"]

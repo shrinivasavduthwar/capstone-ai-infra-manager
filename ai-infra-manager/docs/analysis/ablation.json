@@ -1,0 +1,129 @@
+{
+ "note": "SIMULATION (digital twin), not measurements",
+ "generated": "2026-11-25T21:11:24+00:00",
+ "episodes": [
+  "night4_day1",
+  "night4_day2",
+  "night4_day3",
+  "night4_day4",
+  "night4_day5",
+  "night4_day6",
+  "night4_day7",
+  "night4_day8",
+  "night4_day9",
+  "night4_day10",
+  "pilot1_D"
+ ],
+ "aggregate": {
+  "k1.0_full": {
+   "episodes": 11,
+   "sla_violation_s_sum": 720,
+   "p95_max_ms": 580,
+   "p95_median_ms_median": 134.0,
+   "worker_hours_mean": 0.74,
+   "worker_usd_sum": 0.7514,
+   "pod_changes_mean": 3.09,
+   "node_changes_mean": 2.55,
+   "worker_add_min_mean": 19.0
+  },
+  "k1.0_no_forecast": {
+   "episodes": 11,
+   "sla_violation_s_sum": 720,
+   "p95_max_ms": 580,
+   "p95_median_ms_median": 132.0,
+   "worker_hours_mean": 1.015,
+   "worker_usd_sum": 1.0296,
+   "pod_changes_mean": 2.0,
+   "node_changes_mean": 1.0,
+   "worker_add_min_mean": 19.1
+  },
+  "k1.0_no_twin": {
+   "episodes": 11,
+   "sla_violation_s_sum": 720,
+   "p95_max_ms": 580,
+   "p95_median_ms_median": 134.0,
+   "worker_hours_mean": 0.74,
+   "worker_usd_sum": 0.7514,
+   "pod_changes_mean": 3.09,
+   "node_changes_mean": 2.55,
+   "worker_add_min_mean": 19.0
+  },
+  "k1.0_rules_scaledown": {
+   "episodes": 11,
+   "sla_violation_s_sum": 720,
+   "p95_max_ms": 580,
+   "p95_median_ms_median": 134.0,
+   "worker_hours_mean": 0.845,
+   "worker_usd_sum": 0.8582,
+   "pod_changes_mean": 3.27,
+   "node_changes_mean": 2.82,
+   "worker_add_min_mean": 19.0
+  },
+  "k1.0_no_lead_fix": {
+   "episodes": 11,
+   "sla_violation_s_sum": 720,
+   "p95_max_ms": 580,
+   "p95_median_ms_median": 130.0,
+   "worker_hours_mean": 0.903,
+   "worker_usd_sum": 0.9166,
+   "pod_changes_mean": 3.55,
+   "node_changes_mean": 2.55,
+   "worker_add_min_mean": 13.5
+  },
+  "k0.8_full": {
+   "episodes": 11,
+   "sla_violation_s_sum": 840,
+   "p95_max_ms": 580,
+   "p95_median_ms_median": 145.0,
+   "worker_hours_mean": 0.74,
+   "worker_usd_sum": 0.7514,
+   "pod_changes_mean": 3.09,
+   "node_changes_mean": 2.55,
+   "worker_add_min_mean": 19.0
+  },
+  "k0.8_no_forecast": {
+   "episodes": 11,
+   "sla_violation_s_sum": 840,
+   "p95_max_ms": 580,
+   "p95_median_ms_median": 141.0,
+   "worker_hours_mean": 1.015,
+   "worker_usd_sum": 1.0296,
+   "pod_changes_mean": 2.0,
+   "node_changes_mean": 1.0,
+   "worker_add_min_mean": 19.1
+  },
+  "k0.8_no_twin": {
+   "episodes": 11,
+   "sla_violation_s_sum": 840,
+   "p95_max_ms": 580,
+   "p95_median_ms_median": 145.0,
+   "worker_hours_mean": 0.74,
+   "worker_usd_sum": 0.7514,
+   "pod_changes_mean": 3.09,
+   "node_changes_mean": 2.55,
+   "worker_add_min_mean": 19.0
+  },
+  "k0.8_rules_scaledown": {
+   "episodes": 11,
+   "sla_violation_s_sum": 840,
+   "p95_max_ms": 580,
+   "p95_median_ms_median": 145.0,
+   "worker_hours_mean": 0.845,
+   "worker_usd_sum": 0.8582,
+   "pod_changes_mean": 3.27,
+   "node_changes_mean": 2.82,
+   "worker_add_min_mean": 19.0
+  },
+  "k0.8_no_lead_fix": {
+   "episodes": 11,
+   "sla_violation_s_sum": 840,
+   "p95_max_ms": 580,
+   "p95_median_ms_median": 139.0,
+   "worker_hours_mean": 0.903,
+   "worker_usd_sum": 0.9166,
+   "pod_changes_mean": 3.55,
+   "node_changes_mean": 2.55,
+   "worker_add_min_mean": 13.5
+  }
+ }
+}
