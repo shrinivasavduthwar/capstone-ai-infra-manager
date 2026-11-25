@@ -1,0 +1,7 @@
+pair,metric,window,n,mean_diff,sd,ci95,per_repeat
+a-b,sla_violation_s,D,1,45.0,,,"{""pilot_pilot1"": 45}"
+c-b,sla_violation_s,D,2,0.0,0.0,"[0.0, 0.0]","{""pilot_pilot1"": 0, ""pilot_valtest"": 0}"
+a-b,p95_max_ms,D,1,262.0,,,"{""pilot_pilot1"": 262.0}"
+c-b,p95_max_ms,D,2,26.5,29.5571,"[5.6, 47.4]","{""pilot_pilot1"": 47.4, ""pilot_valtest"": 5.6}"
+a-b,web_worker_hours,D,1,0.013,,,"{""pilot_pilot1"": 0.013}"
+c-b,web_worker_hours,D,2,0.0355,0.0502,"[0.0, 0.071]","{""pilot_pilot1"": 0.071, ""pilot_valtest"": 0.0}"

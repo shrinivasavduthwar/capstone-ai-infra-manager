@@ -4,7 +4,7 @@
 
 Every figure is built only from a file that exists; a missing input is listed in index.md, never invented.
   measured      pilot1 (pilot_pilot1/pilot_report.json), the validation run (pilot_val1), the final runs
-                (pilot_final*/pilot_report.json: mean +- sd per method once they exist), the capacity test (capacity.csv),
+                (pilot_final*/final_stats.json from experiments.final_stats: mean +- sd, paired differences with bootstrap CIs, fault recovery), the capacity test (capacity.csv),
                 fault detection (docs/analysis/faults.json), explanation quality (docs/analysis/explanations.json)
   SIMULATION    the twin: candidates (candidates_offline.json) and the ablation (docs/analysis/ablation.json)
   test set      forecasters (docs/analysis/forecasters.csv, Night 3 test days)
@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import csv
 import json
-import statistics
 import sys
 from pathlib import Path
 
@@ -77,34 +76,97 @@ def methods_figure(name: str, rep: dict, window: str, note: str):
     save(fig, name, rows, note)
 
 
+PANELS = [("sla_violation_s", "SLA seconds over target", "s", "{:.0f}"), ("p95_max_ms", "p95 max", "ms", "{:.0f}"),
+          ("web_worker_hours", "Web-worker hours", "h", "{:.3f}"), ("pod_changes", "Pod changes", "count", "{:.1f}")]
+
+
+def stats_figures(st: dict, prefix: str, window: str, label: str):
+    """From experiments/final_stats output: per-method mean +- sd (error bars = sd; values listed in the CSV with the
+    bootstrap CI), paired differences vs HPA + ASG with 95 % bootstrap CI error bars, fault recovery Ours vs plain."""
+    pm = st["per_method"].get(window) or {}
+    order = [m for m in ("a", "b", "c") if m in pm]
+    if order:
+        rows = []
+        for m in order:
+            r = {"method": m, "label": LABEL.get(m, m), "candidates": "+".join(pm[m]["candidates"]), "window": window}
+            for k, *_ in PANELS + [("web_worker_usd",), ("p95_median_ms",)]:
+                v = pm[m][k]
+                r.update({f"{k}_n": v["n"], f"{k}_mean": v["mean"], f"{k}_sd": v["sd"],
+                          f"{k}_ci95": v["ci95"], f"{k}_values": json.dumps(v["values"])})
+            rows.append(r)
+        fig, ax = plt.subplots(1, 4, figsize=(13, 3.4))
+        names, cols = [r["label"] for r in rows], [COL.get(r["method"], "#999") for r in rows]
+        for i, (k, t, u, f) in enumerate(PANELS):
+            bars(ax[i], names, [r[f"{k}_mean"] for r in rows], cols, t, u, f, err=[r[f"{k}_sd"] or 0 for r in rows])
+        n = max(r["sla_violation_s_n"] for r in rows)
+        note = f"{label}: mean +- sd (n <= {n} per method), {window.replace('_', ' + ')} (measured)"
+        fig.suptitle(note, fontsize=10)
+        save(fig, f"{prefix}_methods", rows, note)
+    pv = st["paired_vs_b"].get(window) or {}
+    if pv:
+        rows = []
+        fig, ax = plt.subplots(1, 3, figsize=(11, 3.4))
+        for i, (k, t, u, f) in enumerate(PANELS[:3]):
+            names, vals, lo, hi, cols = [], [], [], [], []
+            for pair, ks in pv.items():
+                v = ks[k]
+                names.append(f"{LABEL.get(pair.split('-')[0])} - HPA+ASG")
+                vals.append(v["mean"] or 0)
+                ci = v["ci95"] or [v["mean"] or 0, v["mean"] or 0]
+                lo.append((v["mean"] or 0) - ci[0])
+                hi.append(ci[1] - (v["mean"] or 0))
+                cols.append(COL.get(pair.split("-")[0], "#999"))
+                rows.append({"pair": pair, "metric": k, "window": window, "n": v["n"], "mean_diff": v["mean"],
+                             "sd": v["sd"], "ci95": v["ci95"], "per_repeat": json.dumps(v["values"])})
+            ax[i].bar(range(len(names)), vals, color=cols, yerr=[lo, hi], capsize=4)
+            ax[i].axhline(0, color="black", lw=0.8)
+            ax[i].set_xticks(range(len(names)), names, rotation=15, ha="right", fontsize=8)
+            ax[i].set_title(f"{t}: paired difference", fontsize=10)
+            ax[i].set_ylabel(u, fontsize=9)
+        note = f"{label}: method - HPA+ASG per repeat (same trace), mean with 95 % bootstrap CI"
+        fig.suptitle(note, fontsize=10)
+        save(fig, f"{prefix}_paired", rows, note)
+    fl = st.get("faults") or {}
+    if fl:
+        faults_ = sorted({r["fault"] for r in fl.values()})
+        rows = sorted(fl.values(), key=lambda r: (r["fault"], r["condition"]))
+        fig, ax = plt.subplots(figsize=(8, 3.4))
+        for j, cond in enumerate(("ours", "plain")):
+            xs, ys, hatch = [], [], []
+            for i, f_ in enumerate(faults_):
+                r = next((r for r in rows if r["fault"] == f_ and r["condition"] == cond), None)
+                if not r or "ttr_s" not in r:
+                    continue
+                xs.append(i + (j - 0.5) * 0.38)
+                ys.append(r["ttr_s"] if r["ttr_s"] is not None else 600)
+                hatch.append(r["ttr_s"] is None)
+            b = ax.bar(xs, ys, width=0.36, color="#DD8452" if cond == "ours" else "#4C72B0",
+                       label="Ours" if cond == "ours" else "plain Kubernetes")
+            for bar_, h, y in zip(b, hatch, ys):
+                if h:
+                    bar_.set_hatch("//")
+                ax.text(bar_.get_x() + bar_.get_width() / 2, y, ">600" if h else f"{y:.0f}", ha="center", va="bottom", fontsize=8)
+        ax.set_xticks(range(len(faults_)), faults_, fontsize=9)
+        ax.set_ylabel("time to recover (s)", fontsize=9)
+        ax.legend(fontsize=8)
+        note = f"{label}: fault recovery, Ours vs plain Kubernetes (hatched = not recovered within 600 s)"
+        ax.set_title(note, fontsize=10)
+        save(fig, f"{prefix}_faults", rows, note)
+
+
 def finals():
-    runs = sorted(p.parent.name for p in RES.glob("pilot_final*/pilot_report.json"))
-    if not runs:
-        missing.append(("final_runs", "no experiments/results/pilot_final*/pilot_report.json yet (final runs on 11-27)"))
-        return
-    per: dict[str, list[dict]] = {}
-    for r in runs:
-        rep = json.loads((RES / r / "pilot_report.json").read_text())
-        for m, v in rep["methods"].items():
-            per.setdefault(m, []).append(v.get("D_tail") or v)
-    rows = []
-    for m, vs in per.items():
-        def ms(k, sub=None):
-            xs = [(v["actions"][k] if sub else v[k]) for v in vs]
-            return statistics.mean(xs), (statistics.stdev(xs) if len(xs) > 1 else 0.0)
-        r = {"method": m, "label": LABEL.get(m, m), "repeats": len(vs)}
-        for k in ("sla_violation_s", "p95_median_ms", "p95_max_ms", "web_worker_hours", "web_worker_usd"):
-            r[f"{k}_mean"], r[f"{k}_sd"] = [round(x, 4) for x in ms(k)]
-        r["pod_changes_mean"], r["pod_changes_sd"] = [round(x, 2) for x in ms("pod_changes", True)]
-        rows.append(r)
-    fig, ax = plt.subplots(1, 4, figsize=(13, 3.4))
-    names, cols = [r["label"] for r in rows], [COL.get(r["method"], "#999") for r in rows]
-    for i, (k, t, u, f) in enumerate([("sla_violation_s", "SLA seconds over target", "s", "{:.0f}"), ("p95_max_ms", "p95 max", "ms", "{:.0f}"),
-                                      ("web_worker_hours", "Web-worker hours", "h", "{:.3f}"), ("pod_changes", "Pod changes", "count", "{:.1f}")]):
-        bars(ax[i], names, [r[f"{k}_mean"] for r in rows], cols, t, u, f, err=[r[f"{k}_sd"] for r in rows])
-    note = f"Final runs: mean +- sd over {max(r['repeats'] for r in rows)} repeats, D + 20-min tail (measured)"
-    fig.suptitle(note, fontsize=10)
-    save(fig, "final_runs", rows, note)
+    """Final runs: experiments/results/pilot_final*/final_stats.json (experiments.final_stats after the report)."""
+    paths = sorted(RES.glob("pilot_final*/final_stats.json"))
+    if not paths:
+        missing.append(("final_methods / final_paired / final_faults",
+                        "no experiments/results/pilot_final*/final_stats.json yet (final runs on 11-27)"))
+    for p in paths:
+        stats_figures(json.loads(p.read_text()), "final" if p.parent.name == "pilot_final" else p.parent.name,
+                      "D_tail", "Final runs")
+    test = AN / "final_stats_test_pilot1_valtest.json"
+    if test.exists():                       # the statistics' own test on the pilot data (NOT final results)
+        stats_figures(json.loads(test.read_text()), "stats_test_pilot1_valtest", "D",
+                      "TEST of the statistics on pilot1 + valtest (not final results)")
 
 
 def capacity():

@@ -43,6 +43,13 @@ def agent_actions(a, frm, to):
 
 
 def main(d):
+    out = build(d)
+    finish(Path(d), out)
+    return out
+
+
+def build(d) -> dict:
+    """The report in memory (no file written): per run entry, D and (if present) D + tail, + agent actions."""
     d = Path(d)
     s = pd.read_csv(d / "planb_samples.csv")
     evs = [json.loads(l) for l in open(d / "planb_events.jsonl")]
@@ -57,7 +64,11 @@ def main(d):
         xt = s[(s.get("method") == m) & (s.get("phase").isin(["D", "tail"]))]
         if (xt["phase"] == "tail").any():                   # final protocol: primary window = D + 20-min tail
             out["methods"][m]["D_tail"] = window_metrics(xt, evs, usd)
-    finish(d, out)
+    db = d / "db_actions.csv"
+    if db.exists():
+        a = pd.read_csv(db)
+        for v in out["methods"].values():
+            v["agent_actions"] = agent_actions(a, v["from"], v["to"])
     return out
 
 
@@ -91,11 +102,6 @@ def window_metrics(x, evs, usd) -> dict:
 
 
 def finish(d, out):
-    db = d / "db_actions.csv"
-    if db.exists():
-        a = pd.read_csv(db)
-        for m, v in out["methods"].items():
-            v["agent_actions"] = agent_actions(a, v["from"], v["to"])
     (d / "pilot_report.json").write_text(json.dumps(out, indent=1, default=str))
     print(f"{'method':8}{'SLA s':>8}{'p95 med':>9}{'p95 max':>9}{'rps':>7}{'worker h':>10}{'USD':>8}{'pods':>8}{'pod chg':>9}{'node chg':>10}")
     rows = [(m, v) for m, v in out["methods"].items()] + [(f"{m}+tail", v["D_tail"]) for m, v in out["methods"].items() if "D_tail" in v]

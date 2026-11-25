@@ -139,6 +139,28 @@ Produced now: `pilot1`, `capacity`, `candidates_twin` (SIMULATION), `ablation` (
 
 Waiting for data:
 - `validation_val1`, once `pilot_finish.sh collect` and `report` have run for val1;
-- `final_runs`, from the `pilot_final*` reports: mean ± sd per method, with error bars.
+- `final_methods`, `final_paired` and `final_faults`, from `experiments/results/pilot_final/final_stats.json` (see
+  section 6).
 
 Needs `requirements-dev.txt` (matplotlib 3.10.0, laptop only).
+
+## 6. Statistics of the final results - `experiments/final_stats.py`
+
+`python -m experiments.final_stats experiments/results/pilot_final` writes `final_stats.json` and `.csv` into the run
+directory. It uses the same metric code as the per-run report (`pilot_report.build`).
+
+What it computes:
+- **Per method and window** (D + tail is primary, D is also given): every repeat's value, the mean, the sample sd and a
+  95 % bootstrap CI of the mean (B = 10000, fixed seed). With n = 3 the bootstrap CI lies within [min, max]. It
+  describes spread; it is not a significance test, and the protocol makes no significance claim with n = 3.
+- **Paired differences vs HPA + ASG.** For each repeat (same trace), method − b; then the mean, sd and bootstrap CI.
+- **Fault recovery, Ours vs plain Kubernetes.** For each fault: the time to recover (or "> 600 s"), and over START to
+  START + 600 s the SLA seconds, the unavailable pod-seconds and the mean 5xx/s.
+- **Excluded runs:** those with a failed start-state check, or excluded by the operator under the checklist rules.
+
+**Test on pilot1 + valtest** (`final_stats_test_pilot1_valtest.json`, figures `stats_test_pilot1_valtest_*`). This
+checks the mechanics only; these are not results.
+- One repeat each. The D + tail window exists only in valtest. Ours groups pilot1's c with valtest's c1b.
+- pilot1's SLA seconds equal its stored report.
+- Its worker-hours are ~0.017 h lower than the stored `pilot_report.json`. The stored file predates the 11-25
+  correction that does not charge the W worker still listed for ~1 min at D start.

@@ -1,0 +1,934 @@
+{
+ "runs": [
+  "pilot_pilot1",
+  "pilot_valtest"
+ ],
+ "excluded": {},
+ "bootstrap": {
+  "B": 10000,
+  "seed": 0,
+  "ci": "95 % percentile, mean"
+ },
+ "per_method": {
+  "D_tail": {
+   "b": {
+    "candidates": [
+     "b"
+    ],
+    "sla_violation_s": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 0
+     },
+     "mean": 0.0,
+     "sd": null,
+     "ci95": null
+    },
+    "sla_violation_s_excl_first120": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 0
+     },
+     "mean": 0.0,
+     "sd": null,
+     "ci95": null
+    },
+    "p95_median_ms": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 114.7
+     },
+     "mean": 114.7,
+     "sd": null,
+     "ci95": null
+    },
+    "p95_max_ms": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 122.9
+     },
+     "mean": 122.9,
+     "sd": null,
+     "ci95": null
+    },
+    "web_worker_hours": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 0.0
+     },
+     "mean": 0.0,
+     "sd": null,
+     "ci95": null
+    },
+    "web_worker_usd": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 0.0
+     },
+     "mean": 0.0,
+     "sd": null,
+     "ci95": null
+    },
+    "pod_changes": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 3
+     },
+     "mean": 3.0,
+     "sd": null,
+     "ci95": null
+    },
+    "worker_changes": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 0
+     },
+     "mean": 0.0,
+     "sd": null,
+     "ci95": null
+    },
+    "served_rps_mean": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 28.1
+     },
+     "mean": 28.1,
+     "sd": null,
+     "ci95": null
+    }
+   },
+   "c": {
+    "candidates": [
+     "c1b"
+    ],
+    "sla_violation_s": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 0
+     },
+     "mean": 0.0,
+     "sd": null,
+     "ci95": null
+    },
+    "sla_violation_s_excl_first120": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 0
+     },
+     "mean": 0.0,
+     "sd": null,
+     "ci95": null
+    },
+    "p95_median_ms": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 110.8
+     },
+     "mean": 110.8,
+     "sd": null,
+     "ci95": null
+    },
+    "p95_max_ms": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 128.5
+     },
+     "mean": 128.5,
+     "sd": null,
+     "ci95": null
+    },
+    "web_worker_hours": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 0.0
+     },
+     "mean": 0.0,
+     "sd": null,
+     "ci95": null
+    },
+    "web_worker_usd": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 0.0
+     },
+     "mean": 0.0,
+     "sd": null,
+     "ci95": null
+    },
+    "pod_changes": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 1
+     },
+     "mean": 1.0,
+     "sd": null,
+     "ci95": null
+    },
+    "worker_changes": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 1
+     },
+     "mean": 1.0,
+     "sd": null,
+     "ci95": null
+    },
+    "served_rps_mean": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 27.5
+     },
+     "mean": 27.5,
+     "sd": null,
+     "ci95": null
+    }
+   }
+  },
+  "D": {
+   "a": {
+    "candidates": [
+     "a"
+    ],
+    "sla_violation_s": {
+     "n": 1,
+     "values": {
+      "pilot_pilot1": 45
+     },
+     "mean": 45.0,
+     "sd": null,
+     "ci95": null
+    },
+    "sla_violation_s_excl_first120": {
+     "n": 1,
+     "values": {
+      "pilot_pilot1": 0
+     },
+     "mean": 0.0,
+     "sd": null,
+     "ci95": null
+    },
+    "p95_median_ms": {
+     "n": 1,
+     "values": {
+      "pilot_pilot1": 121.3
+     },
+     "mean": 121.3,
+     "sd": null,
+     "ci95": null
+    },
+    "p95_max_ms": {
+     "n": 1,
+     "values": {
+      "pilot_pilot1": 455.7
+     },
+     "mean": 455.7,
+     "sd": null,
+     "ci95": null
+    },
+    "web_worker_hours": {
+     "n": 1,
+     "values": {
+      "pilot_pilot1": 0.692
+     },
+     "mean": 0.692,
+     "sd": null,
+     "ci95": null
+    },
+    "web_worker_usd": {
+     "n": 1,
+     "values": {
+      "pilot_pilot1": 0.0638
+     },
+     "mean": 0.0638,
+     "sd": null,
+     "ci95": null
+    },
+    "pod_changes": {
+     "n": 1,
+     "values": {
+      "pilot_pilot1": 8
+     },
+     "mean": 8.0,
+     "sd": null,
+     "ci95": null
+    },
+    "worker_changes": {
+     "n": 1,
+     "values": {
+      "pilot_pilot1": 2
+     },
+     "mean": 2.0,
+     "sd": null,
+     "ci95": null
+    },
+    "served_rps_mean": {
+     "n": 1,
+     "values": {
+      "pilot_pilot1": 123.2
+     },
+     "mean": 123.2,
+     "sd": null,
+     "ci95": null
+    }
+   },
+   "b": {
+    "candidates": [
+     "b"
+    ],
+    "sla_violation_s": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 0,
+      "pilot_valtest": 0
+     },
+     "mean": 0.0,
+     "sd": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    },
+    "sla_violation_s_excl_first120": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 0,
+      "pilot_valtest": 0
+     },
+     "mean": 0.0,
+     "sd": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    },
+    "p95_median_ms": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 123.3,
+      "pilot_valtest": 113.3
+     },
+     "mean": 118.3,
+     "sd": 7.0711,
+     "ci95": [
+      113.3,
+      123.3
+     ]
+    },
+    "p95_max_ms": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 193.7,
+      "pilot_valtest": 122.9
+     },
+     "mean": 158.3,
+     "sd": 50.0632,
+     "ci95": [
+      122.9,
+      193.7
+     ]
+    },
+    "web_worker_hours": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 0.679,
+      "pilot_valtest": 0.0
+     },
+     "mean": 0.3395,
+     "sd": 0.4801,
+     "ci95": [
+      0.0,
+      0.679
+     ]
+    },
+    "web_worker_usd": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 0.0627,
+      "pilot_valtest": 0.0
+     },
+     "mean": 0.0314,
+     "sd": 0.0443,
+     "ci95": [
+      0.0,
+      0.0627
+     ]
+    },
+    "pod_changes": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 8,
+      "pilot_valtest": 1
+     },
+     "mean": 4.5,
+     "sd": 4.9497,
+     "ci95": [
+      1.0,
+      8.0
+     ]
+    },
+    "worker_changes": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 2,
+      "pilot_valtest": 0
+     },
+     "mean": 1.0,
+     "sd": 1.4142,
+     "ci95": [
+      0.0,
+      2.0
+     ]
+    },
+    "served_rps_mean": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 123.1,
+      "pilot_valtest": 24.9
+     },
+     "mean": 74.0,
+     "sd": 69.4379,
+     "ci95": [
+      24.9,
+      123.1
+     ]
+    }
+   },
+   "c": {
+    "candidates": [
+     "c",
+     "c1b"
+    ],
+    "sla_violation_s": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 0,
+      "pilot_valtest": 0
+     },
+     "mean": 0.0,
+     "sd": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    },
+    "sla_violation_s_excl_first120": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 0,
+      "pilot_valtest": 0
+     },
+     "mean": 0.0,
+     "sd": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    },
+    "p95_median_ms": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 133.3,
+      "pilot_valtest": 109.2
+     },
+     "mean": 121.25,
+     "sd": 17.0413,
+     "ci95": [
+      109.2,
+      133.3
+     ]
+    },
+    "p95_max_ms": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 241.1,
+      "pilot_valtest": 128.5
+     },
+     "mean": 184.8,
+     "sd": 79.6202,
+     "ci95": [
+      128.5,
+      241.1
+     ]
+    },
+    "web_worker_hours": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 0.75,
+      "pilot_valtest": 0.0
+     },
+     "mean": 0.375,
+     "sd": 0.5303,
+     "ci95": [
+      0.0,
+      0.75
+     ]
+    },
+    "web_worker_usd": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 0.0692,
+      "pilot_valtest": 0.0
+     },
+     "mean": 0.0346,
+     "sd": 0.0489,
+     "ci95": [
+      0.0,
+      0.0692
+     ]
+    },
+    "pod_changes": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 3,
+      "pilot_valtest": 1
+     },
+     "mean": 2.0,
+     "sd": 1.4142,
+     "ci95": [
+      1.0,
+      3.0
+     ]
+    },
+    "worker_changes": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 3,
+      "pilot_valtest": 1
+     },
+     "mean": 2.0,
+     "sd": 1.4142,
+     "ci95": [
+      1.0,
+      3.0
+     ]
+    },
+    "served_rps_mean": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 123.1,
+      "pilot_valtest": 23.9
+     },
+     "mean": 73.5,
+     "sd": 70.145,
+     "ci95": [
+      23.9,
+      123.1
+     ]
+    }
+   }
+  }
+ },
+ "paired_vs_b": {
+  "D_tail": {
+   "c-b": {
+    "sla_violation_s": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 0
+     },
+     "mean": 0.0,
+     "sd": null,
+     "ci95": null
+    },
+    "sla_violation_s_excl_first120": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 0
+     },
+     "mean": 0.0,
+     "sd": null,
+     "ci95": null
+    },
+    "p95_median_ms": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": -3.9
+     },
+     "mean": -3.9,
+     "sd": null,
+     "ci95": null
+    },
+    "p95_max_ms": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 5.6
+     },
+     "mean": 5.6,
+     "sd": null,
+     "ci95": null
+    },
+    "web_worker_hours": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 0.0
+     },
+     "mean": 0.0,
+     "sd": null,
+     "ci95": null
+    },
+    "web_worker_usd": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 0.0
+     },
+     "mean": 0.0,
+     "sd": null,
+     "ci95": null
+    },
+    "pod_changes": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": -2
+     },
+     "mean": -2.0,
+     "sd": null,
+     "ci95": null
+    },
+    "worker_changes": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": 1
+     },
+     "mean": 1.0,
+     "sd": null,
+     "ci95": null
+    },
+    "served_rps_mean": {
+     "n": 1,
+     "values": {
+      "pilot_valtest": -0.6
+     },
+     "mean": -0.6,
+     "sd": null,
+     "ci95": null
+    }
+   }
+  },
+  "D": {
+   "a-b": {
+    "sla_violation_s": {
+     "n": 1,
+     "values": {
+      "pilot_pilot1": 45
+     },
+     "mean": 45.0,
+     "sd": null,
+     "ci95": null
+    },
+    "sla_violation_s_excl_first120": {
+     "n": 1,
+     "values": {
+      "pilot_pilot1": 0
+     },
+     "mean": 0.0,
+     "sd": null,
+     "ci95": null
+    },
+    "p95_median_ms": {
+     "n": 1,
+     "values": {
+      "pilot_pilot1": -2.0
+     },
+     "mean": -2.0,
+     "sd": null,
+     "ci95": null
+    },
+    "p95_max_ms": {
+     "n": 1,
+     "values": {
+      "pilot_pilot1": 262.0
+     },
+     "mean": 262.0,
+     "sd": null,
+     "ci95": null
+    },
+    "web_worker_hours": {
+     "n": 1,
+     "values": {
+      "pilot_pilot1": 0.013
+     },
+     "mean": 0.013,
+     "sd": null,
+     "ci95": null
+    },
+    "web_worker_usd": {
+     "n": 1,
+     "values": {
+      "pilot_pilot1": 0.0011
+     },
+     "mean": 0.0011,
+     "sd": null,
+     "ci95": null
+    },
+    "pod_changes": {
+     "n": 1,
+     "values": {
+      "pilot_pilot1": 0
+     },
+     "mean": 0.0,
+     "sd": null,
+     "ci95": null
+    },
+    "worker_changes": {
+     "n": 1,
+     "values": {
+      "pilot_pilot1": 0
+     },
+     "mean": 0.0,
+     "sd": null,
+     "ci95": null
+    },
+    "served_rps_mean": {
+     "n": 1,
+     "values": {
+      "pilot_pilot1": 0.1
+     },
+     "mean": 0.1,
+     "sd": null,
+     "ci95": null
+    }
+   },
+   "c-b": {
+    "sla_violation_s": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 0,
+      "pilot_valtest": 0
+     },
+     "mean": 0.0,
+     "sd": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    },
+    "sla_violation_s_excl_first120": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 0,
+      "pilot_valtest": 0
+     },
+     "mean": 0.0,
+     "sd": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ]
+    },
+    "p95_median_ms": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 10.0,
+      "pilot_valtest": -4.1
+     },
+     "mean": 2.95,
+     "sd": 9.9702,
+     "ci95": [
+      -4.1,
+      10.0
+     ]
+    },
+    "p95_max_ms": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 47.4,
+      "pilot_valtest": 5.6
+     },
+     "mean": 26.5,
+     "sd": 29.5571,
+     "ci95": [
+      5.6,
+      47.4
+     ]
+    },
+    "web_worker_hours": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 0.071,
+      "pilot_valtest": 0.0
+     },
+     "mean": 0.0355,
+     "sd": 0.0502,
+     "ci95": [
+      0.0,
+      0.071
+     ]
+    },
+    "web_worker_usd": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 0.0065,
+      "pilot_valtest": 0.0
+     },
+     "mean": 0.0032,
+     "sd": 0.0046,
+     "ci95": [
+      0.0,
+      0.0065
+     ]
+    },
+    "pod_changes": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": -5,
+      "pilot_valtest": 0
+     },
+     "mean": -2.5,
+     "sd": 3.5355,
+     "ci95": [
+      -5.0,
+      0.0
+     ]
+    },
+    "worker_changes": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 1,
+      "pilot_valtest": 1
+     },
+     "mean": 1.0,
+     "sd": 0.0,
+     "ci95": [
+      1.0,
+      1.0
+     ]
+    },
+    "served_rps_mean": {
+     "n": 2,
+     "values": {
+      "pilot_pilot1": 0.0,
+      "pilot_valtest": -1.0
+     },
+     "mean": -0.5,
+     "sd": 0.7071,
+     "ci95": [
+      -1.0,
+      0.0
+     ]
+    }
+   }
+  }
+ },
+ "faults": {},
+ "rows": [
+  {
+   "run": "pilot_pilot1",
+   "entry": "a",
+   "method": "a",
+   "candidate": "a",
+   "repeat": "pilot_pilot1",
+   "window": "D",
+   "sla_violation_s": 45,
+   "sla_violation_s_excl_first120": 0,
+   "p95_median_ms": 121.3,
+   "p95_max_ms": 455.7,
+   "web_worker_hours": 0.692,
+   "web_worker_usd": 0.0638,
+   "pod_changes": 8,
+   "worker_changes": 2,
+   "served_rps_mean": 123.2
+  },
+  {
+   "run": "pilot_pilot1",
+   "entry": "b",
+   "method": "b",
+   "candidate": "b",
+   "repeat": "pilot_pilot1",
+   "window": "D",
+   "sla_violation_s": 0,
+   "sla_violation_s_excl_first120": 0,
+   "p95_median_ms": 123.3,
+   "p95_max_ms": 193.7,
+   "web_worker_hours": 0.679,
+   "web_worker_usd": 0.0627,
+   "pod_changes": 8,
+   "worker_changes": 2,
+   "served_rps_mean": 123.1
+  },
+  {
+   "run": "pilot_pilot1",
+   "entry": "c",
+   "method": "c",
+   "candidate": "c",
+   "repeat": "pilot_pilot1",
+   "window": "D",
+   "sla_violation_s": 0,
+   "sla_violation_s_excl_first120": 0,
+   "p95_median_ms": 133.3,
+   "p95_max_ms": 241.1,
+   "web_worker_hours": 0.75,
+   "web_worker_usd": 0.0692,
+   "pod_changes": 3,
+   "worker_changes": 3,
+   "served_rps_mean": 123.1
+  },
+  {
+   "run": "pilot_valtest",
+   "entry": "b",
+   "method": "b",
+   "candidate": "b",
+   "repeat": "pilot_valtest",
+   "window": "D_tail",
+   "sla_violation_s": 0,
+   "sla_violation_s_excl_first120": 0,
+   "p95_median_ms": 114.7,
+   "p95_max_ms": 122.9,
+   "web_worker_hours": 0.0,
+   "web_worker_usd": 0.0,
+   "pod_changes": 3,
+   "worker_changes": 0,
+   "served_rps_mean": 28.1
+  },
+  {
+   "run": "pilot_valtest",
+   "entry": "b",
+   "method": "b",
+   "candidate": "b",
+   "repeat": "pilot_valtest",
+   "window": "D",
+   "sla_violation_s": 0,
+   "sla_violation_s_excl_first120": 0,
+   "p95_median_ms": 113.3,
+   "p95_max_ms": 122.9,
+   "web_worker_hours": 0.0,
+   "web_worker_usd": 0.0,
+   "pod_changes": 1,
+   "worker_changes": 0,
+   "served_rps_mean": 24.9
+  },
+  {
+   "run": "pilot_valtest",
+   "entry": "c1b",
+   "method": "c",
+   "candidate": "c1b",
+   "repeat": "pilot_valtest",
+   "window": "D_tail",
+   "sla_violation_s": 0,
+   "sla_violation_s_excl_first120": 0,
+   "p95_median_ms": 110.8,
+   "p95_max_ms": 128.5,
+   "web_worker_hours": 0.0,
+   "web_worker_usd": 0.0,
+   "pod_changes": 1,
+   "worker_changes": 1,
+   "served_rps_mean": 27.5
+  },
+  {
+   "run": "pilot_valtest",
+   "entry": "c1b",
+   "method": "c",
+   "candidate": "c1b",
+   "repeat": "pilot_valtest",
+   "window": "D",
+   "sla_violation_s": 0,
+   "sla_violation_s_excl_first120": 0,
+   "p95_median_ms": 109.2,
+   "p95_max_ms": 128.5,
+   "web_worker_hours": 0.0,
+   "web_worker_usd": 0.0,
+   "pod_changes": 1,
+   "worker_changes": 1,
+   "served_rps_mean": 23.9
+  }
+ ]
+}

@@ -5,6 +5,8 @@ Measured unless the title says SIMULATION. Each PNG has a CSV with the plotted n
 | figure | source |
 |---|---|
 | `pilot1.png` / `pilot1.csv` | Pilot1 (1 repeat): measured hour D |
+| `stats_test_pilot1_valtest_methods.png` / `stats_test_pilot1_valtest_methods.csv` | TEST of the statistics on pilot1 + valtest (not final results): mean +- sd (n <= 2 per method), D (measured) |
+| `stats_test_pilot1_valtest_paired.png` / `stats_test_pilot1_valtest_paired.csv` | TEST of the statistics on pilot1 + valtest (not final results): method - HPA+ASG per repeat (same trace), mean with 95 % bootstrap CI |
 | `capacity.png` / `capacity.csv` | Measured capacity (capacity.csv) |
 | `candidates_twin.png` / `candidates_twin.csv` | SIMULATION: candidates in the twin |
 | `ablation.png` / `ablation.csv` | SIMULATION: ablation |
@@ -15,4 +17,4 @@ Measured unless the title says SIMULATION. Each PNG has a CSV with the plotted n
 Not produced (input missing):
 
 - validation_val1: experiments/results/pilot_val1/pilot_report.json not yet collected
-- final_runs: no experiments/results/pilot_final*/pilot_report.json yet (final runs on 11-27)
+- final_methods / final_paired / final_faults: no experiments/results/pilot_final*/final_stats.json yet (final runs on 11-27)
