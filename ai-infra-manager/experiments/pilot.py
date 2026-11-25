@@ -294,7 +294,9 @@ def run():
                 spec = k8s().AppsV1Api().read_namespaced_deployment_scale("web", "demo").spec.replicas
             except Exception:
                 spec = None
-            ev(event="start_state", method=m, web_replicas=spec, web_workers=len(planb.web_worker_ids()[0]))
+            g = extra_sample("D")                     # ASG desired / listed (a terminating W worker stays listed ~1 min)
+            ev(event="start_state", method=m, web_replicas=spec, web_workers_listed=len(planb.web_worker_ids()[0]),
+               asg_desired=g.get("asg_desired"), asg_instances=g.get("asg_instances"))
             # ---- switch the method on ----
             stop_thr = threading.Event()
             if k_ == "a":

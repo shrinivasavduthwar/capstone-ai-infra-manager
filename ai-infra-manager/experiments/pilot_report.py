@@ -63,7 +63,15 @@ def main(d):
 
 def window_metrics(x, evs, usd) -> dict:
     """SLA seconds, p95, worker time / cost, pod and worker changes over the samples x (one method, one window)."""
-    web_workers = (x["asg_instances"].fillna(1) - 1).clip(lower=0)
+    inst = x["asg_instances"].fillna(1).copy()
+    # The W -> D boundary removal belongs to the harness, not the method: while the ASG still LISTS the terminating
+    # W worker at the start of D (instances > desired, ~1 min), count the desired number (final protocol section 5,
+    # fixed 2026-11-25 before validation; b without W has no such instance). Later lags are the method's own.
+    if "asg_desired" in x and len(x):
+        des = x["asg_desired"].astype(float)
+        lead = (inst > des).cumprod().astype(bool)          # only the leading run of samples
+        inst = inst.where(~lead, des)
+    web_workers = (inst - 1).clip(lower=0)
     spec = x["replicas_spec"].ffill()
     acts = {"pod_changes": int((spec.diff().fillna(0) != 0).sum()),
             "pods_max": int(spec.max()), "pods_min": int(spec.min()),

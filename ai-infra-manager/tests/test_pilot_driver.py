@@ -94,3 +94,17 @@ def test_selection_missing_candidate_is_not_eligible():
     from experiments.final_select import select
     r = select(rep(b=(0, 0.07, 200), c0=(0, 0.071, 240), c1=(0, 0.062, 245)))         # c1b did not complete
     assert r["choice"] == "c1" and r["candidates"]["c1b"] is None
+
+
+def test_report_does_not_charge_the_boundary_worker_still_listed_at_d_start():
+    import pandas as pd
+    from experiments.pilot_report import window_metrics
+    # D starts: the W worker is terminating (listed 2, desired 1) for 4 samples; later the method adds a worker
+    inst = [2, 2, 2, 2, 1, 1, 1, 2, 2, 2]
+    des = [1, 1, 1, 1, 1, 1, 2, 2, 2, 2]
+    x = pd.DataFrame({"time": [f"t{i}" for i in range(10)], "asg_instances": inst, "asg_desired": des,
+                      "replicas_spec": [3] * 10, "p95": [0.1] * 10, "rps": [50] * 10, "errors_5xx": [0] * 10})
+    m = window_metrics(x, [], 0.0923)
+    assert m["web_worker_hours"] == round(3 * 15 / 3600, 3)            # only the method's own worker (3 samples)
+    x2 = x.assign(asg_instances=[1, 1, 1, 1, 1, 1, 1, 2, 2, 2])        # b: no boundary worker -> same result
+    assert window_metrics(x2, [], 0.0923)["web_worker_hours"] == m["web_worker_hours"]

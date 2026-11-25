@@ -96,6 +96,10 @@ activities, events and `db_actions.csv`, with `experiments/pilot_report.py` once
 - **Worker cost** = web-worker hours × the Pricing-API worker price (`.cache/prices.json`: c7i-flex.large $0.08479 +
   public IPv4 $0.005 + 20 GB gp3 = $0.0923/h); **worker-hours**; **pod-hours** (spec and available); **CPU-core-hours
   requested** (web pods × 200m) and **used** (cAdvisor web containers); web-worker vCPU-hours.
+  Web-worker hours = 15 s × (ASG instances − the load generator) per sample, **except** at the start of D: while the
+  ASG still lists the W worker removed at the boundary (instances > desired, measured ~1 min in pilot1 and in the
+  11-25 test), the desired count is used. That instance belongs to the harness (b has no W, so it has none), not to
+  the method. Fixed 2026-11-25, after the short test and before any validation result (`experiments/pilot_report.py`).
 - **Pod changes** and **node changes**; the add/remove timestamps of every worker (decision time → instance start →
   first web pod Ready → removal).
 - Served vs offered req/s, Locust failures, 5xx.
