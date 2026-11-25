@@ -108,3 +108,17 @@ def test_report_does_not_charge_the_boundary_worker_still_listed_at_d_start():
     assert m["web_worker_hours"] == round(3 * 15 / 3600, 3)            # only the method's own worker (3 samples)
     x2 = x.assign(asg_instances=[1, 1, 1, 1, 1, 1, 1, 2, 2, 2])        # b: no boundary worker -> same result
     assert window_metrics(x2, [], 0.0923)["web_worker_hours"] == m["web_worker_hours"]
+
+
+@pytest.mark.parametrize("manifest", ["deploy/pilot/pilot-job.yaml", "deploy/planb/planb-job.yaml"])
+def test_teardown_account_may_evict_wherever_a_drain_meets_pods(manifest):
+    """Every apply of these manifests REPLACES the Roles' rules, so the eviction rights must live in the files
+    (pilot1 action 6560: ai-manager; valtest 2026-11-25 action 9517: loadgen; boundary drains: demo)."""
+    import yaml
+    import re
+    text = re.sub(r"\$\{\w+\}", "x", (ROOT / manifest).read_text())   # envsubst placeholders
+    docs = [d for d in yaml.safe_load_all(text) if d and d.get("kind") == "Role"
+            and d["metadata"]["name"] == "ai-manager-planb"]
+    evict = {d["metadata"]["namespace"] for d in docs
+             if any("pods/eviction" in r.get("resources", []) and "create" in r.get("verbs", []) for r in d["rules"])}
+    assert evict >= {"demo", "loadgen", "ai-manager"}
