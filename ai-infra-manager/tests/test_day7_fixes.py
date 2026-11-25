@@ -104,13 +104,13 @@ def test_a_slow_collector_does_not_hold_the_pass(env, monkeypatch):  # noqa: F81
     assert time.perf_counter() - t0 < 5 and st["timings"]["collect_detail"]["security_obs"] < 1000
     err = st["errors"]["security_obs"]
     assert "timed out after 0 s" in err and "using the result from" in err
-    assert st["security"].status == "critical"                   # the previous pass's security result is used
+    assert st["security"].findings["posture_status"] == "critical"   # the previous pass's security result is used
     st = lp.run_once()                                           # the first call is still running: not restarted
     assert "still running from an earlier pass" in st["errors"]["security_obs"]
     gate.set()
     lp._inflight["security"].result(5)
     st = lp.run_once()
-    assert "security_obs" not in st["errors"] and st["security"].status == "critical"
+    assert "security_obs" not in st["errors"] and st["security"].findings["posture_status"] == "critical"
 
 
 def test_a_failing_slow_collector_without_history_gives_no_result(env, monkeypatch):  # noqa: F811
