@@ -109,32 +109,34 @@ comparison with pilot1.
 
 ## 6. Selecting the final version of Ours (fixed BEFORE any final result)
 
-**Candidates on the validation run** (each is the same image with different settings, so freezing is only a settings
-choice):
+**Candidates on the validation run** (the same image,  or its successor, with different
+settings on the loop; freezing is only a settings choice). Decided by the user on 2026-11-25:
 
-| id | what | status on 11-25 |
+| id | loop settings | what changes |
 |---|---|---|
-| c0 | current hybrid_p1 (rules v2 + seasonal naive + PPO removal), as deployed in `shrinivas02/ai-manager:1c493e1` | exists |
-| c1 | c0 + **node-add lead-time fix**: the node-add rule looks only as far ahead as a worker needs to be Ready (measured start-up + a margin from the data; `pilot_diagnosis.md` 4.5). Pod scale-up unchanged. A config option; c0 stays exactly reproducible | implemented and tested offline on the night of 11-25 |
-| c2 | c1 + **demand-only LSTM** as the live forecaster, with its trust gate calibrated on the validation period (Night 3 val days, diagnosis 4.2) | implemented and tested offline on the night of 11-25 |
-| c1b | optional: a small change for the pilot1 spike peak (section 6 note) | only if the offline evidence supports it **and the user approves**; otherwise not run |
+| c0 | none (defaults) | the live hybrid_p1 (rules v2 + seasonal naive + twin override + PPO removal), unchanged |
+| c1 |  | the worker request uses only the next 180 s of the forecast (measured start-up 129.7 s max + one 30-s pass, rounded up); pods, scale-down and PPO features unchanged |
+| c1b | ,  | c1 + 10 app copies (instead of 8) while a worker is Ready; no change without a worker. PPO's inputs show the pod state it was trained on (4 per machine), so its removal decision is the same as c1's |
 
-Decided (2, 2026-11-25): c1 is allowed as a candidate; the candidates are exactly c0, c1, c2. Dropped: RL v3 (4.4) and
-forecast-aware scale-down + minimum node lifetime (4.3, ~0 saving on pilot1). Note for the write-up: on Night 3
-validation the demand-only LSTM had MAE 9.38 vs 7.44 for seasonal naive (diagnosis 4.2); c2 is tested anyway, and the
-rule below decides. A candidate whose code, tests and 10-min check are not ready before the validation setup is not
-run, and that is recorded in `final_selection.json`. The offline evidence for each candidate is in
-`docs/candidates_offline.md`. A candidate that the evidence says would make SLA worse is flagged there.
+Dropped: c2 (demand-only LSTM; no measurable gain over c1 in the twin, less accurate on validation: 9.38 vs 7.44 MAE),
+RL v3, forecast-aware scale-down + minimum node lifetime. Offline evidence: . No candidate
+is flagged as making SLA worse in the twin. c1b's latency benefit cannot be shown in the twin (it caps each machine at
+4 useful copies); its evidence is the measured pilot1 per-node data.
 
-**Rule** (the user's rule, made exact):
-1. Validation run = b and every candidate (c0, c1, c2), each on `validation_trace.json`, with the same run design as
-   section 2 (b without W, each candidate with W).
-2. Eligible = runs that completed, with **SLA seconds (D + tail, primary) ≤ b's SLA seconds** on the validation run.
-3. Choose the eligible candidate with the **lowest web-worker cost (D + tail)**. Ties (within one 15-s sample of worker
-   time) → fewer node changes → the lower id (c0 < c1 < c2).
-4. No eligible candidate → the one with the fewest SLA seconds, then lowest cost.
-5. Write the choice and all validation numbers to `experiments/results/final_selection.json` and commit it **before
-   the first final run starts**.
+**Selection rule (fixed 2026-11-25, before validation starts; the user's wording made exact):**
+1. Validation run = b (HPA + ASG) and the candidates c0, c1, c1b, each on  with the run design of
+   section 2 (b without W, each candidate with W), one run each, in the order b, c0, c1, c1b.
+2. Metrics over the primary window **D + 20-min tail** (section 5): SLA seconds over target (15 s x samples with
+   p95 > 300 ms), web-worker cost (worker hours x /bin/bash.0923/h, Pricing API), p95 max.
+3. **Eligible** = the candidate's run completed and its **SLA seconds <= b's SLA seconds**.
+4. Among the eligible, choose the **lowest worker cost**. **Tie-break:** if two eligible candidates are **within 3 % on
+   worker cost** (|cost_x - cost_y| <= 0.03 x the lower of the two), choose the one with the **lower p95 max**; if
+   that is equal too, the lower id (c0 < c1 < c1b). With three candidates within 3 % of the cheapest, all of them are
+   compared on p95 max.
+5. **No eligible candidate:** keep **c1** if its SLA seconds equal c0's, otherwise **c0**.
+6. Write the inputs (every number above, per run), the rule's steps and the choice to
+    and commit it **before the first final run starts**; the choice is
+   then frozen (section 7).
 
 ## 7. Freeze (evening of 2026-11-26)
 
@@ -161,10 +163,10 @@ New schedule (2026-11-25, guide meeting cancelled):
 
 | when (UTC) [IST] | what |
 |---|---|
-| night of 11-25 | implement c1 and c2 as settings (c0 reproducible), offline evidence (`docs/candidates_offline.md`), agent severity fixes (display only), tests, new image, test pull, rollout with the loop OFF (`switch none`); validation pre-flight (section 10). **Stop and wait for the user's "go"** |
+| night of 11-25 | implement c1, c2 (later dropped) and c1b as settings (c0 reproducible), offline evidence (`docs/candidates_offline.md`), agent severity fixes (display only), tests, new image, test pull, rollout with the loop OFF (`switch none`); validation pre-flight (section 10). **Stop and wait for the user's "go"** |
 | before the validation setup | **show the estimated AWS cost vs the remaining credit to the user** (section 11) and wait for the go-ahead |
 | 11-26 morning, start S (target ~11-25 23:30Z [05:00 11-26]) | validation setup (ASG 0 → 1 load generator; AWS commands shown first) |
-| S + 0:30 → S + 9:10 | validation: b (85 min), c0, c1, c2 (3 × 145 min) = 8 h 40 (+145 min if the user approves c1b) |
+| S + 0:30 → S + 9:10 | validation: b (85 min), c0, c1, c1b (3 × 145 min) = 8 h 40 |
 | S + 9:10 → S + 10:15 | collect, report, teardown (ASG 0) |
 | 11-26 evening [IST] | analyse, apply the rule (section 6), commit `final_selection.json`, freeze (section 7), set the chosen settings on the in-cluster loop, `loop_location none` |
 | 11-27 02:30Z → 03:00Z [08:00 → 08:30] | **show the cost estimate vs remaining credit again**, download the reserved days, build `final_trace.json`, final setup + pre-checks (section 10) |
@@ -231,7 +233,7 @@ server $0.10075 + $0.005 + 30 GB gp3 = $0.1095/h):
 | detailed monitoring + target-tracking alarms during a/b | not priced from the Pricing API here | check the budget after validation |
 | **total incl. the server** | | option B (chosen) ≈ $10.6 with 2 server days; **≈ $15.9 with the 4 server days of the new schedule** [E]; recomputed from a fresh budget read in the pre-flight |
 
-Validation with b + c0, c1, c2 is the same 4 runs as above (b is shorter without W, so ≤ $1.77).
+Validation with b + c0, c1, c1b is the same 4 runs as above (b is shorter without W, so ≤ $1.77).
 **Before each night, the budget is read again and this table is recomputed and shown to the user against the
 remaining credit; no run starts without their go-ahead (decision 4).**
 
@@ -255,5 +257,7 @@ teardown (9.2 h ≈ $0.85 in pilot1), which item 10.1 guards against.
 Superseded on 2026-11-25: the guide meeting was cancelled. Candidates are implemented and tested offline on the night
 of 11-25, validation runs on the morning of 11-26 (IST), the final runs on 11-27 (section 8).
 
-Open for the implementation step: c2 is read as c1 + the demand-only LSTM (cumulative, as "+" in the decision). If
-the user meant c0 + LSTM instead, only the c2 row in section 6 changes.
+Decided on 2026-11-25 (second message): drop c2; add c1b = c1 + 10 app copies while a worker is Ready; validation
+candidates b, c0, c1, c1b; the selection rule of section 6 (lowest worker cost with SLA seconds no worse than b; 3 %
+cost tie -> lower p95 max; none eligible -> c1 if it equals c0 on SLA, else c0). Validation planned for the morning of
+11-26 IST (or earlier the same night if everything is ready).

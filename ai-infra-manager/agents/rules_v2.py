@@ -36,6 +36,8 @@ class RulesV2Params:
     max_workers: int = 1
     # candidate c1: forecast window for the WORKER request only (s). None = the whole 10-min forecast (c0).
     node_fc_horizon_s: float | None = None
+    # candidate c1b: app copies while a worker is Ready (None = server_max_pods per Ready machine, c0 / c1)
+    pods_with_worker: int | None = None
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -50,8 +52,18 @@ class RulesV2:
     def server_cap(self) -> float:
         return settings.per_pod_rps * settings.server_max_pods
 
+    def room(self, nodes_ready: int) -> int:
+        """App copies the Ready machines run ("full"). c0 / c1: server_max_pods per Ready machine (as validated).
+        c1b (pods_with_worker set): while at least one worker is Ready, that many copies (capped by max_pods);
+        server only: unchanged. Measured in pilot1: the baselines' 6 copies on the server served more traffic at a
+        lower p95 than our 4 at the spike (docs/candidates_offline.md section 4)."""
+        base = settings.server_max_pods * nodes_ready
+        if self.p.pods_with_worker is not None and nodes_ready >= 2:
+            return int(min(settings.max_pods, max(base, self.p.pods_with_worker)))
+        return base
+
     def pods_target(self, o: dict, nodes_ready: int, demand: float) -> int:
-        full = settings.server_max_pods * nodes_ready
+        full = self.room(nodes_ready)
         if self.p.pods_mode == "full":
             t = full
         else:
@@ -93,7 +105,7 @@ class RulesV2:
         cool = o["in_cooldown"]
 
         # 4. safety first: SLA breached and the Ready nodes can run more pods
-        room = settings.server_max_pods * nodes_ready
+        room = self.room(nodes_ready)
         if o.get("p95") is not None and o["p95"] > settings.sla_p95_seconds and o["spec"] < room \
                 and not cool("scale_pods", {"replicas": room}):
             return "scale_pods", {"replicas": room}, f"p95 {o['p95']:.3f} s above the SLA: pods -> {room} now"

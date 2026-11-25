@@ -105,6 +105,8 @@ class ScalingPolicyV2:
         params = load_rules_params()
         if settings.node_forecast_horizon_s is not None:      # candidate c1 (None = c0, rules exactly as validated)
             params.node_fc_horizon_s = float(settings.node_forecast_horizon_s)
+        if settings.pods_with_worker is not None:              # candidate c1b (None = c0 / c1)
+            params.pods_with_worker = int(settings.pods_with_worker)
         self.rules = RulesV2(params)
         self.window: list[float] = []                       # rps_1m per pass (rules v2 scale-down window)
         self.last_down: float | None = None                  # epoch of the last scale-down we proposed
@@ -161,6 +163,13 @@ class ScalingPolicyV2:
         proj, f10 = self.planned(o)
         fc = o["forecast"] or {}
         pbn = o["pods_by_node"]
+        spec = o["spec"]
+        if self.rules.p.pods_with_worker is not None:
+            # c1b only: PPO was trained with server_max_pods per Ready machine (8 with one worker). Show it that same
+            # pod state, so the 2 extra copies (which it never saw) do not change its worker-removal decision
+            # (twin, 2026-11-25: unmasked, it kept the worker ~+0.06 h per day longer). c0 / c1 never reach here.
+            pbn = [min(n, settings.server_max_pods) for n in pbn]
+            spec = min(spec, settings.server_max_pods * (1 + o["workers_ready"]))
         cap = Nominal.capacity(pbn)
         now = o["now"].timestamp()
         pos = ((now - settings.forecast_day_origin_epoch) % settings.forecast_day_seconds) / settings.forecast_day_seconds
@@ -169,7 +178,7 @@ class ScalingPolicyV2:
             launched = datetime.fromisoformat(str(o["joining_launch"]).replace("Z", "+00:00")).timestamp()
             prog = min(2.0, max(0.0, now - launched) / 120.0)
         p95 = o["p95"] if o["p95"] is not None else 0.0
-        cool, spec = o["in_cooldown"], o["spec"]
+        cool = o["in_cooldown"]
         max_w = self.rules.p.max_workers
         flags = [float((cool("scale_pods", {"replicas": min(10, spec + 1)})) and spec < 10),
                  float((cool("scale_pods", {"replicas": max(1, spec - 1)})) and spec > 1),
@@ -182,7 +191,7 @@ class ScalingPolicyV2:
                 math.cos(2 * math.pi * pos), *flags, since_down]
 
     def full_pods(self, o: dict) -> int:
-        return min(settings.max_pods, settings.server_max_pods * (1 + o["workers_ready"]))
+        return min(settings.max_pods, self.rules.room(1 + o["workers_ready"]))
 
     # -- decision --
     def _rules_obs(self, o: dict, window: list[float], forecast="keep") -> dict:
@@ -257,7 +266,7 @@ class ScalingPolicyV2:
         if out["kind"] == "scale_down":
             self.last_down = now.timestamp()
         if out["action"] == "scale_nodes" and out["params"].get("delta") == 1:
-            out["target"] = min(settings.max_pods, settings.server_max_pods * (2 + o["workers_ready"]))
+            out["target"] = min(settings.max_pods, self.rules.room(2 + o["workers_ready"]))
         out["policy_detail"]["policy_ms"] = round((time.perf_counter() - t0) * 1000, 1)
         return out
 

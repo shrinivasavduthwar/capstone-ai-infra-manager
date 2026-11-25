@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     # request -> first web pod Ready on a new worker (129.7 s, Day 4; pilot1 78 s) + one 30-s loop pass, rounded up
     # to a whole minute. Pod targets, scale-down and the PPO features keep the 10-min forecast.
     node_forecast_horizon_s: float | None = None
+    # Candidate c1b (2026-11-25): app copies while at least one web worker is Ready (rules v2 "full" target, the SLA
+    # safety rule, the twin override). None = server_max_pods per Ready machine (c0 / c1: 8 with one worker).
+    # 10 = the guardrail maximum; with no worker nothing changes (4 on the server).
+    pods_with_worker: int | None = None
     # Live scaling policy (Day 7): hybrid_p1 = rules v2 + forecast own scale-up (+ twin safety override),
     # PPO owns worker removal (chosen on validation, confirmed on Night 4); rules_v2 = one setting away;
     # rules = the Day 4 capacity model (v1). Missing / failing PPO -> rules v2 for scale-down, said in the reasons.
