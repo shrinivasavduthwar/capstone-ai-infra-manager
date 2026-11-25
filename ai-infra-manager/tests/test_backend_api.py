@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.pool import NullPool
 
 from backend import auth, main
 from core.config import settings
@@ -16,8 +16,12 @@ NOW = datetime.now(timezone.utc)
 
 
 @pytest.fixture
-def api(monkeypatch):
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+def api(monkeypatch, tmp_path):
+    # A file database with one connection per thread (NullPool). The in-memory StaticPool shared ONE sqlite
+    # connection between the test thread and the WebSocket poll thread (asyncio.to_thread); when both used it at
+    # the same moment the poll could fail, the stream stopped and receive_json() waited forever (flaky hang, 2026-11-25).
+    engine = create_engine(f"sqlite:///{tmp_path / 'api.db'}", connect_args={"check_same_thread": False, "timeout": 30},
+                           poolclass=NullPool)
     init_db(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     monkeypatch.setattr(main, "SESSION_FACTORY", factory)

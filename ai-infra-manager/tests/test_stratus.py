@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.pool import NullPool, StaticPool
 
 from backend import auth, main
 from backend.stratus import capacity, cost, events as E, explain as ex, router as R
@@ -219,8 +219,10 @@ def test_whatif_source_never_mentions_actions_import():
 # ---------------- API + roles ----------------
 
 @pytest.fixture
-def api(monkeypatch):
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+def api(monkeypatch, tmp_path):
+    # one connection per thread (see tests/test_backend_api.py: a shared StaticPool connection made the WS test flaky)
+    engine = create_engine(f"sqlite:///{tmp_path / 'stratus.db'}", connect_args={"check_same_thread": False, "timeout": 30},
+                           poolclass=NullPool)
     init_db(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     monkeypatch.setattr(main, "SESSION_FACTORY", factory)
