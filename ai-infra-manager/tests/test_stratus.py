@@ -647,3 +647,15 @@ def test_pass_summary_event_carries_reasons(api):
     ev = api.get("/api/stratus/activity?limit=3", headers=H(api)).json()["events"]
     ps = [e for e in ev if e["type"] == "pass.summary"]
     assert ps and all("reasons" in e["data"]["agents"] for e in ps)
+
+
+def test_security_chip_is_threats_only_and_configuration_is_apart():
+    s = summary("wait", {})
+    s["security"] = {"status": "normal", "posture_status": "critical", "counts": {"critical": 1},
+                     "posture_counts": {"critical": 1, "warning": 11}}
+    rep = {"security": {"findings": [{"kind": "iam_wildcard_action", "severity": "critical", "category": "posture",
+                                      "target": "user:admin", "message": "user:admin / AdministratorAccess"}]}}
+    r = E.agent_reasons(s, rep)
+    assert r["security"] == "no active threat (no brute force detected)"
+    assert r["posture"] == "IAM permissions: user:admin / AdministratorAccess"
+    assert E.agent_reasons(s, None)["posture"] == "1 critical, 11 warning configuration findings"

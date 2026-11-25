@@ -458,6 +458,8 @@ class Loop:
                      "usd_per_hour": (st["cost"].findings.get("cost_now") or {}).get("total_usd_per_hour"),
                      "proposals": [(p["action"], p["params"]) for p in st["cost"].findings.get("proposals", [])]},
             "security": {"status": st["security"].status, "counts": st["security"].findings.get("counts"),
+                         "posture_status": st["security"].findings.get("posture_status"),
+                         "posture_counts": st["security"].findings.get("posture_counts"),
                          "proposals": [(p["action"], p["params"]) for p in st["security"].findings.get("proposals", [])],
                          "vetoes": [v["rule"] for v in st["security"].findings.get("vetoes", [])]},
             "recovery": st["recovery"].proposed_action,

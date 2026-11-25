@@ -1,0 +1,7838 @@
+{
+ "note": "ESTIMATES from the digital twin (twin v1 + v2 transient terms), not measurements",
+ "traces": [
+  "pilot1_D",
+  "night3_day1",
+  "night3_day2",
+  "night3_day3",
+  "night3_day4",
+  "night3_day5",
+  "night3_day6",
+  "night3_day7",
+  "night3_day8",
+  "night3_day9",
+  "night3_day10",
+  "night3_day11",
+  "night4_day1",
+  "night4_day2",
+  "night4_day3",
+  "night4_day4",
+  "night4_day5",
+  "night4_day6",
+  "night4_day7",
+  "night4_day8",
+  "night4_day9",
+  "night4_day10",
+  "night4_day11"
+ ],
+ "variants": {
+  "c0": {
+   "node_forecast_horizon_s": null,
+   "forecaster": "seasonal_naive"
+  },
+  "c1": {
+   "node_forecast_horizon_s": 180.0,
+   "forecaster": "seasonal_naive"
+  },
+  "c2": {
+   "node_forecast_horizon_s": 180.0,
+   "forecaster": "lstm_demand_only"
+  }
+ },
+ "conditions": [
+  "k1.0",
+  "k0.8"
+ ],
+ "runs": {
+  "pilot1_D": {
+   "k1.0": {
+    "aws_tt": {
+     "sla_violation_min": 2.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 6.9,
+     "p95_max_ms": 580,
+     "p95_median_ms": 133,
+     "worker_add_min": [
+      15.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 2.0,
+     "worker_hours": 0.75,
+     "worker_usd": 0.0692,
+     "pod_hours": 7.1,
+     "p95_max_ms": 580,
+     "p95_median_ms": 133,
+     "worker_add_min": [
+      12.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 12.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 13.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 2.0,
+     "worker_hours": 0.642,
+     "worker_usd": 0.0592,
+     "pod_hours": 6.67,
+     "p95_max_ms": 580,
+     "p95_median_ms": 134,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 2.0,
+     "worker_hours": 0.683,
+     "worker_usd": 0.0631,
+     "pod_hours": 6.67,
+     "p95_max_ms": 580,
+     "p95_median_ms": 134,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "k0.8": {
+    "aws_tt": {
+     "sla_violation_min": 3.5,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 6.9,
+     "p95_max_ms": 580,
+     "p95_median_ms": 143,
+     "worker_add_min": [
+      15.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 3.5,
+     "worker_hours": 0.75,
+     "worker_usd": 0.0692,
+     "pod_hours": 7.1,
+     "p95_max_ms": 580,
+     "p95_median_ms": 143,
+     "worker_add_min": [
+      12.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 12.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 13.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 3.5,
+     "worker_hours": 0.642,
+     "worker_usd": 0.0592,
+     "pod_hours": 6.67,
+     "p95_max_ms": 580,
+     "p95_median_ms": 146,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 3.5,
+     "worker_hours": 0.683,
+     "worker_usd": 0.0631,
+     "pod_hours": 6.67,
+     "p95_max_ms": 580,
+     "p95_median_ms": 145,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "forecast_untrusted_pct": {
+    "seasonal_naive": 34.2,
+    "lstm_demand_only": 40.8
+   }
+  },
+  "night3_day1": {
+   "k1.0": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 6.9,
+     "p95_max_ms": 316,
+     "p95_median_ms": 133,
+     "worker_add_min": [
+      15.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.708,
+     "worker_usd": 0.0654,
+     "pod_hours": 6.97,
+     "p95_max_ms": 316,
+     "p95_median_ms": 133,
+     "worker_add_min": [
+      14.5
+     ],
+     "worker_remove_min": [
+      57.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 14.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 15.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.625,
+     "worker_usd": 0.0577,
+     "pod_hours": 6.63,
+     "p95_max_ms": 316,
+     "p95_median_ms": 134,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [
+      57.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.633,
+     "worker_usd": 0.0585,
+     "pod_hours": 6.63,
+     "p95_max_ms": 316,
+     "p95_median_ms": 134,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "k0.8": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 6.9,
+     "p95_max_ms": 580,
+     "p95_median_ms": 143,
+     "worker_add_min": [
+      15.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.708,
+     "worker_usd": 0.0654,
+     "pod_hours": 6.97,
+     "p95_max_ms": 580,
+     "p95_median_ms": 143,
+     "worker_add_min": [
+      14.5
+     ],
+     "worker_remove_min": [
+      57.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 14.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 15.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.625,
+     "worker_usd": 0.0577,
+     "pod_hours": 6.63,
+     "p95_max_ms": 580,
+     "p95_median_ms": 145,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [
+      57.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.633,
+     "worker_usd": 0.0585,
+     "pod_hours": 6.63,
+     "p95_max_ms": 580,
+     "p95_median_ms": 145,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "forecast_untrusted_pct": {
+    "seasonal_naive": 16.7,
+    "lstm_demand_only": 16.7
+   }
+  },
+  "night3_day2": {
+   "k1.0": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 6.9,
+     "p95_max_ms": 330,
+     "p95_median_ms": 132,
+     "worker_add_min": [
+      15.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.717,
+     "worker_usd": 0.0661,
+     "pod_hours": 6.8,
+     "p95_max_ms": 330,
+     "p95_median_ms": 132,
+     "worker_add_min": [
+      17.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 17.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 18.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.675,
+     "worker_usd": 0.0623,
+     "pod_hours": 6.63,
+     "p95_max_ms": 330,
+     "p95_median_ms": 133,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.658,
+     "worker_usd": 0.0608,
+     "pod_hours": 6.63,
+     "p95_max_ms": 330,
+     "p95_median_ms": 133,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [
+      59.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 59.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "k0.8": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 6.9,
+     "p95_max_ms": 580,
+     "p95_median_ms": 142,
+     "worker_add_min": [
+      15.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.717,
+     "worker_usd": 0.0661,
+     "pod_hours": 6.8,
+     "p95_max_ms": 580,
+     "p95_median_ms": 143,
+     "worker_add_min": [
+      17.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 17.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 18.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.675,
+     "worker_usd": 0.0623,
+     "pod_hours": 6.63,
+     "p95_max_ms": 580,
+     "p95_median_ms": 144,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.658,
+     "worker_usd": 0.0608,
+     "pod_hours": 6.63,
+     "p95_max_ms": 580,
+     "p95_median_ms": 144,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [
+      59.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 59.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "forecast_untrusted_pct": {
+    "seasonal_naive": 26.7,
+    "lstm_demand_only": 28.3
+   }
+  },
+  "night3_day3": {
+   "k1.0": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 6.9,
+     "p95_max_ms": 329,
+     "p95_median_ms": 131,
+     "worker_add_min": [
+      15.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.758,
+     "worker_usd": 0.07,
+     "pod_hours": 6.97,
+     "p95_max_ms": 329,
+     "p95_median_ms": 131,
+     "worker_add_min": [
+      14.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 14.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 15.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.692,
+     "worker_usd": 0.0638,
+     "pod_hours": 6.7,
+     "p95_max_ms": 329,
+     "p95_median_ms": 132,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.7,
+     "p95_max_ms": 329,
+     "p95_median_ms": 132,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "k0.8": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 6.9,
+     "p95_max_ms": 580,
+     "p95_median_ms": 141,
+     "worker_add_min": [
+      15.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.758,
+     "worker_usd": 0.07,
+     "pod_hours": 6.97,
+     "p95_max_ms": 580,
+     "p95_median_ms": 140,
+     "worker_add_min": [
+      14.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 14.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 15.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.692,
+     "worker_usd": 0.0638,
+     "pod_hours": 6.7,
+     "p95_max_ms": 580,
+     "p95_median_ms": 142,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.7,
+     "p95_max_ms": 580,
+     "p95_median_ms": 142,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "forecast_untrusted_pct": {
+    "seasonal_naive": 25.8,
+    "lstm_demand_only": 16.7
+   }
+  },
+  "night3_day4": {
+   "k1.0": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.733,
+     "worker_usd": 0.0677,
+     "pod_hours": 6.87,
+     "p95_max_ms": 316,
+     "p95_median_ms": 131,
+     "worker_add_min": [
+      16.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.783,
+     "worker_usd": 0.0723,
+     "pod_hours": 7.07,
+     "p95_max_ms": 316,
+     "p95_median_ms": 130,
+     "worker_add_min": [
+      13.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 13.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 14.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.675,
+     "worker_usd": 0.0623,
+     "pod_hours": 6.63,
+     "p95_max_ms": 316,
+     "p95_median_ms": 132,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.63,
+     "p95_max_ms": 316,
+     "p95_median_ms": 132,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [
+      58.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "k0.8": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.733,
+     "worker_usd": 0.0677,
+     "pod_hours": 6.87,
+     "p95_max_ms": 580,
+     "p95_median_ms": 141,
+     "worker_add_min": [
+      16.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.783,
+     "worker_usd": 0.0723,
+     "pod_hours": 7.07,
+     "p95_max_ms": 580,
+     "p95_median_ms": 139,
+     "worker_add_min": [
+      13.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 13.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 14.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.675,
+     "worker_usd": 0.0623,
+     "pod_hours": 6.63,
+     "p95_max_ms": 580,
+     "p95_median_ms": 142,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.63,
+     "p95_max_ms": 580,
+     "p95_median_ms": 142,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [
+      58.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "forecast_untrusted_pct": {
+    "seasonal_naive": 22.5,
+    "lstm_demand_only": 19.2
+   }
+  },
+  "night3_day5": {
+   "k1.0": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.825,
+     "worker_usd": 0.0761,
+     "pod_hours": 7.17,
+     "p95_max_ms": 478,
+     "p95_median_ms": 136,
+     "worker_add_min": [
+      0.0,
+      16.5
+     ],
+     "worker_remove_min": [
+      6.0
+     ],
+     "pod_changes": 4,
+     "node_changes": 3
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.633,
+     "worker_usd": 0.0585,
+     "pod_hours": 6.57,
+     "p95_max_ms": 478,
+     "p95_median_ms": 143,
+     "worker_add_min": [
+      20.5
+     ],
+     "worker_remove_min": [
+      58.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 21.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.633,
+     "worker_usd": 0.0585,
+     "pod_hours": 6.57,
+     "p95_max_ms": 478,
+     "p95_median_ms": 143,
+     "worker_add_min": [
+      20.5
+     ],
+     "worker_remove_min": [
+      58.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 21.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.642,
+     "worker_usd": 0.0592,
+     "pod_hours": 6.57,
+     "p95_max_ms": 478,
+     "p95_median_ms": 143,
+     "worker_add_min": [
+      20.5
+     ],
+     "worker_remove_min": [
+      59.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 21.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 59.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "k0.8": {
+    "aws_tt": {
+     "sla_violation_min": 1.5,
+     "worker_hours": 0.825,
+     "worker_usd": 0.0761,
+     "pod_hours": 7.17,
+     "p95_max_ms": 580,
+     "p95_median_ms": 148,
+     "worker_add_min": [
+      0.0,
+      16.5
+     ],
+     "worker_remove_min": [
+      6.0
+     ],
+     "pod_changes": 4,
+     "node_changes": 3
+    },
+    "c0": {
+     "sla_violation_min": 1.5,
+     "worker_hours": 0.633,
+     "worker_usd": 0.0585,
+     "pod_hours": 6.57,
+     "p95_max_ms": 580,
+     "p95_median_ms": 159,
+     "worker_add_min": [
+      20.5
+     ],
+     "worker_remove_min": [
+      58.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 21.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.5,
+     "worker_hours": 0.633,
+     "worker_usd": 0.0585,
+     "pod_hours": 6.57,
+     "p95_max_ms": 580,
+     "p95_median_ms": 159,
+     "worker_add_min": [
+      20.5
+     ],
+     "worker_remove_min": [
+      58.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 21.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.5,
+     "worker_hours": 0.642,
+     "worker_usd": 0.0592,
+     "pod_hours": 6.57,
+     "p95_max_ms": 580,
+     "p95_median_ms": 158,
+     "worker_add_min": [
+      20.5
+     ],
+     "worker_remove_min": [
+      59.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 21.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 59.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "forecast_untrusted_pct": {
+    "seasonal_naive": 44.2,
+    "lstm_demand_only": 60.8
+   }
+  },
+  "night3_day6": {
+   "k1.0": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.833,
+     "worker_usd": 0.0769,
+     "pod_hours": 7.2,
+     "p95_max_ms": 380,
+     "p95_median_ms": 139,
+     "worker_add_min": [
+      0.0,
+      17.0
+     ],
+     "worker_remove_min": [
+      7.0
+     ],
+     "pod_changes": 4,
+     "node_changes": 3
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.758,
+     "worker_usd": 0.07,
+     "pod_hours": 6.97,
+     "p95_max_ms": 380,
+     "p95_median_ms": 139,
+     "worker_add_min": [
+      14.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 14.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 15.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.675,
+     "worker_usd": 0.0623,
+     "pod_hours": 6.63,
+     "p95_max_ms": 380,
+     "p95_median_ms": 140,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.675,
+     "worker_usd": 0.0623,
+     "pod_hours": 6.63,
+     "p95_max_ms": 380,
+     "p95_median_ms": 140,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "k0.8": {
+    "aws_tt": {
+     "sla_violation_min": 1.5,
+     "worker_hours": 0.833,
+     "worker_usd": 0.0769,
+     "pod_hours": 7.2,
+     "p95_max_ms": 580,
+     "p95_median_ms": 153,
+     "worker_add_min": [
+      0.0,
+      17.0
+     ],
+     "worker_remove_min": [
+      7.0
+     ],
+     "pod_changes": 4,
+     "node_changes": 3
+    },
+    "c0": {
+     "sla_violation_min": 1.5,
+     "worker_hours": 0.758,
+     "worker_usd": 0.07,
+     "pod_hours": 6.97,
+     "p95_max_ms": 580,
+     "p95_median_ms": 152,
+     "worker_add_min": [
+      14.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 14.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 15.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.5,
+     "worker_hours": 0.675,
+     "worker_usd": 0.0623,
+     "pod_hours": 6.63,
+     "p95_max_ms": 580,
+     "p95_median_ms": 154,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.5,
+     "worker_hours": 0.675,
+     "worker_usd": 0.0623,
+     "pod_hours": 6.63,
+     "p95_max_ms": 580,
+     "p95_median_ms": 154,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "forecast_untrusted_pct": {
+    "seasonal_naive": 66.7,
+    "lstm_demand_only": 55.8
+   }
+  },
+  "night3_day7": {
+   "k1.0": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.75,
+     "worker_usd": 0.0692,
+     "pod_hours": 6.93,
+     "p95_max_ms": 313,
+     "p95_median_ms": 134,
+     "worker_add_min": [
+      15.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.808,
+     "worker_usd": 0.0746,
+     "pod_hours": 7.17,
+     "p95_max_ms": 313,
+     "p95_median_ms": 134,
+     "worker_add_min": [
+      11.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 11.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 12.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.692,
+     "worker_usd": 0.0638,
+     "pod_hours": 6.7,
+     "p95_max_ms": 313,
+     "p95_median_ms": 137,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.667,
+     "worker_usd": 0.0615,
+     "pod_hours": 6.7,
+     "p95_max_ms": 313,
+     "p95_median_ms": 137,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [
+      58.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "k0.8": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.75,
+     "worker_usd": 0.0692,
+     "pod_hours": 6.93,
+     "p95_max_ms": 580,
+     "p95_median_ms": 146,
+     "worker_add_min": [
+      15.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.808,
+     "worker_usd": 0.0746,
+     "pod_hours": 7.17,
+     "p95_max_ms": 580,
+     "p95_median_ms": 145,
+     "worker_add_min": [
+      11.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 11.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 12.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.692,
+     "worker_usd": 0.0638,
+     "pod_hours": 6.7,
+     "p95_max_ms": 580,
+     "p95_median_ms": 149,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.667,
+     "worker_usd": 0.0615,
+     "pod_hours": 6.7,
+     "p95_max_ms": 580,
+     "p95_median_ms": 149,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [
+      58.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "forecast_untrusted_pct": {
+    "seasonal_naive": 53.3,
+    "lstm_demand_only": 40.8
+   }
+  },
+  "night3_day8": {
+   "k1.0": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.75,
+     "worker_usd": 0.0692,
+     "pod_hours": 6.93,
+     "p95_max_ms": 380,
+     "p95_median_ms": 133,
+     "worker_add_min": [
+      15.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.758,
+     "worker_usd": 0.07,
+     "pod_hours": 7.13,
+     "p95_max_ms": 380,
+     "p95_median_ms": 133,
+     "worker_add_min": [
+      12.0
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 12.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 13.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.7,
+     "p95_max_ms": 380,
+     "p95_median_ms": 135,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.7,
+     "p95_max_ms": 380,
+     "p95_median_ms": 135,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "k0.8": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.75,
+     "worker_usd": 0.0692,
+     "pod_hours": 6.93,
+     "p95_max_ms": 580,
+     "p95_median_ms": 143,
+     "worker_add_min": [
+      15.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.758,
+     "worker_usd": 0.07,
+     "pod_hours": 7.13,
+     "p95_max_ms": 580,
+     "p95_median_ms": 143,
+     "worker_add_min": [
+      12.0
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 12.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 13.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.7,
+     "p95_max_ms": 580,
+     "p95_median_ms": 146,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.7,
+     "p95_max_ms": 580,
+     "p95_median_ms": 146,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "forecast_untrusted_pct": {
+    "seasonal_naive": 16.7,
+    "lstm_demand_only": 24.2
+   }
+  },
+  "night3_day9": {
+   "k1.0": {
+    "aws_tt": {
+     "sla_violation_min": 0.0,
+     "worker_hours": 0.733,
+     "worker_usd": 0.0677,
+     "pod_hours": 6.87,
+     "p95_max_ms": 292,
+     "p95_median_ms": 132,
+     "worker_add_min": [
+      16.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 0.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 7.07,
+     "p95_max_ms": 292,
+     "p95_median_ms": 131,
+     "worker_add_min": [
+      13.0
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 13.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 14.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 0.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.7,
+     "p95_max_ms": 292,
+     "p95_median_ms": 132,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 0.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.7,
+     "p95_max_ms": 292,
+     "p95_median_ms": 132,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "k0.8": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.733,
+     "worker_usd": 0.0677,
+     "pod_hours": 6.87,
+     "p95_max_ms": 572,
+     "p95_median_ms": 142,
+     "worker_add_min": [
+      16.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 7.07,
+     "p95_max_ms": 572,
+     "p95_median_ms": 141,
+     "worker_add_min": [
+      13.0
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 13.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 14.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.7,
+     "p95_max_ms": 572,
+     "p95_median_ms": 143,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.7,
+     "p95_max_ms": 572,
+     "p95_median_ms": 143,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "forecast_untrusted_pct": {
+    "seasonal_naive": 16.7,
+    "lstm_demand_only": 16.7
+   }
+  },
+  "night3_day10": {
+   "k1.0": {
+    "aws_tt": {
+     "sla_violation_min": 0.0,
+     "worker_hours": 0.733,
+     "worker_usd": 0.0677,
+     "pod_hours": 6.87,
+     "p95_max_ms": 287,
+     "p95_median_ms": 132,
+     "worker_add_min": [
+      16.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 0.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 7.1,
+     "p95_max_ms": 287,
+     "p95_median_ms": 132,
+     "worker_add_min": [
+      12.5
+     ],
+     "worker_remove_min": [
+      57.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 12.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 13.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 0.0,
+     "worker_hours": 0.625,
+     "worker_usd": 0.0577,
+     "pod_hours": 6.63,
+     "p95_max_ms": 287,
+     "p95_median_ms": 134,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [
+      57.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 0.0,
+     "worker_hours": 0.633,
+     "worker_usd": 0.0585,
+     "pod_hours": 6.63,
+     "p95_max_ms": 287,
+     "p95_median_ms": 133,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "k0.8": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.733,
+     "worker_usd": 0.0677,
+     "pod_hours": 6.87,
+     "p95_max_ms": 548,
+     "p95_median_ms": 142,
+     "worker_add_min": [
+      16.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.75,
+     "worker_usd": 0.0692,
+     "pod_hours": 7.1,
+     "p95_max_ms": 548,
+     "p95_median_ms": 141,
+     "worker_add_min": [
+      12.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 12.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 13.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.633,
+     "worker_usd": 0.0585,
+     "pod_hours": 6.63,
+     "p95_max_ms": 548,
+     "p95_median_ms": 144,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.633,
+     "worker_usd": 0.0585,
+     "pod_hours": 6.63,
+     "p95_max_ms": 548,
+     "p95_median_ms": 144,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "forecast_untrusted_pct": {
+    "seasonal_naive": 16.7,
+    "lstm_demand_only": 16.7
+   }
+  },
+  "night3_day11": {
+   "k1.0": {
+    "aws_tt": {
+     "sla_violation_min": 0.0,
+     "worker_hours": 0.733,
+     "worker_usd": 0.0677,
+     "pod_hours": 6.87,
+     "p95_max_ms": 285,
+     "p95_median_ms": 131,
+     "worker_add_min": [
+      16.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 0.0,
+     "worker_hours": 0.717,
+     "worker_usd": 0.0661,
+     "pod_hours": 6.93,
+     "p95_max_ms": 285,
+     "p95_median_ms": 131,
+     "worker_add_min": [
+      15.0
+     ],
+     "worker_remove_min": [
+      58.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 15.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 16.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 0.0,
+     "worker_hours": 0.642,
+     "worker_usd": 0.0592,
+     "pod_hours": 6.63,
+     "p95_max_ms": 285,
+     "p95_median_ms": 132,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [
+      58.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 0.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.63,
+     "p95_max_ms": 285,
+     "p95_median_ms": 132,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [
+      58.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "k0.8": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.733,
+     "worker_usd": 0.0677,
+     "pod_hours": 6.87,
+     "p95_max_ms": 539,
+     "p95_median_ms": 141,
+     "worker_add_min": [
+      16.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.717,
+     "worker_usd": 0.0661,
+     "pod_hours": 6.93,
+     "p95_max_ms": 539,
+     "p95_median_ms": 141,
+     "worker_add_min": [
+      15.0
+     ],
+     "worker_remove_min": [
+      58.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 15.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 16.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.642,
+     "worker_usd": 0.0592,
+     "pod_hours": 6.63,
+     "p95_max_ms": 539,
+     "p95_median_ms": 142,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [
+      58.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.63,
+     "p95_max_ms": 539,
+     "p95_median_ms": 142,
+     "worker_add_min": [
+      19.5
+     ],
+     "worker_remove_min": [
+      58.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "forecast_untrusted_pct": {
+    "seasonal_naive": 16.7,
+    "lstm_demand_only": 16.7
+   }
+  },
+  "night4_day1": {
+   "k1.0": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 6.9,
+     "p95_max_ms": 341,
+     "p95_median_ms": 132,
+     "worker_add_min": [
+      15.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.758,
+     "worker_usd": 0.07,
+     "pod_hours": 7.13,
+     "p95_max_ms": 341,
+     "p95_median_ms": 132,
+     "worker_add_min": [
+      12.0
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 12.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 13.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.642,
+     "worker_usd": 0.0592,
+     "pod_hours": 6.67,
+     "p95_max_ms": 341,
+     "p95_median_ms": 133,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.642,
+     "worker_usd": 0.0592,
+     "pod_hours": 6.67,
+     "p95_max_ms": 341,
+     "p95_median_ms": 133,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "k0.8": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 6.9,
+     "p95_max_ms": 580,
+     "p95_median_ms": 142,
+     "worker_add_min": [
+      15.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.758,
+     "worker_usd": 0.07,
+     "pod_hours": 7.13,
+     "p95_max_ms": 580,
+     "p95_median_ms": 142,
+     "worker_add_min": [
+      12.0
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 12.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 13.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.642,
+     "worker_usd": 0.0592,
+     "pod_hours": 6.67,
+     "p95_max_ms": 580,
+     "p95_median_ms": 144,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.67,
+     "p95_max_ms": 580,
+     "p95_median_ms": 144,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [
+      58.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "forecast_untrusted_pct": {
+    "seasonal_naive": 19.2,
+    "lstm_demand_only": 17.5
+   }
+  },
+  "night4_day2": {
+   "k1.0": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 6.9,
+     "p95_max_ms": 322,
+     "p95_median_ms": 133,
+     "worker_add_min": [
+      15.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 7.1,
+     "p95_max_ms": 322,
+     "p95_median_ms": 133,
+     "worker_add_min": [
+      12.5
+     ],
+     "worker_remove_min": [
+      57.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 12.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 13.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.633,
+     "worker_usd": 0.0585,
+     "pod_hours": 6.67,
+     "p95_max_ms": 322,
+     "p95_median_ms": 134,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [
+      57.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.642,
+     "worker_usd": 0.0592,
+     "pod_hours": 6.67,
+     "p95_max_ms": 322,
+     "p95_median_ms": 134,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "k0.8": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 6.9,
+     "p95_max_ms": 580,
+     "p95_median_ms": 143,
+     "worker_add_min": [
+      15.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 7.1,
+     "p95_max_ms": 580,
+     "p95_median_ms": 144,
+     "worker_add_min": [
+      12.5
+     ],
+     "worker_remove_min": [
+      57.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 12.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 13.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.633,
+     "worker_usd": 0.0585,
+     "pod_hours": 6.67,
+     "p95_max_ms": 580,
+     "p95_median_ms": 146,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [
+      57.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.67,
+     "p95_max_ms": 580,
+     "p95_median_ms": 146,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [
+      58.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "forecast_untrusted_pct": {
+    "seasonal_naive": 16.7,
+    "lstm_demand_only": 20.8
+   }
+  },
+  "night4_day3": {
+   "k1.0": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 6.9,
+     "p95_max_ms": 316,
+     "p95_median_ms": 130,
+     "worker_add_min": [
+      15.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.75,
+     "worker_usd": 0.0692,
+     "pod_hours": 7.07,
+     "p95_max_ms": 316,
+     "p95_median_ms": 130,
+     "worker_add_min": [
+      13.0
+     ],
+     "worker_remove_min": [
+      58.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 13.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 14.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.67,
+     "p95_max_ms": 316,
+     "p95_median_ms": 131,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [
+      58.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.658,
+     "worker_usd": 0.0608,
+     "pod_hours": 6.67,
+     "p95_max_ms": 316,
+     "p95_median_ms": 131,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [
+      58.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "k0.8": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 6.9,
+     "p95_max_ms": 580,
+     "p95_median_ms": 140,
+     "worker_add_min": [
+      15.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.75,
+     "worker_usd": 0.0692,
+     "pod_hours": 7.07,
+     "p95_max_ms": 580,
+     "p95_median_ms": 139,
+     "worker_add_min": [
+      13.0
+     ],
+     "worker_remove_min": [
+      58.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 13.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 14.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.67,
+     "p95_max_ms": 580,
+     "p95_median_ms": 141,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [
+      58.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.658,
+     "worker_usd": 0.0608,
+     "pod_hours": 6.67,
+     "p95_max_ms": 580,
+     "p95_median_ms": 141,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [
+      58.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "forecast_untrusted_pct": {
+    "seasonal_naive": 16.7,
+    "lstm_demand_only": 24.2
+   }
+  },
+  "night4_day4": {
+   "k1.0": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.817,
+     "worker_usd": 0.0754,
+     "pod_hours": 7.13,
+     "p95_max_ms": 336,
+     "p95_median_ms": 135,
+     "worker_add_min": [
+      0.0,
+      17.5
+     ],
+     "worker_remove_min": [
+      6.5
+     ],
+     "pod_changes": 4,
+     "node_changes": 3
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.53,
+     "p95_max_ms": 336,
+     "p95_median_ms": 138,
+     "worker_add_min": [
+      21.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 21.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 22.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.53,
+     "p95_max_ms": 336,
+     "p95_median_ms": 138,
+     "worker_add_min": [
+      21.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 21.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 22.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.53,
+     "p95_max_ms": 336,
+     "p95_median_ms": 138,
+     "worker_add_min": [
+      21.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 21.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 22.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "k0.8": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.817,
+     "worker_usd": 0.0754,
+     "pod_hours": 7.13,
+     "p95_max_ms": 580,
+     "p95_median_ms": 146,
+     "worker_add_min": [
+      0.0,
+      17.5
+     ],
+     "worker_remove_min": [
+      6.5
+     ],
+     "pod_changes": 4,
+     "node_changes": 3
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.53,
+     "p95_max_ms": 580,
+     "p95_median_ms": 151,
+     "worker_add_min": [
+      21.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 21.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 22.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.53,
+     "p95_max_ms": 580,
+     "p95_median_ms": 151,
+     "worker_add_min": [
+      21.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 21.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 22.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.53,
+     "p95_max_ms": 580,
+     "p95_median_ms": 151,
+     "worker_add_min": [
+      21.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 21.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 22.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "forecast_untrusted_pct": {
+    "seasonal_naive": 60.8,
+    "lstm_demand_only": 58.3
+   }
+  },
+  "night4_day5": {
+   "k1.0": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.825,
+     "worker_usd": 0.0761,
+     "pod_hours": 7.17,
+     "p95_max_ms": 388,
+     "p95_median_ms": 142,
+     "worker_add_min": [
+      0.0,
+      17.5
+     ],
+     "worker_remove_min": [
+      7.0
+     ],
+     "pod_changes": 4,
+     "node_changes": 3
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.733,
+     "worker_usd": 0.0677,
+     "pod_hours": 6.87,
+     "p95_max_ms": 388,
+     "p95_median_ms": 141,
+     "worker_add_min": [
+      16.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 16.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 17.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.683,
+     "worker_usd": 0.0631,
+     "pod_hours": 6.67,
+     "p95_max_ms": 388,
+     "p95_median_ms": 143,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.683,
+     "worker_usd": 0.0631,
+     "pod_hours": 6.67,
+     "p95_max_ms": 388,
+     "p95_median_ms": 143,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "k0.8": {
+    "aws_tt": {
+     "sla_violation_min": 1.5,
+     "worker_hours": 0.825,
+     "worker_usd": 0.0761,
+     "pod_hours": 7.17,
+     "p95_max_ms": 580,
+     "p95_median_ms": 157,
+     "worker_add_min": [
+      0.0,
+      17.5
+     ],
+     "worker_remove_min": [
+      7.0
+     ],
+     "pod_changes": 4,
+     "node_changes": 3
+    },
+    "c0": {
+     "sla_violation_min": 1.5,
+     "worker_hours": 0.733,
+     "worker_usd": 0.0677,
+     "pod_hours": 6.87,
+     "p95_max_ms": 580,
+     "p95_median_ms": 156,
+     "worker_add_min": [
+      16.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 16.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 17.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.5,
+     "worker_hours": 0.683,
+     "worker_usd": 0.0631,
+     "pod_hours": 6.67,
+     "p95_max_ms": 580,
+     "p95_median_ms": 158,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.5,
+     "worker_hours": 0.683,
+     "worker_usd": 0.0631,
+     "pod_hours": 6.67,
+     "p95_max_ms": 580,
+     "p95_median_ms": 158,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "forecast_untrusted_pct": {
+    "seasonal_naive": 65.0,
+    "lstm_demand_only": 74.2
+   }
+  },
+  "night4_day6": {
+   "k1.0": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.833,
+     "worker_usd": 0.0769,
+     "pod_hours": 7.2,
+     "p95_max_ms": 350,
+     "p95_median_ms": 136,
+     "worker_add_min": [
+      0.0,
+      15.5
+     ],
+     "worker_remove_min": [
+      5.5
+     ],
+     "pod_changes": 4,
+     "node_changes": 3
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.8,
+     "worker_usd": 0.0738,
+     "pod_hours": 7.13,
+     "p95_max_ms": 350,
+     "p95_median_ms": 135,
+     "worker_add_min": [
+      12.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 12.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 13.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.683,
+     "worker_usd": 0.0631,
+     "pod_hours": 6.67,
+     "p95_max_ms": 350,
+     "p95_median_ms": 136,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.633,
+     "worker_usd": 0.0585,
+     "pod_hours": 6.67,
+     "p95_max_ms": 350,
+     "p95_median_ms": 137,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [
+      57.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "k0.8": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.833,
+     "worker_usd": 0.0769,
+     "pod_hours": 7.2,
+     "p95_max_ms": 580,
+     "p95_median_ms": 148,
+     "worker_add_min": [
+      0.0,
+      15.5
+     ],
+     "worker_remove_min": [
+      5.5
+     ],
+     "pod_changes": 4,
+     "node_changes": 3
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.8,
+     "worker_usd": 0.0738,
+     "pod_hours": 7.13,
+     "p95_max_ms": 580,
+     "p95_median_ms": 147,
+     "worker_add_min": [
+      12.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 12.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 13.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.683,
+     "worker_usd": 0.0631,
+     "pod_hours": 6.67,
+     "p95_max_ms": 580,
+     "p95_median_ms": 148,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.642,
+     "worker_usd": 0.0592,
+     "pod_hours": 6.67,
+     "p95_max_ms": 580,
+     "p95_median_ms": 149,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "forecast_untrusted_pct": {
+    "seasonal_naive": 63.3,
+    "lstm_demand_only": 44.2
+   }
+  },
+  "night4_day7": {
+   "k1.0": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 6.9,
+     "p95_max_ms": 319,
+     "p95_median_ms": 134,
+     "worker_add_min": [
+      15.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.767,
+     "worker_usd": 0.0708,
+     "pod_hours": 7.17,
+     "p95_max_ms": 319,
+     "p95_median_ms": 134,
+     "worker_add_min": [
+      11.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 11.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 12.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.7,
+     "p95_max_ms": 319,
+     "p95_median_ms": 136,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.642,
+     "worker_usd": 0.0592,
+     "pod_hours": 6.67,
+     "p95_max_ms": 319,
+     "p95_median_ms": 136,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "k0.8": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 6.9,
+     "p95_max_ms": 580,
+     "p95_median_ms": 145,
+     "worker_add_min": [
+      15.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.767,
+     "worker_usd": 0.0708,
+     "pod_hours": 7.17,
+     "p95_max_ms": 580,
+     "p95_median_ms": 145,
+     "worker_add_min": [
+      11.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 11.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 12.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.7,
+     "p95_max_ms": 580,
+     "p95_median_ms": 148,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.642,
+     "worker_usd": 0.0592,
+     "pod_hours": 6.67,
+     "p95_max_ms": 580,
+     "p95_median_ms": 148,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "forecast_untrusted_pct": {
+    "seasonal_naive": 16.7,
+    "lstm_demand_only": 20.8
+   }
+  },
+  "night4_day8": {
+   "k1.0": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 6.9,
+     "p95_max_ms": 328,
+     "p95_median_ms": 134,
+     "worker_add_min": [
+      15.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.767,
+     "worker_usd": 0.0708,
+     "pod_hours": 7.17,
+     "p95_max_ms": 328,
+     "p95_median_ms": 134,
+     "worker_add_min": [
+      11.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 11.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 12.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.7,
+     "p95_max_ms": 328,
+     "p95_median_ms": 136,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.67,
+     "p95_max_ms": 328,
+     "p95_median_ms": 136,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [
+      58.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "k0.8": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 6.9,
+     "p95_max_ms": 580,
+     "p95_median_ms": 145,
+     "worker_add_min": [
+      15.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.767,
+     "worker_usd": 0.0708,
+     "pod_hours": 7.17,
+     "p95_max_ms": 580,
+     "p95_median_ms": 145,
+     "worker_add_min": [
+      11.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 11.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 12.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.7,
+     "p95_max_ms": 580,
+     "p95_median_ms": 148,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.67,
+     "p95_max_ms": 580,
+     "p95_median_ms": 148,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [
+      58.0
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 58.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "forecast_untrusted_pct": {
+    "seasonal_naive": 16.7,
+    "lstm_demand_only": 31.7
+   }
+  },
+  "night4_day9": {
+   "k1.0": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 6.9,
+     "p95_max_ms": 326,
+     "p95_median_ms": 133,
+     "worker_add_min": [
+      15.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 7.07,
+     "p95_max_ms": 326,
+     "p95_median_ms": 133,
+     "worker_add_min": [
+      13.0
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 13.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 14.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.7,
+     "p95_max_ms": 326,
+     "p95_median_ms": 135,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.7,
+     "p95_max_ms": 326,
+     "p95_median_ms": 135,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "k0.8": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 6.9,
+     "p95_max_ms": 580,
+     "p95_median_ms": 144,
+     "worker_add_min": [
+      15.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.742,
+     "worker_usd": 0.0684,
+     "pod_hours": 7.07,
+     "p95_max_ms": 580,
+     "p95_median_ms": 144,
+     "worker_add_min": [
+      13.0
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 13.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 14.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.7,
+     "p95_max_ms": 580,
+     "p95_median_ms": 146,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.65,
+     "worker_usd": 0.06,
+     "pod_hours": 6.7,
+     "p95_max_ms": 580,
+     "p95_median_ms": 146,
+     "worker_add_min": [
+      18.5
+     ],
+     "worker_remove_min": [
+      57.5
+     ],
+     "pod_changes": 2,
+     "node_changes": 2,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 18.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 57.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": -1
+       },
+       "trigger": "ppo",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "forecast_untrusted_pct": {
+    "seasonal_naive": 16.7,
+    "lstm_demand_only": 24.2
+   }
+  },
+  "night4_day10": {
+   "k1.0": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.733,
+     "worker_usd": 0.0677,
+     "pod_hours": 6.87,
+     "p95_max_ms": 309,
+     "p95_median_ms": 134,
+     "worker_add_min": [
+      16.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.775,
+     "worker_usd": 0.0715,
+     "pod_hours": 7.03,
+     "p95_max_ms": 309,
+     "p95_median_ms": 134,
+     "worker_add_min": [
+      13.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 13.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 14.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.683,
+     "worker_usd": 0.0631,
+     "pod_hours": 6.67,
+     "p95_max_ms": 309,
+     "p95_median_ms": 135,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.683,
+     "worker_usd": 0.0631,
+     "pod_hours": 6.67,
+     "p95_max_ms": 309,
+     "p95_median_ms": 135,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "k0.8": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.733,
+     "worker_usd": 0.0677,
+     "pod_hours": 6.87,
+     "p95_max_ms": 580,
+     "p95_median_ms": 146,
+     "worker_add_min": [
+      16.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.775,
+     "worker_usd": 0.0715,
+     "pod_hours": 7.03,
+     "p95_max_ms": 580,
+     "p95_median_ms": 145,
+     "worker_add_min": [
+      13.5
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 13.5,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 14.5,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.683,
+     "worker_usd": 0.0631,
+     "pod_hours": 6.67,
+     "p95_max_ms": 580,
+     "p95_median_ms": 147,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.683,
+     "worker_usd": 0.0631,
+     "pod_hours": 6.67,
+     "p95_max_ms": 580,
+     "p95_median_ms": 147,
+     "worker_add_min": [
+      19.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 19.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "forecast_untrusted_pct": {
+    "seasonal_naive": 22.5,
+    "lstm_demand_only": 26.7
+   }
+  },
+  "night4_day11": {
+   "k1.0": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.817,
+     "worker_usd": 0.0754,
+     "pod_hours": 7.13,
+     "p95_max_ms": 359,
+     "p95_median_ms": 137,
+     "worker_add_min": [
+      0.0,
+      17.5
+     ],
+     "worker_remove_min": [
+      6.5
+     ],
+     "pod_changes": 4,
+     "node_changes": 3
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.783,
+     "worker_usd": 0.0723,
+     "pod_hours": 7.07,
+     "p95_max_ms": 359,
+     "p95_median_ms": 136,
+     "worker_add_min": [
+      13.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 13.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 14.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.667,
+     "worker_usd": 0.0615,
+     "pod_hours": 6.6,
+     "p95_max_ms": 359,
+     "p95_median_ms": 138,
+     "worker_add_min": [
+      20.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 21.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.667,
+     "worker_usd": 0.0615,
+     "pod_hours": 6.6,
+     "p95_max_ms": 359,
+     "p95_median_ms": 138,
+     "worker_add_min": [
+      20.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 21.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "k0.8": {
+    "aws_tt": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.817,
+     "worker_usd": 0.0754,
+     "pod_hours": 7.13,
+     "p95_max_ms": 580,
+     "p95_median_ms": 150,
+     "worker_add_min": [
+      0.0,
+      17.5
+     ],
+     "worker_remove_min": [
+      6.5
+     ],
+     "pod_changes": 4,
+     "node_changes": 3
+    },
+    "c0": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.783,
+     "worker_usd": 0.0723,
+     "pod_hours": 7.07,
+     "p95_max_ms": 580,
+     "p95_median_ms": 148,
+     "worker_add_min": [
+      13.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 13.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "forecast",
+       "status": "success"
+      },
+      {
+       "min": 14.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c1": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.667,
+     "worker_usd": 0.0615,
+     "pod_hours": 6.6,
+     "p95_max_ms": 580,
+     "p95_median_ms": 151,
+     "worker_add_min": [
+      20.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 21.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    },
+    "c2": {
+     "sla_violation_min": 1.0,
+     "worker_hours": 0.667,
+     "worker_usd": 0.0615,
+     "pod_hours": 6.6,
+     "p95_max_ms": 580,
+     "p95_median_ms": 151,
+     "worker_add_min": [
+      20.0
+     ],
+     "worker_remove_min": [],
+     "pod_changes": 2,
+     "node_changes": 1,
+     "decisions": [
+      {
+       "min": 0.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 4
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 20.0,
+       "action": "scale_nodes",
+       "params": {
+        "delta": 1
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      },
+      {
+       "min": 21.0,
+       "action": "scale_pods",
+       "params": {
+        "replicas": 8
+       },
+       "trigger": "rules_v2",
+       "status": "success"
+      }
+     ]
+    }
+   },
+   "forecast_untrusted_pct": {
+    "seasonal_naive": 44.2,
+    "lstm_demand_only": 54.2
+   }
+  }
+ }
+}

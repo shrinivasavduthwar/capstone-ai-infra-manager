@@ -40,6 +40,7 @@ from core.config import ROOT, settings
 from core.schemas import AgentReport
 
 RANK = {"info": 0, "warning": 1, "critical": 2}
+THREAT_KINDS = {"brute_force"}          # something happening now; everything else is posture (config / scans)
 OWN_NAMESPACES = ("demo", "loadgen", "monitoring")
 # Expected by design (documented), reported as info instead of warning/critical.
 EXPECTED = {("monitoring", "node-exporter"): "node-exporter needs hostNetwork/hostPID to read node metrics"}
@@ -290,13 +291,24 @@ def evaluate(obs: dict, now: datetime | None = None) -> AgentReport:
     findings += bf_findings + check_images(obs.get("images", []))
     findings.sort(key=lambda x: -RANK[x["severity"]])
     v = vetoes(obs.get("images", []))
-    worst = max((RANK[x["severity"]] for x in findings), default=0)
-    status = {0: "normal", 1: "warning", 2: "critical"}[worst]
+    # 2026-11-25 (docs/agent_severity_review.md, fix S1): the agent's STATUS reflects only active threats (something
+    # happening now: brute force). Account / configuration findings (IAM, S3 settings, security groups, pod specs,
+    # image scans) are the "posture", reported separately (posture_status / posture_counts). Display only: no
+    # decision reads either status; proposals and vetoes are unchanged.
+    for x in findings:
+        x["category"] = "threat" if x["kind"] in THREAT_KINDS else "posture"
+    threats = [x for x in findings if x["category"] == "threat"]
+    posture = [x for x in findings if x["category"] == "posture"]
+    level = {0: "normal", 1: "warning", 2: "critical"}
+    status = level[max((RANK[x["severity"]] for x in threats), default=0)]
     top = max(proposals, key=lambda p: p["confidence"]) if proposals else None
     return AgentReport(
         agent="security", status=status,
         findings={"findings": findings, "vetoes": v, "proposals": proposals,
-                  "counts": dict(Counter(x["severity"] for x in findings)), "errors": obs.get("errors", {})},
+                  "counts": dict(Counter(x["severity"] for x in findings)),
+                  "threat_counts": dict(Counter(x["severity"] for x in threats)),
+                  "posture_status": level[max((RANK[x["severity"]] for x in posture), default=0)],
+                  "posture_counts": dict(Counter(x["severity"] for x in posture)), "errors": obs.get("errors", {})},
         proposed_action={"action": top["action"], "params": top["params"]} if top else None,
         confidence=top["confidence"] if top else (0.6 if obs.get("errors") else 1.0))
 

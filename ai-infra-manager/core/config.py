@@ -89,7 +89,11 @@ class Settings(BaseSettings):
                                                                   "lstm_demand_only": (2.4, 0.19)}
 
     # Monitoring thresholds: (warning, critical). A value >= threshold gets that status.
-    th_cpu_util: tuple[float, float] = (0.70, 0.90)        # cores used / cores requested
+    # cores used / cores requested. 2026-11-25 (docs/agent_severity_review.md, fix M1): a copy at its measured
+    # response-time limit uses ~2x its 200m request (capacity.csv), so 0.7 / 0.9 flagged light load as critical
+    # (634 of 635 critical passes had p95 within the SLA). Now 80 % / 95 % of that ~2x. Display only: no decision
+    # reads the monitoring status.
+    th_cpu_util: tuple[float, float] = (1.6, 1.9)
     th_mem_util: tuple[float, float] = (0.80, 0.90)        # memory / (replicas x 256Mi limit)
     th_p95_latency: tuple[float, float] = (0.25, 0.30)     # seconds; SLA is 300 ms
     th_data_disk: tuple[float, float] = (0.70, 0.90)       # fullest /data / 200Mi emptyDir limit

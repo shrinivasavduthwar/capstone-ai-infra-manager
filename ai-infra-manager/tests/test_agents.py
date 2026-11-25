@@ -241,7 +241,8 @@ def mon(**changes):
 
 def test_monitoring_levels():
     assert mon(cpu_util=0.5, p95_latency=0.1).findings["metrics"]["cpu_util"]["status"] == "normal"
-    assert mon(cpu_util=0.75).findings["metrics"]["cpu_util"]["status"] == "warning"
+    assert mon(cpu_util=0.75).findings["metrics"]["cpu_util"]["status"] == "normal"      # 2026-11-25: limits 1.6 / 1.9
+    assert mon(cpu_util=1.7).findings["metrics"]["cpu_util"]["status"] == "warning"
     assert mon(p95_latency=0.35).status == "critical"
     assert mon(data_disk_max_bytes=190 * 2**20).findings["metrics"]["data_disk"]["status"] == "critical"
     assert mon(login_failures_by_ip={"198.51.100.77": 3.0}).status == "critical"

@@ -119,6 +119,7 @@ def pass_events(p: dict, actions: list[dict], sla_ms: int, include_steps: bool =
                    "failure": s.get("failures") or [], "cost": (s.get("cost") or {}).get("status"),
                    "costProposals": (s.get("cost") or {}).get("proposals"),
                    "security": (s.get("security") or {}).get("status"),
+                   "posture": (s.get("security") or {}).get("posture_status"),
                    "securityProposals": (s.get("security") or {}).get("proposals"),
                    "vetoes": (s.get("security") or {}).get("vetoes"), "recovery": s.get("recovery"),
                    "anomaly": mon.get("anomaly"), "reasons": agent_reasons(s, reports)},
@@ -234,17 +235,31 @@ def agent_reasons(s: dict, reports: dict | None = None) -> dict:
             or ("all measured values within their limits" if st == "normal" else None)
     sec = s.get("security") or {}
     st = sec.get("status")
+    split = "posture_status" in sec            # passes from 2026-11-25 on: status = active threats only
+    f = reports.get("security")
+    items = (f or {}).get("findings") if isinstance(f, dict) else None
+
+    def top_of(xs, sev):
+        xs = [x for x in xs if isinstance(x, dict) and x.get("severity") == sev] if sev not in (None, "normal") else []
+        return ("; ".join(f"{_SEC_KIND.get(x.get('kind'), x.get('kind'))}: {x.get('message')}" for x in xs[:3])
+                + (f" (+{len(xs) - 3} more)" if len(xs) > 3 else ""))
+
     if st:
-        f = reports.get("security")
-        items = (f or {}).get("findings") if isinstance(f, dict) else None
         if items is not None:
-            top = [x for x in items if isinstance(x, dict) and x.get("severity") == st] if st != "normal" else []
-            out["security"] = ("; ".join(f"{_SEC_KIND.get(x.get('kind'), x.get('kind'))}: {x.get('message')}" for x in top[:3])
-                               + (f" (+{len(top) - 3} more)" if len(top) > 3 else "")) or "no warning or critical finding"
+            pool = [x for x in items if x.get("category") == "threat"] if split else items
+            out["security"] = top_of(pool, st) or ("no active threat (no brute force detected)" if split
+                                                   else "no warning or critical finding")
         else:
             c = sec.get("counts") or {}
             out["security"] = (f"{c.get('critical', 0)} critical, {c.get('warning', 0)} warning findings "
                                "(their details are not part of this recording)") if c else None
+    if split:
+        pst = sec.get("posture_status")
+        if items is not None:
+            out["posture"] = top_of([x for x in items if x.get("category") == "posture"], pst) or "no configuration finding"
+        else:
+            c = sec.get("posture_counts") or {}
+            out["posture"] = f"{c.get('critical', 0)} critical, {c.get('warning', 0)} warning configuration findings"
     cost = s.get("cost") or {}
     st = cost.get("status")
     if st:

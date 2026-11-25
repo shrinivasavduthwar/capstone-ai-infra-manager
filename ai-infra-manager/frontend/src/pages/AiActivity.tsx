@@ -179,6 +179,16 @@ export default function AiActivity() {
                         </Tooltip>
                       );
                     })}
+                    {p.agents.posture && (() => {
+                      const text = `configuration: ${p.agents.posture} — ${p.agents.reasons?.posture ?? "account / configuration findings"} (shown apart from active threats; it does not mean an attack)`;
+                      return (
+                        <Tooltip content={<span className="block max-w-[320px] whitespace-normal">{text}</span>}>
+                          <span tabIndex={0} aria-label={text} title={text} data-testid="chip-posture" className="cursor-help rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[var(--system)]">
+                            <Chip outline tone={p.agents.posture === "critical" ? "warn" : "neutral"}>configuration: {p.agents.posture}</Chip>
+                          </span>
+                        </Tooltip>
+                      );
+                    })()}
                     {p.agents.failure.length > 0 && <Chip tone="warn">failure: {p.agents.failure.length}</Chip>}
                   </div>
                 </td>

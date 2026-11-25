@@ -26,7 +26,7 @@ def kinds(report, severity=None):
 
 def test_live_baseline(obs):
     r = security.evaluate(obs)
-    assert r.status == "critical"
+    assert r.status == "normal" and r.findings["posture_status"] == "critical"     # 2026-11-25: posture apart
     crit = [x for x in r.findings["findings"] if x["severity"] == "critical"]
     assert [x["target"] for x in crit] == ["user:shrinivas-admin"]          # the admin user, nothing else
     assert "s3_account_block_public_access" in kinds(r, "warning")

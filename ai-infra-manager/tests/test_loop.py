@@ -98,7 +98,7 @@ def test_one_pass_recommend_mode_stores_everything_and_changes_nothing(env):
     assert len(rows(env, DecisionRow)) == 1
     line = json.loads(env["out"].read_text().splitlines()[0])
     assert line["decision"]["action"] == "scale_pods" and line["action"]["status"] == "recommended"
-    assert line["cost"]["usd_per_hour"] > 0 and line["security"]["status"] == "critical"
+    assert line["cost"]["usd_per_hour"] > 0 and line["security"]["posture_status"] == "critical"
 
 
 def test_wait_is_not_sent_to_actions(env):
