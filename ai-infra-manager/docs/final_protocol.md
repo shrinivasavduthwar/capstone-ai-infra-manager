@@ -1,4 +1,11 @@
-# Final experiments protocol (validation 2026-11-25 night, final runs 2026-11-26)
+# Final experiments protocol (validation 2026-11-26 morning IST, final runs 2026-11-27)
+
+**Schedule changed on 2026-11-25** (the guide meeting was cancelled; section 8 has the new schedule). Every rule is
+unchanged:
+- the reserved days (2026-11-14..21) are never used for training, tuning, pilots or candidate evidence;
+- the selection rule (section 6) is fixed before any test run;
+- result files in `experiments/results/` are never edited (new runs write new files);
+- every AWS command is shown before it runs, and nothing on AWS changes and no run starts without the user's "go".
 
 Written 2026-11-24 from pilot1 (`docs/pilot_protocol.md`, `docs/pilot_diagnosis.md`); the user's decisions of
 2026-11-25 are in section 12 and applied throughout. Follow it in order. Times are UTC, with IST (UTC+5:30) in
@@ -25,7 +32,7 @@ zone ap-south-1a, at most one web worker, web v1.1.
   night3/night4 (60 min per day, 15-s steps, the flash sale at 12:30 trace time every day, the same noise rule) and
   **one injected spike in every D** at trace hour 18.0 (+120 req/s, 20 s up / 150 s hold / 30 s down, cap 330).
 - Reserved days used (Wikimedia de.wikipedia hourly, CC0; 11-14/15 are in the Night 3 raw file, **11-16..11-20 must be
-  downloaded on 11-25 before 12:00Z**). They are not looked at before the final runs, beyond the builder's check
+  downloaded before the final setup on 11-27**). They are not looked at before the final runs, beyond the builder's check
   that they exist and are complete.
 
 | repeat | W (warm-up, forecaster history) | D (measured) | tail (measured, 20 min) |
@@ -41,7 +48,7 @@ zone ap-south-1a, at most one web worker, web v1.1.
 - **Tail (new, from the diagnosis):** pilot1's fixed 60-min window ended while target tracking still held its worker,
   so the baselines' slow scale-in was never charged (`pilot_diagnosis.md` 2.5). The measured window is **D + 20 min of
   the next day's night traffic**. D-only numbers are reported as well, so they stay comparable with pilot1.
-- **Validation trace `experiments/traces/validation_trace.json`** (Nov 25 only): Night 3 validation days. W =
+- **Validation trace `experiments/traces/validation_trace.json`** (the validation run, morning of 11-26 IST, only): Night 3 validation days. W =
   2026-11-10, D = 2026-11-11, + the same spike, and as tail the first 20 min of 11-10 again (11-12 is a Night 3 test
   day and is not used).
 - **Start state at the start of D, identical for every method:** web v1.1 at 3 pods, 0 web workers (only the
@@ -108,14 +115,16 @@ choice):
 | id | what | status on 11-25 |
 |---|---|---|
 | c0 | current hybrid_p1 (rules v2 + seasonal naive + PPO removal), as deployed in `shrinivas02/ai-manager:1c493e1` | exists |
-| c1 | c0 + **node-add lead-time fix**: the node-add rule looks only as far ahead as a worker needs to be Ready (forecast horizon 3 min, `pilot_diagnosis.md` 4.5) | to implement on 11-25, after the guide meeting |
-| c2 | c1 + **demand-only LSTM** as the live forecaster, with its trust gate calibrated on the validation period (Night 3 val days, diagnosis 4.2) | to implement on 11-25, after the guide meeting |
+| c1 | c0 + **node-add lead-time fix**: the node-add rule looks only as far ahead as a worker needs to be Ready (measured start-up + a margin from the data; `pilot_diagnosis.md` 4.5). Pod scale-up unchanged. A config option; c0 stays exactly reproducible | implemented and tested offline on the night of 11-25 |
+| c2 | c1 + **demand-only LSTM** as the live forecaster, with its trust gate calibrated on the validation period (Night 3 val days, diagnosis 4.2) | implemented and tested offline on the night of 11-25 |
+| c1b | optional: a small change for the pilot1 spike peak (section 6 note) | only if the offline evidence supports it **and the user approves**; otherwise not run |
 
 Decided (2, 2026-11-25): c1 is allowed as a candidate; the candidates are exactly c0, c1, c2. Dropped: RL v3 (4.4) and
 forecast-aware scale-down + minimum node lifetime (4.3, ~0 saving on pilot1). Note for the write-up: on Night 3
 validation the demand-only LSTM had MAE 9.38 vs 7.44 for seasonal naive (diagnosis 4.2); c2 is tested anyway, and the
 rule below decides. A candidate whose code, tests and 10-min check are not ready before the validation setup is not
-run, and that is recorded in `final_selection.json`. No candidate is implemented before the guide meeting.
+run, and that is recorded in `final_selection.json`. The offline evidence for each candidate is in
+`docs/candidates_offline.md`. A candidate that the evidence says would make SLA worse is flagged there.
 
 **Rule** (the user's rule, made exact):
 1. Validation run = b and every candidate (c0, c1, c2), each on `validation_trace.json`, with the same run design as
@@ -127,7 +136,7 @@ run, and that is recorded in `final_selection.json`. No candidate is implemented
 5. Write the choice and all validation numbers to `experiments/results/final_selection.json` and commit it **before
    the first final run starts**.
 
-## 7. Freeze (morning of 2026-11-26)
+## 7. Freeze (evening of 2026-11-26)
 
 Frozen and recorded in `experiments/results/final_freeze.json` (committed; git tag `final-freeze-2026-11-26`, not pushed
 without the user's OK):
@@ -148,20 +157,24 @@ and is written in `final_freeze.json` with the reason.
 
 | when (UTC) [IST] | what |
 |---|---|
-| 11-25, before the guide meeting | nothing implemented; protocol updated with the decisions; eviction permission applied to the cluster (section 10.1) |
-| 11-25, after the guide meeting | implement c1 and c2 (settings, tests, image); download 11-16..11-20; build `final_trace.json` + `validation_trace.json`; `pytest tests/test_night3_trace.py`; 10-min `pilottest`-style check with the new image, incl. the teardown |
-| before the validation setup | **show the estimated AWS cost vs the remaining credit to the user** (section 11) and wait for the go-ahead |
-| 11-25 night, start S (target 13:00Z [18:30]) | validation setup (ASG 0 → 1 load generator; AWS commands shown first) |
-| S + 0:30 → S + 9:10 | validation: b (85 min), c0, c1, c2 (3 × 145 min) = 8 h 40 |
-| S + 9:10 → S + 10:15 | collect, report, teardown (ASG 0) |
-| 11-26 00:15Z → 02:30Z [05:45 → 08:00] | apply the rule (section 6), commit `final_selection.json`, freeze (section 7), set the chosen settings on the in-cluster loop, `loop_location none` |
-| 11-26 02:30Z → 03:00Z [08:00 → 08:30] | **show the cost estimate vs remaining credit again**, final setup + pre-checks (section 10) |
-| 11-26 03:00Z → 18:45Z [08:30 → 00:15 11-27] | 9 runs (option B): r1 a, b, c; r2 c, b, a; r3 b, c, a |
-| 11-26 18:45Z → 21:15Z [00:15 → 02:45] | fault comparison (section 9) |
-| 11-26 21:15Z → 22:00Z [02:45 → 03:30 11-27] | collect, report, teardown, verify ASG 0, `pilot_aws.sh remove` |
+New schedule (2026-11-25, guide meeting cancelled):
 
-If S is later than 14:00Z [19:30], the validation's teardown ends after 00:15Z and every later row moves by the same amount; the
-fault phase is then shortened first (section 4).
+| when (UTC) [IST] | what |
+|---|---|
+| night of 11-25 | implement c1 and c2 as settings (c0 reproducible), offline evidence (`docs/candidates_offline.md`), agent severity fixes (display only), tests, new image, test pull, rollout with the loop OFF (`switch none`); validation pre-flight (section 10). **Stop and wait for the user's "go"** |
+| before the validation setup | **show the estimated AWS cost vs the remaining credit to the user** (section 11) and wait for the go-ahead |
+| 11-26 morning, start S (target ~11-25 23:30Z [05:00 11-26]) | validation setup (ASG 0 → 1 load generator; AWS commands shown first) |
+| S + 0:30 → S + 9:10 | validation: b (85 min), c0, c1, c2 (3 × 145 min) = 8 h 40 (+145 min if the user approves c1b) |
+| S + 9:10 → S + 10:15 | collect, report, teardown (ASG 0) |
+| 11-26 evening [IST] | analyse, apply the rule (section 6), commit `final_selection.json`, freeze (section 7), set the chosen settings on the in-cluster loop, `loop_location none` |
+| 11-27 02:30Z → 03:00Z [08:00 → 08:30] | **show the cost estimate vs remaining credit again**, download the reserved days, build `final_trace.json`, final setup + pre-checks (section 10) |
+| 11-27 03:00Z → 18:45Z [08:30 → 00:15 11-28] | 9 runs (option B): r1 a, b, c; r2 c, b, a; r3 b, c, a |
+| 11-27 18:45Z → 21:15Z [00:15 → 02:45] | fault comparison vs plain Kubernetes (section 9) |
+| 11-27 21:15Z → ~22:30Z [02:45 → 04:00 11-28] | collect, teardown, verify ASG 0, `pilot_aws.sh remove` (with slack) |
+| 11-28 | results and report; final teardown; **stop the server** (AWS change, shown first) |
+
+The validation must end, and its teardown finish, before the 11-26 evening analysis; with S = 23:30Z it ends ~09:45Z
+[15:15]. If the final runs start late, every row moves by the same amount and the fault phase is shortened first (section 4).
 
 ## 9. Fault handling: Ours (frozen) vs plain Kubernetes
 
@@ -214,9 +227,9 @@ server $0.10075 + $0.005 + 30 GB gp3 = $0.1095/h):
 | validation: load generator ~10.7 h + web worker ≤ 2.1 h × 4 runs (W 1.0 + D ≤ 0.8 + tail ≤ 0.33) | 10.7 + 8.4 | ≈ $1.77 |
 | final, option A for reference: load generator ~17.5 h + web worker ≤ 2.1 h × 6 runs + ~1.5 h for the fault phase (incl. the replacement after stop-node) | 17.5 + 14.1 | ≈ $2.92 |
 | contingency: one re-run (2 workers × 2.4 h) | 4.8 | ≈ $0.45 |
-| server, 11-25 + 11-26 (runs anyway) | 48 | ≈ $5.26 |
+| server, 11-25 to 11-28 (runs anyway; 4 days with the new schedule) | 96 | ≈ $10.51 |
 | detailed monitoring + target-tracking alarms during a/b | not priced from the Pricing API here | check the budget after validation |
-| **total incl. the server** | | option A ≈ $10.4; **option B (chosen) ≈ $10.6** |
+| **total incl. the server** | | option B (chosen) ≈ $10.6 with 2 server days; **≈ $15.9 with the 4 server days of the new schedule** [E]; recomputed from a fresh budget read in the pre-flight |
 
 Validation with b + c0, c1, c2 is the same 4 runs as above (b is shorter without W, so ≤ $1.77).
 **Before each night, the budget is read again and this table is recomputed and shown to the user against the
@@ -239,8 +252,8 @@ teardown (9.2 h ≈ $0.85 in pilot1), which item 10.1 guards against.
    the estimated AWS cost vs the remaining credit is shown to the user before any run starts (sections 10.5, 11).
    Each AWS command is still shown before it runs.
 
-Also decided: no candidate is implemented before the user's guide meeting on 2026-11-25; implementation and the
-validation run follow it.
+Superseded on 2026-11-25: the guide meeting was cancelled. Candidates are implemented and tested offline on the night
+of 11-25, validation runs on the morning of 11-26 (IST), the final runs on 11-27 (section 8).
 
 Open for the implementation step: c2 is read as c1 + the demand-only LSTM (cumulative, as "+" in the decision). If
 the user meant c0 + LSTM instead, only the c2 row in section 6 changes.
