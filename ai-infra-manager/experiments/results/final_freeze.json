@@ -182,7 +182,8 @@
  },
  "traces": {
   "validation_trace.json": "add905e3ef7b08ac29e9bf9fdf765ce7b918cff1c9e4c14189fbc11be3ccaece",
-  "final_trace.json": "added when built from the reserved days (builder below)",
+  "final_trace.json": "1730aa57e04d737984fabe3d3b35ac160d5ce86838f7e51449898a5f2a83ec99",
+  "final_trace.json built": "2026-11-26T21:25Z from wikimedia_de_hourly_2026-11-13T23_2026-11-21T00.json (170 hourly items, 21664 bytes, sha256 9f0f1ab22cebfe1cf26d387e93a909f8c77189e73d8344ed85963d0523ff603c)",
   "builder build_final_trace.py": "ffb8f6385d1150ecf6ce3017599cc10cf3e0f4dc047c62a2a37a99ef90f709b9",
   "builder build_trace.py (compression rules)": "e058de3c915aa0262a095d53e9863eb706d933c583b6f2763279f0612838b2f9"
  },
