@@ -1,0 +1,190 @@
+{
+ "frozen_utc": "2026-11-26T16:37:20Z",
+ "approved_by_user": "2026-11-26 (message: 'Freeze c1b with image c369348')",
+ "choice": "c1b",
+ "selection": "experiments/results/final_selection.json (val1, fixed rule of final_protocol.md section 6)",
+ "git_commit": "c369348",
+ "image": {
+  "tag": "shrinivas02/ai-manager:c369348",
+  "digest": "sha256:f154de4ff24a4c089e062a2ee16afc314a6fb332715910eb5715c20378394d36",
+  "differs_from_validated_a9e94d1": "backend/llm.py only (Ask-the-AI retrieval fix); agents/, core/, ml/, models and margins byte-identical"
+ },
+ "web_image": {
+  "tag": "shrinivas02/web:v1.1",
+  "digest": "sha256:eee53af7646c7deb26865c53870365e99ad04b1cdce89aad14d58414dee7f1a5"
+ },
+ "locust_image": {
+  "tag": "locustio/locust:2.47.0",
+  "digest": "sha256:90fdf5b9632e67bb556d17784095652871be68318c5074731d911d4caaa42cc3"
+ },
+ "model_sha256": {
+  "ml/models/rl_hybrid_p1_seed0.zip": "217b7b83ed38945e65a6b0b7f76f498d4bfa78c5813548d9d92bef6d82a8478a",
+  "ml/models/rl_hybrid_p1_seed0_obsnorm.json": "63c189b3d8fa01df492c741b707fd79fae346a924ed4002d9fba3fbd0ca94d2e",
+  "ml/models/rules_v2.json": "84c6220a4b497a29344bcf6e3472cdec224e1e812ae663036497cb9ea88ec2c1",
+  "ml/models/twin.json": "2089e181a202a535ccdcd626adf84a94553259137aa1c3106857b2b56c2b35b1",
+  "experiments/results/night3_forecast_margins.json": "678f54920654e5e6b139aa7e503f779bfe6367108f688912300ae1e623e4a49b",
+  "ml/models/anomaly_iforest.joblib": "8267fb899ceef616226a708d108cbaf39d7d470cfed2e964b3c7b4c58330884b",
+  "ml/models/anomaly_iforest.json": "e88e228dd82a14a97521e4e5457c9bbac04762e76a701f36411ffc96144c135a"
+ },
+ "candidate_c1b_loop_env": {
+  "NODE_FORECAST_HORIZON_S": "180",
+  "PODS_WITH_WORKER": "10"
+ },
+ "loop_args": [
+  "python",
+  "-m",
+  "agents.loop",
+  "--mode",
+  "autonomous",
+  "--allow-autonomous",
+  "--policy",
+  "hybrid_p1",
+  "--interval",
+  "30"
+ ],
+ "resolved_settings_c1b": {
+  "prometheus_url": "http://localhost:9090",
+  "aws_region": "ap-south-1",
+  "server_name_tag": "capstone-server",
+  "k8s_namespace": "demo",
+  "k8s_deployment": "web",
+  "asg_name": "capstone-workers",
+  "audit_bucket": "x",
+  "mode": "recommend",
+  "dry_run": false,
+  "min_pods": 1,
+  "max_pods": 10,
+  "min_nodes": 0,
+  "max_nodes": 2,
+  "forecaster": "seasonal_naive",
+  "node_forecast_horizon_s": 180.0,
+  "pods_with_worker": 10,
+  "decision_policy": "hybrid_p1",
+  "hybrid_model": "ml/models/rl_hybrid_p1_seed0.zip",
+  "api_ws_poll_seconds": 1.0,
+  "stratus_tick_seconds": 5.0,
+  "forecast_day_seconds": 3600,
+  "forecast_day_origin_epoch": 0.0,
+  "cooldown_seconds": 120,
+  "cooldown_scale_up_seconds": 45,
+  "cooldown_scale_down_seconds": 240,
+  "cooldown_nodes_seconds": 120,
+  "verify_after_seconds": 60,
+  "loop_location": "laptop",
+  "require_loop_lease": false,
+  "pass_budget_seconds": 30.0,
+  "collector_timeout_seconds": 15.0,
+  "trivy_timeout_seconds": 600,
+  "known_good_after_seconds": 300,
+  "forecast_trust_thresholds": {
+   "lstm_night3": [
+    2.2,
+    0.19
+   ],
+   "seasonal_naive": [
+    2.7,
+    0.19
+   ],
+   "lstm_demand_only": [
+    2.4,
+    0.19
+   ]
+  },
+  "th_cpu_util": [
+   1.6,
+   1.9
+  ],
+  "th_mem_util": [
+   0.8,
+   0.9
+  ],
+  "th_p95_latency": [
+   0.25,
+   0.3
+  ],
+  "th_data_disk": [
+   0.7,
+   0.9
+  ],
+  "th_node_disk": [
+   0.8,
+   0.9
+  ],
+  "th_node_cpu": [
+   0.8,
+   0.95
+  ],
+  "th_login_fail_rate": [
+   0.5,
+   2.0
+  ],
+  "pod_memory_limit_bytes": 268435456,
+  "data_disk_limit_bytes": 209715200,
+  "sla_p95_seconds": 0.3,
+  "replica_dip_seconds": 60,
+  "new_pod_window_seconds": 120,
+  "planned_change_window_seconds": 180,
+  "recent_image_change_minutes": 30,
+  "node_join_grace_seconds": 300,
+  "per_pod_rps": 52.0,
+  "server_max_pods": 4,
+  "target_utilisation": 0.7,
+  "pods_per_worker": 4,
+  "cost_min_pods": 2,
+  "idle_window_minutes": 10,
+  "idle_node_cpu": 0.2,
+  "experiment_namespaces": [
+   "loadgen"
+  ],
+  "loadgen_node_label": "capstone/loadgen",
+  "price_cache_hours": 24.0,
+  "never_block_cidrs": [
+   "10.0.0.0/8",
+   "172.16.0.0/12",
+   "192.168.0.0/16",
+   "127.0.0.0/8",
+   "169.254.0.0/16",
+   "100.64.0.0/10",
+   "0.0.0.0/8",
+   "224.0.0.0/4",
+   "::1/128",
+   "fc00::/7",
+   "fe80::/10"
+  ],
+  "operator_cidrs": [
+   "49.36.32.0/24",
+   "106.192.221.0/24"
+  ],
+  "security_group_name": "capstone-sg",
+  "block_ip_max_ttl_minutes": 60,
+  "block_ip_max_entries": 20,
+  "block_ip_cooldown_seconds": 30,
+  "blocklist_configmap": "web-blocklist"
+ },
+ "baselines": {
+  "a_threshold": "every 30 s web CPU / requested > 0.80 -> +1 pod (max 10); < 0.40 for 5 min -> -1 (min 3); 60 s after a change",
+  "b_hpa": {
+   "apiVersion": "autoscaling/v2",
+   "minReplicas": 3,
+   "maxReplicas": 10,
+   "cpu_averageUtilization": 80,
+   "behavior": "default"
+  },
+  "target_tracking": {
+   "PolicyName": "pilot-target-tracking-server-cpu",
+   "TargetValue": 70.0,
+   "MetricName": "CPUUtilization",
+   "Namespace": "AWS/EC2",
+   "Statistic": "Average",
+   "Dimensions": "InstanceId = the server",
+   "load_generator_protected_from_scale_in": true
+  }
+ },
+ "traces": {
+  "validation_trace.json": "add905e3ef7b08ac29e9bf9fdf765ce7b918cff1c9e4c14189fbc11be3ccaece",
+  "final_trace.json": "added when built from the reserved days (builder below)",
+  "builder build_final_trace.py": "ffb8f6385d1150ecf6ce3017599cc10cf3e0f4dc047c62a2a37a99ef90f709b9",
+  "builder build_trace.py (compression rules)": "e058de3c915aa0262a095d53e9863eb706d933c583b6f2763279f0612838b2f9"
+ },
+ "not_frozen": "the experiment driver (experiments/pilot.py, planb.py, faultcmp.py) and scripts: harness, may get driver-only fixes"
+}

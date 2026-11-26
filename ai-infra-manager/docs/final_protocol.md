@@ -284,3 +284,30 @@ unchanged.
   calls may not reach the limit while Ours runs 8–10 copies with a worker (twin, SIMULATION).
 - **stop-node from the cluster needs `ec2:StopInstances`** on `capstone-workers` instances only
   (`scripts/pilot_aws.sh apply-faults`, removed by `remove`). Without it the pair is skipped with that reason.
+
+## 14. FROZEN 2026-11-26 (approved by the user): Ours = c1b on image c369348
+
+Full record: `experiments/results/final_freeze.json`; git tag `final-freeze-2026-11-26` (local, not pushed). From now
+on, nothing in this list changes until the last final run is collected.
+
+**Selection.** val1, fixed rule (section 6): every candidate had 0 SLA s (= b). The cheapest was c1b at $0.0631, and
+no other candidate was within 3 %.
+- Note: c0's and c1's W → D worker removal failed (drain 404), so the test setup's worker was charged to them for about
+  5 min.
+- Without that charge, c1 costs $0.0630, which ties with c1b (within 3 %). The p95 max decides (210 vs 270 ms), so the
+  choice is the same.
+
+| item | frozen value |
+|---|---|
+| image | `shrinivas02/ai-manager:c369348`, digest `sha256:f154de4ff24a4c089e062a2ee16afc314a6fb332715910eb5715c20378394d36` |
+| vs validated a9e94d1 | only `backend/llm.py` (Ask-the-AI retrieval fix); `agents/`, `core/`, `ml/`, models, margins byte-identical |
+| c1b loop settings | `NODE_FORECAST_HORIZON_S=180`, `PODS_WITH_WORKER=10`; `hybrid_p1`, forecaster `seasonal_naive`, autonomous, 30 s |
+| `rl_hybrid_p1_seed0.zip` / `_obsnorm.json` | `217b7b83…478a` / `63c189b3…4d2e` |
+| `rules_v2.json` / `twin.json` | `84c6220a…c2c1` / `2089e181…35b1` |
+| `night3_forecast_margins.json` | `678f5492…a49b` |
+| `anomaly_iforest.joblib` / `.json` | `8267fb89…884b` / `e88e228d…135a` |
+| web v1.1 / Locust 2.47.0 | `sha256:eee53af7…dee7f1a5` / `sha256:90fdf5b9…a42cc3` |
+| baselines | a, b and the target tracking as in section 1 (values in `final_freeze.json`) |
+| traces | `validation_trace.json` `add905e3…ccae`; `final_trace.json` hash added when it is built; builder `ffb8f638…09b9` |
+
+The experiment driver and scripts (harness) are not frozen: driver-only fixes are allowed and listed in section 13.

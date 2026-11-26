@@ -12,7 +12,7 @@
 # Finish: docs/pilot_finish.md (experiments/pilot_finish.sh). Final runs: docs/final_run_checklist.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-IMAGE=${IMAGE:-shrinivas02/ai-manager:a9e94d1}
+IMAGE=${IMAGE:-shrinivas02/ai-manager:c369348}   # frozen 2026-11-26 (docs/final_protocol.md section 14)
 R=experiments/results
 PY=.venv/bin/python
 kc() { kubectl --request-timeout=30s "$@"; }
