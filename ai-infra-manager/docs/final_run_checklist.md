@@ -143,6 +143,10 @@ The output must say:
 - `faults 1`;
 - planned end 21:25Z, then teardown.
 
+**Earlier start (decided 2026-11-26, user):** nothing depends on the time of day (traces are in compressed time
+from each run's own TRACE_START), so the run may start as soon as the short test is clean. Then omit
+`FAULT_END_UTC`: pilot.sh sets the fault deadline to the end of the runs + 9300 s (2 h 35).
+
 If the start is late, keep `FAULT_END_UTC=21:25Z`. The driver then shortens the fault phase (the stop-node pair is
 dropped first), and no run is dropped.
 

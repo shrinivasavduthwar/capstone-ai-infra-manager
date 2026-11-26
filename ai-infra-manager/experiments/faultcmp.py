@@ -47,6 +47,8 @@ BASELINE_S, OBSERVE_S, CONFIRM_S, RESET_S, CHECK_S = 120, 600, 180, 300, 180
 NODE_WAIT_S = 600                       # a replacement worker Ready (stop-node slots, before and after)
 PROBE_S, POLL_S = 5, 5
 LEAK_MAX_CALLS = 240
+LOGIN_CLEAR_S = 660                     # security agent's login window (600 s) + 60 s, between two brute-force attacks
+LAST: dict = {}                         # fault -> last injection time (this phase)
 
 
 class Stopped(BaseException):
@@ -139,6 +141,7 @@ def run_phase(cl, ev, end_by: float, candidate: str, clock=time.time, sleep=time
     """The whole fault phase. cl = cluster operations (K8sCluster or a fake); ev = event sink.
     Returns {slot id: result}. Never raises for one slot's failure: the slot is recorded as failed, the next runs."""
     out = {}
+    LAST.clear()
     ev(event="fault_phase_start", candidate=candidate, end_by=end_by, slots=[f"{f}/{c}" for f, c in SLOTS],
        typical_s=typical_s())
     cl.loop("none")
@@ -186,12 +189,21 @@ def slot(cl, ev, fault: str, cond: str, clock, sleep) -> dict:
         cl.ensure_worker(NODE_WAIT_S)
         cl.spread()
         cl.wait_web(RESET_S)
+    if fault == "brute-force" and cond == "ours" and LAST.get("brute-force") is not None:
+        # the security agent counts failed logins over a sliding 10-min window of the app's logs: Ours must not see
+        # the plain slot's attack (finaltest: blocked within 1 s of its own attack because it did)
+        ready_at = LAST["brute-force"] + LOGIN_CLEAR_S
+        if clock() < ready_at:
+            ev(event="fault_wait", slot=sid, reason="previous attack still in the login window", wait_s=round(ready_at - clock()))
+        while clock() < ready_at:
+            sleep(POLL_S)
     ev(event="fault_slot_start", slot=sid, fault=fault, condition=cond)
     cl.loop("cluster" if cond == "ours" else "none")
     t_base = clock()
     while clock() < t_base + BASELINE_S:
         sleep(POLL_S)
     start = clock()
+    LAST[fault] = start
     ev(event="fault_start", slot=sid, fault=fault, condition=cond, state=cl.state(probe=False))
     box: dict = {}
 
@@ -272,9 +284,13 @@ class K8sCluster:
         return self.pb.wait_until(lambda: deploy_ok(self.state(probe=False)), timeout)
 
     def ensure_worker(self, timeout):
-        self.pb.wait_until(lambda: self._worker_ready(), timeout)
-        if not self._worker_ready():
+        """A Ready web worker. None requested -> request one at once (finaltest 2026-11-26: waiting first cost 10 min);
+        one listed but joining (e.g. the ASG's replacement after stop-node) -> wait for it."""
+        ids, _ = self.pb.web_worker_ids()
+        if not ids:
             self.pl.ensure_one_web_worker()
+            return
+        self.pb.wait_until(lambda: self._worker_ready(), timeout)
 
     def _worker_ready(self):
         ids, _ = self.pb.web_worker_ids()

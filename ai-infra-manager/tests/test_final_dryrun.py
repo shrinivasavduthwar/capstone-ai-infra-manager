@@ -457,3 +457,45 @@ def test_boundary_scales_web_down_before_d_and_drains_only_when_settled(monkeypa
     assert names[i3 + 1] == f"settled {p.PRE_S - 15}"
     j = names.index("remove i-web c1b@r1-boundary")
     assert calls[j][1] >= td and names[j - 1] == "settled 30" and names[j + 1] == "start_state"
+
+
+# ---------------- finaltest 2026-11-26 findings ----------------
+
+def test_ours_brute_force_never_sees_the_plain_attack_in_its_login_window(fc):
+    res, cl, evs, _ = run(fc)
+    starts = {e["slot"]: e for e in evs if e.get("event") == "fault_slot_start"}
+    assert not [e for e in evs if e.get("event") == "fault_wait"]          # full timing: already > 660 s apart
+    fc.configure(True)
+    try:
+        res, cl, evs, _ = run(fc)
+        w = [e for e in evs if e.get("event") == "fault_wait"]
+        assert len(w) == 1 and w[0]["slot"] == "brute-force/ours" and w[0]["wait_s"] > 0
+        inj = [c for c in cl.calls if c[0] == "inject"]
+        assert inj[0][1:3] == ("brute-force", "plain") and inj[1][1:3] == ("brute-force", "ours")
+    finally:
+        sys.modules.pop("faultcmp", None)
+    assert starts
+
+
+def test_fault_setup_requests_a_worker_at_once_when_none_is_listed(fc):
+    calls = []
+
+    class PB:
+        def __init__(self, ids):
+            self.ids = ids
+
+        def web_worker_ids(self):
+            return self.ids, {}
+
+        def wait_until(self, fn, timeout, every=5):
+            calls.append(("wait", timeout))
+            return True
+
+    class PL:
+        def ensure_one_web_worker(self):
+            calls.append(("launch",))
+    fc.K8sCluster(PB([]), PL()).ensure_worker(600)
+    assert calls == [("launch",)]                                         # finaltest: waited 600 s first
+    calls.clear()
+    fc.K8sCluster(PB(["i-new"]), PL()).ensure_worker(600)
+    assert calls == [("wait", 600)]                                       # a joining replacement: wait for it
