@@ -265,6 +265,44 @@ def extra_sample(row_kind):
         return {}
 
 
+PRE_S = 30 if TEST else 90          # web -> 3 this long before the end of W (boundary step 1)
+
+
+def web_settled(timeout: float) -> bool:
+    """web at its spec: every pod available, none terminating. Event with the result."""
+    def ok():
+        c = k8s()
+        d = c.AppsV1Api().read_namespaced_deployment("web", "demo")
+        pods = c.CoreV1Api().list_namespaced_pod("demo", label_selector="app=web").items
+        return ((d.status.available_replicas or 0) == d.spec.replicas == len(pods)
+                and not any(p.metadata.deletion_timestamp for p in pods))
+    t0 = time.time()
+    r = planb.wait_until(ok, max(5, timeout), every=3)
+    ev(event="web_settled", ok=r, waited_s=round(time.time() - t0, 1))
+    return r
+
+
+def remove_worker_retry(iid: str, seg_id: str, tries: int = 3) -> bool:
+    """Audited removal (core.actions, teardown) with up to `tries` attempts; between attempts web is let settle. An
+    instance no longer in the ASG counts as removed (never a second decrement)."""
+    for k in range(1, tries + 1):
+        ids, st = planb.web_worker_ids()
+        if iid not in st.get("asg_instances", ids):
+            ev(event="worker_removed", segment=seg_id, instance_id=iid, attempt=k, note="not in the ASG any more")
+            return True
+        r = planb.act("scale_nodes", {"delta": -1, "instance_id": iid}, by="teardown")
+        if r.status == "success":
+            ev(event="worker_removed", segment=seg_id, instance_id=iid, attempt=k)
+            return True
+        ev(event="worker_remove_retry", segment=seg_id, instance_id=iid, attempt=k, status=r.status,
+           message=(r.message or "")[:160])
+        if k < tries:
+            web_settled(60)
+            STOP.wait(10)
+    ev(event="worker_remove_failed", segment=seg_id, instance_id=iid, tries=tries)
+    return False
+
+
 def check_entries(entries):
     """Refuse a bad METHODS list before anything changes: unknown methods, a repeated entry (its samples would be
     merged in the report), or a mix of plain and @repeat entries."""
@@ -305,7 +343,8 @@ def start_state(m: str) -> bool:
                 hpa(False); repaired.append("hpa deleted")
             if (s["asg_desired"] or 1) > 1:
                 for iid in planb.web_worker_ids()[0]:
-                    planb.remove_worker(iid, f"{m}-start-repair"); repaired.append(f"removed {iid}")
+                    ok_ = remove_worker_retry(iid, f"{m}-start-repair")
+                    repaired.append(f"{'removed' if ok_ else 'could not remove'} {iid}")
             s = read()
         ev(event="start_state", method=m, ok=ok(s), repaired=repaired, **s)
         return ok(s)
@@ -389,8 +428,9 @@ def run():
             if skip_w:
                 # ---- no warm-up: the same start state as after a W boundary (3 pods, no web worker) ----
                 web_patch(image="shrinivas02/web:v1.1", replicas=3)
+                web_settled(120)
                 for iid in planb.web_worker_ids()[0]:
-                    planb.remove_worker(iid, f"{m}-prepare")
+                    remove_worker_retry(iid, f"{m}-prepare")
                 set_locust(ts - offsets[m], td + D_S + TAIL_S + 600)
                 wait_abs(td)
             else:
@@ -403,7 +443,12 @@ def run():
                 wait_abs(ts)
                 ev(event="phase", method=m, phase="W", start=planb.utc(ts))
                 seg = {"id": f"{m}-W", "kind": "W"}
+                pre_done = False
                 while not STOP.is_set() and time.time() < ts + W_S:
+                    if not pre_done and time.time() >= ts + W_S - PRE_S:
+                        # boundary step 1, PRE_S before D: web -> 3 and settled, so the drain at D never meets a pod
+                        # that the scale-down deletes mid-eviction (val1: c0 / c1 drain 404, worker kept into D)
+                        web_patch(replicas=3); web_settled(PRE_S - 15); pre_done = True
                     planb.sample(seg, None)
                     planb.SAMPLES[-1].update({"method": m, "phase": "W", **extra_sample("W")})
                     if time.time() - last_save > 1800:
@@ -411,10 +456,11 @@ def run():
                     wait_abs(min(ts + (int((time.time() - ts) // 15) + 1) * 15, ts + W_S))
                 if STOP.is_set():
                     reason = "sigterm"; break
-                # ---- boundary: 3 pods, no web worker ----
+                # ---- boundary step 2: 3 pods (again, if step 1 was skipped), no web worker ----
                 web_patch(replicas=3)
+                web_settled(30)
                 for iid in planb.web_worker_ids()[0]:
-                    planb.remove_worker(iid, f"{m}-boundary")
+                    remove_worker_retry(iid, f"{m}-boundary")
             # ---- the start state at D (protocol section 2: identical for every method), checked + recorded ----
             start_state(m)
             # ---- switch the method on ----

@@ -344,6 +344,8 @@ def test_driver_run_end_to_end_offline(monkeypatch, dry, tmp_path):
     monkeypatch.setattr(p, "extra_sample", lambda k: {})
     monkeypatch.setattr(p, "threshold", lambda stop: None)
     monkeypatch.setattr(p, "fault_phase", lambda c: calls.append(("fault_phase", (c,), {}, now[0])) or "finished")
+    monkeypatch.setattr(p, "web_settled", lambda t: True)
+    monkeypatch.setattr(p, "remove_worker_retry", lambda iid, seg: True)
     samples = []
     monkeypatch.setattr(p.planb, "sample", lambda seg, off: samples.append({"seg": seg["id"], "t": now[0]}) or
                         p.planb.SAMPLES.append({}))
@@ -376,3 +378,82 @@ def test_driver_run_end_to_end_offline(monkeypatch, dry, tmp_path):
     for m in p.METHODS:
         assert per[f"{m}-D"] == 240 and per[f"{m}-tail"] == 80                          # 60 + 20 min of 15-s samples
         assert per.get(f"{m}-W", 0) == (240 if p.kind(m) == "c" else 0)
+
+
+# ---------------- boundary removal: settle first, retry (val1: c0 / c1 drain 404 kept the W worker into D) ----------
+
+class R:
+    def __init__(self, status, message=""):
+        self.status, self.message, self.action_id = status, message, 1
+
+
+def boundary_stubs(monkeypatch, p, results, in_asg=True):
+    acts, evs = [], []
+    monkeypatch.setattr(p.planb, "act", lambda a, prm, by="x": acts.append((a, prm, by)) or results.pop(0))
+    monkeypatch.setattr(p.planb, "web_worker_ids", lambda: (["i-w"], {"asg_instances": ["i-w", "i-lg"] if in_asg else ["i-lg"]}))
+    monkeypatch.setattr(p, "web_settled", lambda t: evs.append(("settled", t)) or True)
+    monkeypatch.setattr(p, "ev", lambda **e: evs.append(e))
+    monkeypatch.setattr(p.STOP, "wait", lambda s: False)
+    return acts, evs
+
+
+def test_removal_retries_after_the_val1_drain_404(monkeypatch):
+    p = load(monkeypatch)
+    acts, evs = boundary_stubs(monkeypatch, p, [R("failed", "NotFoundException: (404) pods web-x not found"), R("success")])
+    assert p.remove_worker_retry("i-w", "c0@r1-boundary") is True
+    assert len(acts) == 2 and acts[0] == ("scale_nodes", {"delta": -1, "instance_id": "i-w"}, "teardown")
+    assert ("settled", 60) in evs                                    # web let settle between attempts
+    assert [e.get("event") for e in evs if isinstance(e, dict)] == ["worker_remove_retry", "worker_removed"]
+
+
+def test_removal_never_decrements_twice_and_reports_a_final_failure(monkeypatch):
+    p = load(monkeypatch)
+    acts, evs = boundary_stubs(monkeypatch, p, [], in_asg=False)      # already gone from the ASG
+    assert p.remove_worker_retry("i-w", "x") is True and acts == []
+    p = load(monkeypatch)
+    acts, evs = boundary_stubs(monkeypatch, p, [R("failed")] * 3)
+    assert p.remove_worker_retry("i-w", "x") is False and len(acts) == 3
+    assert evs[-1]["event"] == "worker_remove_failed"
+
+
+def test_boundary_scales_web_down_before_d_and_drains_only_when_settled(monkeypatch, dry):
+    """In the end-to-end driver: for every c run, web -> 3 happens PRE_S before D (inside W), and the worker removal
+    comes after a settle check, at D."""
+    _, plan = dry
+    p = load(monkeypatch, METHODS="c1b@r1", SKIP_W="a,b", TAIL_S="1200", TRACE_START="1000000", TEARDOWN_AT_END="0")
+    now = [1000000.0 - 600]
+    calls = []
+
+    class FakeTime:
+        @staticmethod
+        def time():
+            return now[0]
+    monkeypatch.setattr(p, "time", FakeTime)
+    monkeypatch.setattr(p, "wait_abs", lambda t: now.__setitem__(0, max(now[0], t)))
+    monkeypatch.setattr(p.json, "load", lambda f: plan)
+    monkeypatch.setattr(p, "open", lambda *a, **k: None, raising=False)
+    for name in ("set_locust", "loop_configure", "loop_location", "loop_recommend", "tt_on", "tt_off", "hpa",
+                 "save_locust_log", "start_state"):
+        monkeypatch.setattr(p, name, lambda *a, _n=name, **k: calls.append((_n, now[0])))
+    monkeypatch.setattr(p, "web_patch", lambda **k: calls.append((f"web_patch {k}", now[0])))
+    monkeypatch.setattr(p, "web_settled", lambda t: calls.append((f"settled {t}", now[0])) or True)
+    monkeypatch.setattr(p, "remove_worker_retry", lambda iid, seg: calls.append((f"remove {iid} {seg}", now[0])) or True)
+    monkeypatch.setattr(p, "ensure_one_web_worker", lambda: "i-web")
+    monkeypatch.setattr(p, "extra_sample", lambda k: {})
+    monkeypatch.setattr(p.planb, "sample", lambda seg, off: p.planb.SAMPLES.append({}))
+    for name in ("save", "safe_state"):
+        monkeypatch.setattr(p.planb, name, lambda *a, **k: None)
+    monkeypatch.setattr(p.planb, "web_worker_ids", lambda: (["i-web"], {"asg_instances": ["i-web"]}))
+    monkeypatch.setattr(p, "ev", lambda **e: None)
+    monkeypatch.setattr(p.planb, "ev", lambda **e: None)
+    import signal
+    monkeypatch.setattr(signal, "signal", lambda *a: None)
+    p.run()
+    starts, d, _ = p.schedule(1000000)
+    td = d["c1b@r1"]
+    names = [c[0] for c in calls]
+    i3 = names.index("web_patch {'replicas': 3}")
+    assert td - p.PRE_S <= calls[i3][1] < td                          # inside W, PRE_S before D
+    assert names[i3 + 1] == f"settled {p.PRE_S - 15}"
+    j = names.index("remove i-web c1b@r1-boundary")
+    assert calls[j][1] >= td and names[j - 1] == "settled 30" and names[j + 1] == "start_state"
