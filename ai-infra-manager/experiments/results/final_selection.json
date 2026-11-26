@@ -1,0 +1,35 @@
+{
+ "rule": "docs/final_protocol.md section 6 (fixed 2026-11-25)",
+ "window": "D + 20-min tail",
+ "baseline": {
+  "method": "b",
+  "sla_violation_s": 0,
+  "web_worker_usd": 0.0935
+ },
+ "candidates": {
+  "c0": {
+   "sla_violation_s": 0,
+   "web_worker_usd": 0.0885,
+   "web_worker_hours": 0.958,
+   "p95_max_ms": 245.6
+  },
+  "c1": {
+   "sla_violation_s": 0,
+   "web_worker_usd": 0.0711,
+   "web_worker_hours": 0.771,
+   "p95_max_ms": 270.0
+  },
+  "c1b": {
+   "sla_violation_s": 0,
+   "web_worker_usd": 0.0631,
+   "web_worker_hours": 0.683,
+   "p95_max_ms": 210.2
+  }
+ },
+ "steps": [
+  "b SLA seconds (D + tail) = 0; eligible (completed and SLA <= b): ['c0', 'c1', 'c1b']",
+  "lowest worker cost: c1b ($0.0631); within 3 %: ['c1b']"
+ ],
+ "choice": "c1b",
+ "source": "experiments/results/pilot_val1/pilot_report.json"
+}

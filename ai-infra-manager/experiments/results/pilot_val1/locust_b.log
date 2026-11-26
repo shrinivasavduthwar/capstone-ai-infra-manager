@@ -1,0 +1,449 @@
+{"event": "trace_plan", "source": "Wikimedia Analytics Pageviews API, de.wikipedia, all-access, agent=user, hourly", "licence": "CC0 1.0 (Wikimedia pageview data)", "days": ["2026-11-10", "2026-11-11"], "day_minutes": 60, "steps": 560, "trace_start": 1795636073.0, "flash": {"at_trace_hour": 12.5, "extra_rps": 90.0, "ramp_s": 30, "hold_s": 90, "starts_at_s_in_day": 1875.0000000000002}, "time": "2026-11-25T20:38:15.334644+00:00"}
+{"event": "target", "step": 201, "day": 0, "pos": 0.8375, "rps": 207.38, "flash": false, "time": "2026-11-25T20:38:15.334701+00:00"}
+{"event": "target", "step": 202, "day": 0, "pos": 0.8417, "rps": 206.54, "flash": false, "time": "2026-11-25T20:38:23.338339+00:00"}
+{"event": "target", "step": 203, "day": 0, "pos": 0.8458, "rps": 207.61, "flash": false, "time": "2026-11-25T20:38:38.345825+00:00"}
+{"event": "target", "step": 204, "day": 0, "pos": 0.85, "rps": 208.95, "flash": false, "time": "2026-11-25T20:38:53.352096+00:00"}
+{"event": "target", "step": 205, "day": 0, "pos": 0.8542, "rps": 209.27, "flash": false, "time": "2026-11-25T20:39:08.362878+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 9958, "failures": 0, "errors": {}, "time": "2026-11-25T20:39:15.381904+00:00"}
+{"event": "target", "step": 206, "day": 0, "pos": 0.8583, "rps": 216.13, "flash": false, "time": "2026-11-25T20:39:23.388845+00:00"}
+{"event": "target", "step": 207, "day": 0, "pos": 0.8625, "rps": 215.02, "flash": false, "time": "2026-11-25T20:39:38.397087+00:00"}
+{"event": "target", "step": 208, "day": 0, "pos": 0.8667, "rps": 210.62, "flash": false, "time": "2026-11-25T20:39:53.405172+00:00"}
+{"event": "target", "step": 209, "day": 0, "pos": 0.8708, "rps": 209.54, "flash": false, "time": "2026-11-25T20:40:08.411881+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 10530, "failures": 0, "errors": {}, "time": "2026-11-25T20:40:15.416452+00:00"}
+{"event": "target", "step": 210, "day": 0, "pos": 0.875, "rps": 202.87, "flash": false, "time": "2026-11-25T20:40:23.421576+00:00"}
+{"event": "target", "step": 211, "day": 0, "pos": 0.8792, "rps": 199.97, "flash": false, "time": "2026-11-25T20:40:38.431351+00:00"}
+{"event": "target", "step": 212, "day": 0, "pos": 0.8833, "rps": 197.72, "flash": false, "time": "2026-11-25T20:40:53.439856+00:00"}
+{"event": "target", "step": 213, "day": 0, "pos": 0.8875, "rps": 192.04, "flash": false, "time": "2026-11-25T20:41:08.447179+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 10215, "failures": 0, "errors": {}, "time": "2026-11-25T20:41:15.450775+00:00"}
+{"event": "target", "step": 214, "day": 0, "pos": 0.8917, "rps": 186.94, "flash": false, "time": "2026-11-25T20:41:23.455353+00:00"}
+{"event": "target", "step": 215, "day": 0, "pos": 0.8958, "rps": 180.58, "flash": false, "time": "2026-11-25T20:41:38.464276+00:00"}
+{"event": "target", "step": 216, "day": 0, "pos": 0.9, "rps": 176.55, "flash": false, "time": "2026-11-25T20:41:53.474470+00:00"}
+{"event": "target", "step": 217, "day": 0, "pos": 0.9042, "rps": 169.79, "flash": false, "time": "2026-11-25T20:42:08.483055+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 9937, "failures": 0, "errors": {}, "time": "2026-11-25T20:42:15.486747+00:00"}
+{"event": "target", "step": 218, "day": 0, "pos": 0.9083, "rps": 167.7, "flash": false, "time": "2026-11-25T20:42:23.489780+00:00"}
+{"event": "target", "step": 219, "day": 0, "pos": 0.9125, "rps": 162.18, "flash": false, "time": "2026-11-25T20:42:38.496478+00:00"}
+{"event": "target", "step": 220, "day": 0, "pos": 0.9167, "rps": 154.4, "flash": false, "time": "2026-11-25T20:42:53.504122+00:00"}
+{"event": "target", "step": 221, "day": 0, "pos": 0.9208, "rps": 144.36, "flash": false, "time": "2026-11-25T20:43:08.511164+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 9348, "failures": 0, "errors": {}, "time": "2026-11-25T20:43:15.518638+00:00"}
+{"event": "target", "step": 222, "day": 0, "pos": 0.925, "rps": 141.03, "flash": false, "time": "2026-11-25T20:43:23.523880+00:00"}
+{"event": "target", "step": 223, "day": 0, "pos": 0.9292, "rps": 135.95, "flash": false, "time": "2026-11-25T20:43:38.530580+00:00"}
+{"event": "target", "step": 224, "day": 0, "pos": 0.9333, "rps": 129.56, "flash": false, "time": "2026-11-25T20:43:53.540113+00:00"}
+{"event": "target", "step": 225, "day": 0, "pos": 0.9375, "rps": 123.28, "flash": false, "time": "2026-11-25T20:44:08.549305+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 7931, "failures": 0, "errors": {}, "time": "2026-11-25T20:44:15.553368+00:00"}
+{"event": "target", "step": 226, "day": 0, "pos": 0.9417, "rps": 117.3, "flash": false, "time": "2026-11-25T20:44:23.558449+00:00"}
+{"event": "target", "step": 227, "day": 0, "pos": 0.9458, "rps": 110.44, "flash": false, "time": "2026-11-25T20:44:38.568365+00:00"}
+{"event": "target", "step": 228, "day": 0, "pos": 0.95, "rps": 106.89, "flash": false, "time": "2026-11-25T20:44:53.579567+00:00"}
+{"event": "target", "step": 229, "day": 0, "pos": 0.9542, "rps": 100.9, "flash": false, "time": "2026-11-25T20:45:08.587651+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 6551, "failures": 0, "errors": {}, "time": "2026-11-25T20:45:15.592070+00:00"}
+{"event": "target", "step": 230, "day": 0, "pos": 0.9583, "rps": 93.18, "flash": false, "time": "2026-11-25T20:45:23.596030+00:00"}
+{"event": "target", "step": 231, "day": 0, "pos": 0.9625, "rps": 86.98, "flash": false, "time": "2026-11-25T20:45:38.605199+00:00"}
+{"event": "target", "step": 232, "day": 0, "pos": 0.9667, "rps": 79.25, "flash": false, "time": "2026-11-25T20:45:53.614563+00:00"}
+{"event": "target", "step": 233, "day": 0, "pos": 0.9708, "rps": 75.64, "flash": false, "time": "2026-11-25T20:46:08.626552+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 5043, "failures": 0, "errors": {}, "time": "2026-11-25T20:46:15.630705+00:00"}
+{"event": "target", "step": 234, "day": 0, "pos": 0.975, "rps": 72.35, "flash": false, "time": "2026-11-25T20:46:23.634919+00:00"}
+{"event": "target", "step": 235, "day": 0, "pos": 0.9792, "rps": 70.25, "flash": false, "time": "2026-11-25T20:46:38.643466+00:00"}
+{"event": "target", "step": 236, "day": 0, "pos": 0.9833, "rps": 68.5, "flash": false, "time": "2026-11-25T20:46:53.653446+00:00"}
+{"event": "target", "step": 237, "day": 0, "pos": 0.9875, "rps": 64.33, "flash": false, "time": "2026-11-25T20:47:08.660966+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 4155, "failures": 0, "errors": {}, "time": "2026-11-25T20:47:15.665652+00:00"}
+{"event": "target", "step": 238, "day": 0, "pos": 0.9917, "rps": 61.47, "flash": false, "time": "2026-11-25T20:47:23.671810+00:00"}
+{"event": "target", "step": 239, "day": 0, "pos": 0.9958, "rps": 59.16, "flash": false, "time": "2026-11-25T20:47:38.681108+00:00"}
+{"event": "target", "step": 240, "day": 1, "pos": 0.0, "rps": 56.77, "flash": false, "time": "2026-11-25T20:47:53.693529+00:00"}
+{"event": "target", "step": 241, "day": 1, "pos": 0.0042, "rps": 53.59, "flash": false, "time": "2026-11-25T20:48:08.703086+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3468, "failures": 0, "errors": {}, "time": "2026-11-25T20:48:15.709048+00:00"}
+{"event": "target", "step": 242, "day": 1, "pos": 0.0083, "rps": 51.48, "flash": false, "time": "2026-11-25T20:48:23.714225+00:00"}
+{"event": "target", "step": 243, "day": 1, "pos": 0.0125, "rps": 49.23, "flash": false, "time": "2026-11-25T20:48:38.724529+00:00"}
+{"event": "target", "step": 244, "day": 1, "pos": 0.0167, "rps": 47.54, "flash": false, "time": "2026-11-25T20:48:53.733476+00:00"}
+{"event": "target", "step": 245, "day": 1, "pos": 0.0208, "rps": 45.04, "flash": false, "time": "2026-11-25T20:49:08.743277+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 2902, "failures": 0, "errors": {}, "time": "2026-11-25T20:49:15.748594+00:00"}
+{"event": "target", "step": 246, "day": 1, "pos": 0.025, "rps": 42.49, "flash": false, "time": "2026-11-25T20:49:23.753905+00:00"}
+{"event": "target", "step": 247, "day": 1, "pos": 0.0292, "rps": 39.86, "flash": false, "time": "2026-11-25T20:49:38.763573+00:00"}
+{"event": "target", "step": 248, "day": 1, "pos": 0.0333, "rps": 37.4, "flash": false, "time": "2026-11-25T20:49:53.774106+00:00"}
+{"event": "target", "step": 249, "day": 1, "pos": 0.0375, "rps": 34.89, "flash": false, "time": "2026-11-25T20:50:08.785174+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 2316, "failures": 0, "errors": {}, "time": "2026-11-25T20:50:15.790277+00:00"}
+{"event": "target", "step": 250, "day": 1, "pos": 0.0417, "rps": 32.74, "flash": false, "time": "2026-11-25T20:50:23.796177+00:00"}
+{"event": "target", "step": 251, "day": 1, "pos": 0.0458, "rps": 31.09, "flash": false, "time": "2026-11-25T20:50:38.808137+00:00"}
+{"event": "target", "step": 252, "day": 1, "pos": 0.05, "rps": 29.56, "flash": false, "time": "2026-11-25T20:50:53.816284+00:00"}
+{"event": "target", "step": 253, "day": 1, "pos": 0.0542, "rps": 28.52, "flash": false, "time": "2026-11-25T20:51:08.826298+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 1839, "failures": 0, "errors": {}, "time": "2026-11-25T20:51:15.829694+00:00"}
+{"event": "target", "step": 254, "day": 1, "pos": 0.0583, "rps": 27.56, "flash": false, "time": "2026-11-25T20:51:23.835225+00:00"}
+{"event": "target", "step": 255, "day": 1, "pos": 0.0625, "rps": 26.68, "flash": false, "time": "2026-11-25T20:51:38.843537+00:00"}
+{"event": "target", "step": 256, "day": 1, "pos": 0.0667, "rps": 25.4, "flash": false, "time": "2026-11-25T20:51:53.853528+00:00"}
+{"event": "target", "step": 257, "day": 1, "pos": 0.0708, "rps": 24.78, "flash": false, "time": "2026-11-25T20:52:08.862060+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 1567, "failures": 0, "errors": {}, "time": "2026-11-25T20:52:15.867080+00:00"}
+{"event": "target", "step": 258, "day": 1, "pos": 0.075, "rps": 24.38, "flash": false, "time": "2026-11-25T20:52:23.870048+00:00"}
+{"event": "target", "step": 259, "day": 1, "pos": 0.0792, "rps": 23.27, "flash": false, "time": "2026-11-25T20:52:38.879610+00:00"}
+{"event": "target", "step": 260, "day": 1, "pos": 0.0833, "rps": 22.34, "flash": false, "time": "2026-11-25T20:52:53.891142+00:00"}
+{"event": "target", "step": 261, "day": 1, "pos": 0.0875, "rps": 21.56, "flash": false, "time": "2026-11-25T20:53:08.901291+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 1377, "failures": 0, "errors": {}, "time": "2026-11-25T20:53:15.906080+00:00"}
+{"event": "target", "step": 262, "day": 1, "pos": 0.0917, "rps": 20.87, "flash": false, "time": "2026-11-25T20:53:23.911798+00:00"}
+{"event": "target", "step": 263, "day": 1, "pos": 0.0958, "rps": 20.48, "flash": false, "time": "2026-11-25T20:53:38.923545+00:00"}
+{"event": "target", "step": 264, "day": 1, "pos": 0.1, "rps": 19.99, "flash": false, "time": "2026-11-25T20:53:53.932077+00:00"}
+{"event": "target", "step": 265, "day": 1, "pos": 0.1042, "rps": 19.94, "flash": false, "time": "2026-11-25T20:54:08.943410+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 1220, "failures": 0, "errors": {}, "time": "2026-11-25T20:54:15.947961+00:00"}
+{"event": "target", "step": 266, "day": 1, "pos": 0.1083, "rps": 19.49, "flash": false, "time": "2026-11-25T20:54:23.952783+00:00"}
+{"event": "target", "step": 267, "day": 1, "pos": 0.1125, "rps": 19.36, "flash": false, "time": "2026-11-25T20:54:38.964278+00:00"}
+{"event": "target", "step": 268, "day": 1, "pos": 0.1167, "rps": 19.14, "flash": false, "time": "2026-11-25T20:54:53.973093+00:00"}
+{"event": "target", "step": 269, "day": 1, "pos": 0.1208, "rps": 18.83, "flash": false, "time": "2026-11-25T20:55:08.982660+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 1143, "failures": 0, "errors": {}, "time": "2026-11-25T20:55:15.986712+00:00"}
+{"event": "target", "step": 270, "day": 1, "pos": 0.125, "rps": 19.05, "flash": false, "time": "2026-11-25T20:55:23.991398+00:00"}
+{"event": "target", "step": 271, "day": 1, "pos": 0.1292, "rps": 19.0, "flash": false, "time": "2026-11-25T20:55:38.000685+00:00"}
+{"event": "target", "step": 272, "day": 1, "pos": 0.1333, "rps": 19.1, "flash": false, "time": "2026-11-25T20:55:53.011976+00:00"}
+{"event": "target", "step": 273, "day": 1, "pos": 0.1375, "rps": 18.97, "flash": false, "time": "2026-11-25T20:56:08.021176+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 1145, "failures": 0, "errors": {}, "time": "2026-11-25T20:56:16.027126+00:00"}
+{"event": "target", "step": 274, "day": 1, "pos": 0.1417, "rps": 19.14, "flash": false, "time": "2026-11-25T20:56:23.031906+00:00"}
+{"event": "target", "step": 275, "day": 1, "pos": 0.1458, "rps": 19.29, "flash": false, "time": "2026-11-25T20:56:38.041563+00:00"}
+{"event": "target", "step": 276, "day": 1, "pos": 0.15, "rps": 19.35, "flash": false, "time": "2026-11-25T20:56:53.052704+00:00"}
+{"event": "target", "step": 277, "day": 1, "pos": 0.1542, "rps": 19.18, "flash": false, "time": "2026-11-25T20:57:08.061121+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 1146, "failures": 0, "errors": {}, "time": "2026-11-25T20:57:16.067769+00:00"}
+{"event": "target", "step": 278, "day": 1, "pos": 0.1583, "rps": 19.88, "flash": false, "time": "2026-11-25T20:57:23.072309+00:00"}
+{"event": "target", "step": 279, "day": 1, "pos": 0.1625, "rps": 20.68, "flash": false, "time": "2026-11-25T20:57:38.081978+00:00"}
+{"event": "target", "step": 280, "day": 1, "pos": 0.1667, "rps": 21.46, "flash": false, "time": "2026-11-25T20:57:53.090621+00:00"}
+{"event": "target", "step": 281, "day": 1, "pos": 0.1708, "rps": 22.35, "flash": false, "time": "2026-11-25T20:58:08.100725+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 1261, "failures": 0, "errors": {}, "time": "2026-11-25T20:58:16.107131+00:00"}
+{"event": "target", "step": 282, "day": 1, "pos": 0.175, "rps": 23.3, "flash": false, "time": "2026-11-25T20:58:23.111951+00:00"}
+{"event": "target", "step": 283, "day": 1, "pos": 0.1792, "rps": 24.33, "flash": false, "time": "2026-11-25T20:58:38.120278+00:00"}
+{"event": "target", "step": 284, "day": 1, "pos": 0.1833, "rps": 25.02, "flash": false, "time": "2026-11-25T20:58:53.129894+00:00"}
+{"event": "target", "step": 285, "day": 1, "pos": 0.1875, "rps": 26.06, "flash": false, "time": "2026-11-25T20:59:08.138791+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 1488, "failures": 0, "errors": {}, "time": "2026-11-25T20:59:16.142163+00:00"}
+{"event": "target", "step": 286, "day": 1, "pos": 0.1917, "rps": 27.44, "flash": false, "time": "2026-11-25T20:59:23.145918+00:00"}
+{"event": "target", "step": 287, "day": 1, "pos": 0.1958, "rps": 28.81, "flash": false, "time": "2026-11-25T20:59:38.154450+00:00"}
+{"event": "target", "step": 288, "day": 1, "pos": 0.2, "rps": 30.32, "flash": false, "time": "2026-11-25T20:59:53.161686+00:00"}
+{"event": "target", "step": 289, "day": 1, "pos": 0.2042, "rps": 33.29, "flash": false, "time": "2026-11-25T21:00:08.171895+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 1808, "failures": 0, "errors": {}, "time": "2026-11-25T21:00:16.177589+00:00"}
+{"event": "target", "step": 290, "day": 1, "pos": 0.2083, "rps": 35.9, "flash": false, "time": "2026-11-25T21:00:23.182875+00:00"}
+{"event": "target", "step": 291, "day": 1, "pos": 0.2125, "rps": 38.21, "flash": false, "time": "2026-11-25T21:00:38.191171+00:00"}
+{"event": "target", "step": 292, "day": 1, "pos": 0.2167, "rps": 40.51, "flash": false, "time": "2026-11-25T21:00:53.201106+00:00"}
+{"event": "target", "step": 293, "day": 1, "pos": 0.2208, "rps": 41.64, "flash": false, "time": "2026-11-25T21:01:08.210304+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 2355, "failures": 0, "errors": {}, "time": "2026-11-25T21:01:16.215337+00:00"}
+{"event": "target", "step": 294, "day": 1, "pos": 0.225, "rps": 43.45, "flash": false, "time": "2026-11-25T21:01:23.218278+00:00"}
+{"event": "target", "step": 295, "day": 1, "pos": 0.2292, "rps": 45.94, "flash": false, "time": "2026-11-25T21:01:38.228134+00:00"}
+{"event": "target", "step": 296, "day": 1, "pos": 0.2333, "rps": 49.44, "flash": false, "time": "2026-11-25T21:01:53.238703+00:00"}
+{"event": "target", "step": 297, "day": 1, "pos": 0.2375, "rps": 50.72, "flash": false, "time": "2026-11-25T21:02:08.247272+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 2840, "failures": 0, "errors": {}, "time": "2026-11-25T21:02:16.253123+00:00"}
+{"event": "target", "step": 298, "day": 1, "pos": 0.2417, "rps": 53.08, "flash": false, "time": "2026-11-25T21:02:23.256673+00:00"}
+{"event": "target", "step": 299, "day": 1, "pos": 0.2458, "rps": 57.51, "flash": false, "time": "2026-11-25T21:02:38.265526+00:00"}
+{"event": "target", "step": 300, "day": 1, "pos": 0.25, "rps": 60.99, "flash": false, "time": "2026-11-25T21:02:53.276606+00:00"}
+{"event": "target", "step": 301, "day": 1, "pos": 0.2542, "rps": 64.3, "flash": false, "time": "2026-11-25T21:03:08.287099+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3559, "failures": 0, "errors": {}, "time": "2026-11-25T21:03:16.291063+00:00"}
+{"event": "target", "step": 302, "day": 1, "pos": 0.2583, "rps": 68.33, "flash": false, "time": "2026-11-25T21:03:23.295091+00:00"}
+{"event": "target", "step": 303, "day": 1, "pos": 0.2625, "rps": 71.16, "flash": false, "time": "2026-11-25T21:03:38.303794+00:00"}
+{"event": "target", "step": 304, "day": 1, "pos": 0.2667, "rps": 73.96, "flash": false, "time": "2026-11-25T21:03:53.312190+00:00"}
+{"event": "target", "step": 305, "day": 1, "pos": 0.2708, "rps": 77.66, "flash": false, "time": "2026-11-25T21:04:08.321749+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 4378, "failures": 0, "errors": {}, "time": "2026-11-25T21:04:16.326565+00:00"}
+{"event": "target", "step": 306, "day": 1, "pos": 0.275, "rps": 81.63, "flash": false, "time": "2026-11-25T21:04:23.331644+00:00"}
+{"event": "target", "step": 307, "day": 1, "pos": 0.2792, "rps": 83.74, "flash": false, "time": "2026-11-25T21:04:38.342228+00:00"}
+{"event": "target", "step": 308, "day": 1, "pos": 0.2833, "rps": 88.96, "flash": false, "time": "2026-11-25T21:04:53.350049+00:00"}
+{"event": "target", "step": 309, "day": 1, "pos": 0.2875, "rps": 90.37, "flash": false, "time": "2026-11-25T21:05:08.358387+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 5170, "failures": 0, "errors": {}, "time": "2026-11-25T21:05:16.363491+00:00"}
+{"event": "target", "step": 310, "day": 1, "pos": 0.2917, "rps": 93.1, "flash": false, "time": "2026-11-25T21:05:23.368758+00:00"}
+{"event": "target", "step": 311, "day": 1, "pos": 0.2958, "rps": 100.51, "flash": false, "time": "2026-11-25T21:05:38.378183+00:00"}
+{"event": "target", "step": 312, "day": 1, "pos": 0.3, "rps": 102.9, "flash": false, "time": "2026-11-25T21:05:53.387868+00:00"}
+{"event": "target", "step": 313, "day": 1, "pos": 0.3042, "rps": 106.63, "flash": false, "time": "2026-11-25T21:06:08.398477+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 6065, "failures": 0, "errors": {}, "time": "2026-11-25T21:06:16.403841+00:00"}
+{"event": "target", "step": 314, "day": 1, "pos": 0.3083, "rps": 107.66, "flash": false, "time": "2026-11-25T21:06:23.406931+00:00"}
+{"event": "target", "step": 315, "day": 1, "pos": 0.3125, "rps": 109.3, "flash": false, "time": "2026-11-25T21:06:38.414577+00:00"}
+{"event": "target", "step": 316, "day": 1, "pos": 0.3167, "rps": 110.09, "flash": false, "time": "2026-11-25T21:06:53.424139+00:00"}
+{"event": "target", "step": 317, "day": 1, "pos": 0.3208, "rps": 111.28, "flash": false, "time": "2026-11-25T21:07:08.434044+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 6595, "failures": 0, "errors": {}, "time": "2026-11-25T21:07:16.438635+00:00"}
+{"event": "target", "step": 318, "day": 1, "pos": 0.325, "rps": 113.95, "flash": false, "time": "2026-11-25T21:07:23.442528+00:00"}
+{"event": "target", "step": 319, "day": 1, "pos": 0.3292, "rps": 118.06, "flash": false, "time": "2026-11-25T21:07:38.448771+00:00"}
+{"event": "target", "step": 320, "day": 1, "pos": 0.3333, "rps": 120.55, "flash": false, "time": "2026-11-25T21:07:53.455175+00:00"}
+{"event": "target", "step": 321, "day": 1, "pos": 0.3375, "rps": 123.91, "flash": false, "time": "2026-11-25T21:08:08.462234+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 7147, "failures": 0, "errors": {}, "time": "2026-11-25T21:08:16.466174+00:00"}
+{"event": "target", "step": 322, "day": 1, "pos": 0.3417, "rps": 123.83, "flash": false, "time": "2026-11-25T21:08:23.470510+00:00"}
+{"event": "target", "step": 323, "day": 1, "pos": 0.3458, "rps": 126.87, "flash": false, "time": "2026-11-25T21:08:38.479721+00:00"}
+{"event": "target", "step": 324, "day": 1, "pos": 0.35, "rps": 128.28, "flash": false, "time": "2026-11-25T21:08:53.488865+00:00"}
+{"event": "target", "step": 325, "day": 1, "pos": 0.3542, "rps": 130.91, "flash": false, "time": "2026-11-25T21:09:08.498897+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 7684, "failures": 0, "errors": {}, "time": "2026-11-25T21:09:16.503555+00:00"}
+{"event": "target", "step": 326, "day": 1, "pos": 0.3583, "rps": 130.51, "flash": false, "time": "2026-11-25T21:09:23.508594+00:00"}
+{"event": "target", "step": 327, "day": 1, "pos": 0.3625, "rps": 130.53, "flash": false, "time": "2026-11-25T21:09:38.516289+00:00"}
+{"event": "target", "step": 328, "day": 1, "pos": 0.3667, "rps": 133.21, "flash": false, "time": "2026-11-25T21:09:53.528319+00:00"}
+{"event": "target", "step": 329, "day": 1, "pos": 0.3708, "rps": 134.48, "flash": false, "time": "2026-11-25T21:10:08.534651+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 7968, "failures": 0, "errors": {}, "time": "2026-11-25T21:10:16.538958+00:00"}
+{"event": "target", "step": 330, "day": 1, "pos": 0.375, "rps": 134.83, "flash": false, "time": "2026-11-25T21:10:23.543601+00:00"}
+{"event": "target", "step": 331, "day": 1, "pos": 0.3792, "rps": 133.84, "flash": false, "time": "2026-11-25T21:10:38.550638+00:00"}
+{"event": "target", "step": 332, "day": 1, "pos": 0.3833, "rps": 133.92, "flash": false, "time": "2026-11-25T21:10:53.558858+00:00"}
+{"event": "target", "step": 333, "day": 1, "pos": 0.3875, "rps": 134.95, "flash": false, "time": "2026-11-25T21:11:08.566817+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 8081, "failures": 0, "errors": {}, "time": "2026-11-25T21:11:16.569924+00:00"}
+{"event": "target", "step": 334, "day": 1, "pos": 0.3917, "rps": 136.24, "flash": false, "time": "2026-11-25T21:11:23.573805+00:00"}
+{"event": "target", "step": 335, "day": 1, "pos": 0.3958, "rps": 135.17, "flash": false, "time": "2026-11-25T21:11:38.579493+00:00"}
+{"event": "target", "step": 336, "day": 1, "pos": 0.4, "rps": 134.51, "flash": false, "time": "2026-11-25T21:11:53.587252+00:00"}
+{"event": "target", "step": 337, "day": 1, "pos": 0.4042, "rps": 135.19, "flash": false, "time": "2026-11-25T21:12:08.595610+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 8115, "failures": 0, "errors": {}, "time": "2026-11-25T21:12:16.600636+00:00"}
+{"event": "target", "step": 338, "day": 1, "pos": 0.4083, "rps": 133.17, "flash": false, "time": "2026-11-25T21:12:23.603870+00:00"}
+{"event": "target", "step": 339, "day": 1, "pos": 0.4125, "rps": 134.82, "flash": false, "time": "2026-11-25T21:12:38.612346+00:00"}
+{"event": "target", "step": 340, "day": 1, "pos": 0.4167, "rps": 134.7, "flash": false, "time": "2026-11-25T21:12:53.621466+00:00"}
+{"event": "target", "step": 341, "day": 1, "pos": 0.4208, "rps": 134.37, "flash": false, "time": "2026-11-25T21:13:08.628595+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 8048, "failures": 0, "errors": {}, "time": "2026-11-25T21:13:16.633260+00:00"}
+{"event": "target", "step": 342, "day": 1, "pos": 0.425, "rps": 130.17, "flash": false, "time": "2026-11-25T21:13:23.637845+00:00"}
+{"event": "target", "step": 343, "day": 1, "pos": 0.4292, "rps": 127.83, "flash": false, "time": "2026-11-25T21:13:38.647404+00:00"}
+{"event": "target", "step": 344, "day": 1, "pos": 0.4333, "rps": 126.72, "flash": false, "time": "2026-11-25T21:13:53.657049+00:00"}
+{"event": "target", "step": 345, "day": 1, "pos": 0.4375, "rps": 126.57, "flash": false, "time": "2026-11-25T21:14:08.666859+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 7693, "failures": 0, "errors": {}, "time": "2026-11-25T21:14:16.671088+00:00"}
+{"event": "target", "step": 346, "day": 1, "pos": 0.4417, "rps": 125.64, "flash": false, "time": "2026-11-25T21:14:23.674967+00:00"}
+{"event": "target", "step": 347, "day": 1, "pos": 0.4458, "rps": 127.46, "flash": false, "time": "2026-11-25T21:14:38.683089+00:00"}
+{"event": "target", "step": 348, "day": 1, "pos": 0.45, "rps": 128.79, "flash": false, "time": "2026-11-25T21:14:53.690906+00:00"}
+{"event": "target", "step": 349, "day": 1, "pos": 0.4542, "rps": 129.38, "flash": false, "time": "2026-11-25T21:15:08.699165+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 7678, "failures": 0, "errors": {}, "time": "2026-11-25T21:15:16.702615+00:00"}
+{"event": "target", "step": 350, "day": 1, "pos": 0.4583, "rps": 126.87, "flash": false, "time": "2026-11-25T21:15:23.706783+00:00"}
+{"event": "target", "step": 351, "day": 1, "pos": 0.4625, "rps": 130.74, "flash": false, "time": "2026-11-25T21:15:38.717562+00:00"}
+{"event": "target", "step": 352, "day": 1, "pos": 0.4667, "rps": 131.32, "flash": false, "time": "2026-11-25T21:15:53.725735+00:00"}
+{"event": "target", "step": 353, "day": 1, "pos": 0.4708, "rps": 133.43, "flash": false, "time": "2026-11-25T21:16:08.736484+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 7822, "failures": 0, "errors": {}, "time": "2026-11-25T21:16:16.742084+00:00"}
+{"event": "target", "step": 354, "day": 1, "pos": 0.475, "rps": 133.1, "flash": false, "time": "2026-11-25T21:16:23.746482+00:00"}
+{"event": "target", "step": 355, "day": 1, "pos": 0.4792, "rps": 134.0, "flash": false, "time": "2026-11-25T21:16:38.754122+00:00"}
+{"event": "target", "step": 356, "day": 1, "pos": 0.4833, "rps": 136.09, "flash": false, "time": "2026-11-25T21:16:53.763853+00:00"}
+{"event": "target", "step": 357, "day": 1, "pos": 0.4875, "rps": 137.19, "flash": false, "time": "2026-11-25T21:17:08.769203+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 8111, "failures": 0, "errors": {}, "time": "2026-11-25T21:17:16.774417+00:00"}
+{"event": "target", "step": 358, "day": 1, "pos": 0.4917, "rps": 139.55, "flash": false, "time": "2026-11-25T21:17:23.779032+00:00"}
+{"event": "target", "step": 359, "day": 1, "pos": 0.4958, "rps": 139.64, "flash": false, "time": "2026-11-25T21:17:38.787799+00:00"}
+{"event": "target", "step": 360, "day": 1, "pos": 0.5, "rps": 143.72, "flash": false, "time": "2026-11-25T21:17:53.795645+00:00"}
+{"event": "target", "step": 361, "day": 1, "pos": 0.5042, "rps": 140.3, "flash": false, "time": "2026-11-25T21:18:08.805193+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 8472, "failures": 0, "errors": {}, "time": "2026-11-25T21:18:16.809182+00:00"}
+{"event": "target", "step": 362, "day": 1, "pos": 0.5083, "rps": 139.68, "flash": false, "time": "2026-11-25T21:18:23.812504+00:00"}
+{"event": "target", "step": 363, "day": 1, "pos": 0.5125, "rps": 141.94, "flash": false, "time": "2026-11-25T21:18:38.820489+00:00"}
+{"event": "target", "step": 364, "day": 1, "pos": 0.5167, "rps": 141.71, "flash": false, "time": "2026-11-25T21:18:53.831382+00:00"}
+{"event": "target", "step": 365, "day": 1, "pos": 0.5208, "rps": 141.11, "flash": false, "time": "2026-11-25T21:19:08.839443+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 8574, "failures": 0, "errors": {}, "time": "2026-11-25T21:19:16.844650+00:00"}
+{"event": "target", "step": 366, "day": 1, "pos": 0.525, "rps": 181.85, "flash": true, "time": "2026-11-25T21:19:23.848778+00:00"}
+{"event": "target", "step": 367, "day": 1, "pos": 0.5292, "rps": 230.09, "flash": true, "time": "2026-11-25T21:19:38.856014+00:00"}
+{"event": "target", "step": 368, "day": 1, "pos": 0.5333, "rps": 224.73, "flash": true, "time": "2026-11-25T21:19:53.864122+00:00"}
+{"event": "target", "step": 369, "day": 1, "pos": 0.5375, "rps": 227.23, "flash": true, "time": "2026-11-25T21:20:08.870973+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 12997, "failures": 0, "errors": {}, "time": "2026-11-25T21:20:16.874491+00:00"}
+{"event": "target", "step": 370, "day": 1, "pos": 0.5417, "rps": 228.53, "flash": true, "time": "2026-11-25T21:20:23.878455+00:00"}
+{"event": "target", "step": 371, "day": 1, "pos": 0.5458, "rps": 231.77, "flash": true, "time": "2026-11-25T21:20:38.886541+00:00"}
+{"event": "target", "step": 372, "day": 1, "pos": 0.55, "rps": 236.45, "flash": true, "time": "2026-11-25T21:20:53.894797+00:00"}
+{"event": "target", "step": 373, "day": 1, "pos": 0.5542, "rps": 234.05, "flash": true, "time": "2026-11-25T21:21:08.902825+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 13878, "failures": 0, "errors": {}, "time": "2026-11-25T21:21:16.907614+00:00"}
+{"event": "target", "step": 374, "day": 1, "pos": 0.5583, "rps": 186.89, "flash": true, "time": "2026-11-25T21:21:23.910364+00:00"}
+{"event": "target", "step": 375, "day": 1, "pos": 0.5625, "rps": 141.77, "flash": false, "time": "2026-11-25T21:21:38.917700+00:00"}
+{"event": "target", "step": 376, "day": 1, "pos": 0.5667, "rps": 138.63, "flash": false, "time": "2026-11-25T21:21:53.926532+00:00"}
+{"event": "target", "step": 377, "day": 1, "pos": 0.5708, "rps": 140.45, "flash": false, "time": "2026-11-25T21:22:08.934345+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 9137, "failures": 0, "errors": {}, "time": "2026-11-25T21:22:16.939099+00:00"}
+{"event": "target", "step": 378, "day": 1, "pos": 0.575, "rps": 139.71, "flash": false, "time": "2026-11-25T21:22:23.944580+00:00"}
+{"event": "target", "step": 379, "day": 1, "pos": 0.5792, "rps": 139.98, "flash": false, "time": "2026-11-25T21:22:38.956041+00:00"}
+{"event": "target", "step": 380, "day": 1, "pos": 0.5833, "rps": 137.73, "flash": false, "time": "2026-11-25T21:22:53.964406+00:00"}
+{"event": "target", "step": 381, "day": 1, "pos": 0.5875, "rps": 137.75, "flash": false, "time": "2026-11-25T21:23:08.971297+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 8323, "failures": 0, "errors": {}, "time": "2026-11-25T21:23:16.976641+00:00"}
+{"event": "target", "step": 382, "day": 1, "pos": 0.5917, "rps": 136.53, "flash": false, "time": "2026-11-25T21:23:23.980202+00:00"}
+{"event": "target", "step": 383, "day": 1, "pos": 0.5958, "rps": 136.37, "flash": false, "time": "2026-11-25T21:23:38.988256+00:00"}
+{"event": "target", "step": 384, "day": 1, "pos": 0.6, "rps": 134.31, "flash": false, "time": "2026-11-25T21:23:53.995508+00:00"}
+{"event": "target", "step": 385, "day": 1, "pos": 0.6042, "rps": 136.3, "flash": false, "time": "2026-11-25T21:24:08.003351+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 8170, "failures": 0, "errors": {}, "time": "2026-11-25T21:24:17.008718+00:00"}
+{"event": "target", "step": 386, "day": 1, "pos": 0.6083, "rps": 134.9, "flash": false, "time": "2026-11-25T21:24:23.013101+00:00"}
+{"event": "target", "step": 387, "day": 1, "pos": 0.6125, "rps": 129.97, "flash": false, "time": "2026-11-25T21:24:38.021135+00:00"}
+{"event": "target", "step": 388, "day": 1, "pos": 0.6167, "rps": 131.19, "flash": false, "time": "2026-11-25T21:24:53.027830+00:00"}
+{"event": "target", "step": 389, "day": 1, "pos": 0.6208, "rps": 130.43, "flash": false, "time": "2026-11-25T21:25:08.035570+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 7906, "failures": 0, "errors": {}, "time": "2026-11-25T21:25:17.041060+00:00"}
+{"event": "target", "step": 390, "day": 1, "pos": 0.625, "rps": 128.62, "flash": false, "time": "2026-11-25T21:25:23.044081+00:00"}
+{"event": "target", "step": 391, "day": 1, "pos": 0.6292, "rps": 132.95, "flash": false, "time": "2026-11-25T21:25:38.052191+00:00"}
+{"event": "target", "step": 392, "day": 1, "pos": 0.6333, "rps": 132.31, "flash": false, "time": "2026-11-25T21:25:53.061233+00:00"}
+{"event": "target", "step": 393, "day": 1, "pos": 0.6375, "rps": 129.54, "flash": false, "time": "2026-11-25T21:26:08.069174+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 7846, "failures": 0, "errors": {}, "time": "2026-11-25T21:26:17.074847+00:00"}
+{"event": "target", "step": 394, "day": 1, "pos": 0.6417, "rps": 128.47, "flash": false, "time": "2026-11-25T21:26:23.077949+00:00"}
+{"event": "target", "step": 395, "day": 1, "pos": 0.6458, "rps": 129.44, "flash": false, "time": "2026-11-25T21:26:38.088056+00:00"}
+{"event": "target", "step": 396, "day": 1, "pos": 0.65, "rps": 129.39, "flash": false, "time": "2026-11-25T21:26:53.097114+00:00"}
+{"event": "target", "step": 397, "day": 1, "pos": 0.6542, "rps": 131.91, "flash": false, "time": "2026-11-25T21:27:08.106202+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 7802, "failures": 0, "errors": {}, "time": "2026-11-25T21:27:17.109662+00:00"}
+{"event": "target", "step": 398, "day": 1, "pos": 0.6583, "rps": 133.89, "flash": false, "time": "2026-11-25T21:27:23.114404+00:00"}
+{"event": "target", "step": 399, "day": 1, "pos": 0.6625, "rps": 132.44, "flash": false, "time": "2026-11-25T21:27:38.123671+00:00"}
+{"event": "target", "step": 400, "day": 1, "pos": 0.6667, "rps": 132.6, "flash": false, "time": "2026-11-25T21:27:53.132244+00:00"}
+{"event": "target", "step": 401, "day": 1, "pos": 0.6708, "rps": 133.81, "flash": false, "time": "2026-11-25T21:28:08.140934+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 8010, "failures": 0, "errors": {}, "time": "2026-11-25T21:28:17.147063+00:00"}
+{"event": "target", "step": 402, "day": 1, "pos": 0.675, "rps": 133.08, "flash": false, "time": "2026-11-25T21:28:23.150221+00:00"}
+{"event": "target", "step": 403, "day": 1, "pos": 0.6792, "rps": 132.34, "flash": false, "time": "2026-11-25T21:28:38.158731+00:00"}
+{"event": "target", "step": 404, "day": 1, "pos": 0.6833, "rps": 134.05, "flash": false, "time": "2026-11-25T21:28:53.165903+00:00"}
+{"event": "target", "step": 405, "day": 1, "pos": 0.6875, "rps": 134.86, "flash": false, "time": "2026-11-25T21:29:08.173054+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 8031, "failures": 0, "errors": {}, "time": "2026-11-25T21:29:17.177508+00:00"}
+{"event": "target", "step": 406, "day": 1, "pos": 0.6917, "rps": 132.52, "flash": false, "time": "2026-11-25T21:29:23.181170+00:00"}
+{"event": "target", "step": 407, "day": 1, "pos": 0.6958, "rps": 132.26, "flash": false, "time": "2026-11-25T21:29:38.189837+00:00"}
+{"event": "target", "step": 408, "day": 1, "pos": 0.7, "rps": 132.59, "flash": false, "time": "2026-11-25T21:29:53.199685+00:00"}
+{"event": "target", "step": 409, "day": 1, "pos": 0.7042, "rps": 133.7, "flash": false, "time": "2026-11-25T21:30:08.207510+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 7955, "failures": 0, "errors": {}, "time": "2026-11-25T21:30:17.212258+00:00"}
+{"event": "target", "step": 410, "day": 1, "pos": 0.7083, "rps": 133.9, "flash": false, "time": "2026-11-25T21:30:23.214802+00:00"}
+{"event": "target", "step": 411, "day": 1, "pos": 0.7125, "rps": 138.07, "flash": false, "time": "2026-11-25T21:30:38.223549+00:00"}
+{"event": "target", "step": 412, "day": 1, "pos": 0.7167, "rps": 137.81, "flash": false, "time": "2026-11-25T21:30:53.234570+00:00"}
+{"event": "target", "step": 413, "day": 1, "pos": 0.7208, "rps": 137.49, "flash": false, "time": "2026-11-25T21:31:08.242179+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 8239, "failures": 0, "errors": {}, "time": "2026-11-25T21:31:17.248070+00:00"}
+{"event": "target", "step": 414, "day": 1, "pos": 0.725, "rps": 139.73, "flash": false, "time": "2026-11-25T21:31:23.250232+00:00"}
+{"event": "target", "step": 415, "day": 1, "pos": 0.7292, "rps": 137.14, "flash": false, "time": "2026-11-25T21:31:38.258637+00:00"}
+{"event": "target", "step": 416, "day": 1, "pos": 0.7333, "rps": 137.16, "flash": false, "time": "2026-11-25T21:31:53.267376+00:00"}
+{"event": "target", "step": 417, "day": 1, "pos": 0.7375, "rps": 140.48, "flash": false, "time": "2026-11-25T21:32:08.276329+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 8330, "failures": 0, "errors": {}, "time": "2026-11-25T21:32:17.280613+00:00"}
+{"event": "target", "step": 418, "day": 1, "pos": 0.7417, "rps": 139.85, "flash": false, "time": "2026-11-25T21:32:23.285048+00:00"}
+{"event": "target", "step": 419, "day": 1, "pos": 0.7458, "rps": 140.36, "flash": false, "time": "2026-11-25T21:32:38.292729+00:00"}
+{"event": "target", "step": 420, "day": 1, "pos": 0.75, "rps": 144.84, "flash": false, "time": "2026-11-25T21:32:53.299137+00:00"}
+{"event": "target", "step": 421, "day": 1, "pos": 0.7542, "rps": 237.9, "flash": false, "time": "2026-11-25T21:33:08.307132+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 10240, "failures": 0, "errors": {}, "time": "2026-11-25T21:33:17.310949+00:00"}
+{"event": "target", "step": 422, "day": 1, "pos": 0.7583, "rps": 270.12, "flash": false, "time": "2026-11-25T21:33:23.315326+00:00"}
+{"event": "target", "step": 423, "day": 1, "pos": 0.7625, "rps": 272.81, "flash": false, "time": "2026-11-25T21:33:38.320434+00:00"}
+{"event": "target", "step": 424, "day": 1, "pos": 0.7667, "rps": 273.67, "flash": false, "time": "2026-11-25T21:33:53.328803+00:00"}
+{"event": "target", "step": 425, "day": 1, "pos": 0.7708, "rps": 276.86, "flash": false, "time": "2026-11-25T21:34:08.337484+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 16401, "failures": 0, "errors": {}, "time": "2026-11-25T21:34:17.341502+00:00"}
+{"event": "target", "step": 426, "day": 1, "pos": 0.775, "rps": 279.51, "flash": false, "time": "2026-11-25T21:34:23.346073+00:00"}
+{"event": "target", "step": 427, "day": 1, "pos": 0.7792, "rps": 289.0, "flash": false, "time": "2026-11-25T21:34:38.354246+00:00"}
+{"event": "target", "step": 428, "day": 1, "pos": 0.7833, "rps": 294.42, "flash": false, "time": "2026-11-25T21:34:53.361210+00:00"}
+{"event": "target", "step": 429, "day": 1, "pos": 0.7875, "rps": 298.16, "flash": false, "time": "2026-11-25T21:35:08.369281+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 17484, "failures": 0, "errors": {}, "time": "2026-11-25T21:35:17.374374+00:00"}
+{"event": "target", "step": 430, "day": 1, "pos": 0.7917, "rps": 302.76, "flash": false, "time": "2026-11-25T21:35:23.377333+00:00"}
+{"event": "target", "step": 431, "day": 1, "pos": 0.7958, "rps": 307.5, "flash": false, "time": "2026-11-25T21:35:38.384104+00:00"}
+{"event": "target", "step": 432, "day": 1, "pos": 0.8, "rps": 268.26, "flash": false, "time": "2026-11-25T21:35:53.392950+00:00"}
+{"event": "target", "step": 433, "day": 1, "pos": 0.8042, "rps": 209.99, "flash": false, "time": "2026-11-25T21:36:08.399000+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 16140, "failures": 0, "errors": {}, "time": "2026-11-25T21:36:17.403344+00:00"}
+{"event": "target", "step": 434, "day": 1, "pos": 0.8083, "rps": 197.01, "flash": false, "time": "2026-11-25T21:36:23.406866+00:00"}
+{"event": "target", "step": 435, "day": 1, "pos": 0.8125, "rps": 194.87, "flash": false, "time": "2026-11-25T21:36:38.413031+00:00"}
+{"event": "target", "step": 436, "day": 1, "pos": 0.8167, "rps": 194.49, "flash": false, "time": "2026-11-25T21:36:53.421029+00:00"}
+{"event": "target", "step": 437, "day": 1, "pos": 0.8208, "rps": 198.38, "flash": false, "time": "2026-11-25T21:37:08.429034+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 11817, "failures": 0, "errors": {}, "time": "2026-11-25T21:37:17.432526+00:00"}
+{"event": "target", "step": 438, "day": 1, "pos": 0.825, "rps": 203.2, "flash": false, "time": "2026-11-25T21:37:23.437669+00:00"}
+{"event": "target", "step": 439, "day": 1, "pos": 0.8292, "rps": 200.87, "flash": false, "time": "2026-11-25T21:37:38.445382+00:00"}
+{"event": "target", "step": 440, "day": 1, "pos": 0.8333, "rps": 205.32, "flash": false, "time": "2026-11-25T21:37:53.452993+00:00"}
+{"event": "target", "step": 441, "day": 1, "pos": 0.8375, "rps": 204.48, "flash": false, "time": "2026-11-25T21:38:08.461521+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 12235, "failures": 0, "errors": {}, "time": "2026-11-25T21:38:17.465375+00:00"}
+{"event": "target", "step": 442, "day": 1, "pos": 0.8417, "rps": 209.04, "flash": false, "time": "2026-11-25T21:38:23.469303+00:00"}
+{"event": "target", "step": 443, "day": 1, "pos": 0.8458, "rps": 210.02, "flash": false, "time": "2026-11-25T21:38:38.477296+00:00"}
+{"event": "target", "step": 444, "day": 1, "pos": 0.85, "rps": 208.74, "flash": false, "time": "2026-11-25T21:38:53.484567+00:00"}
+{"event": "target", "step": 445, "day": 1, "pos": 0.8542, "rps": 210.18, "flash": false, "time": "2026-11-25T21:39:08.490800+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 12581, "failures": 0, "errors": {}, "time": "2026-11-25T21:39:17.495745+00:00"}
+{"event": "target", "step": 446, "day": 1, "pos": 0.8583, "rps": 210.47, "flash": false, "time": "2026-11-25T21:39:23.498659+00:00"}
+{"event": "target", "step": 447, "day": 1, "pos": 0.8625, "rps": 206.22, "flash": false, "time": "2026-11-25T21:39:38.507824+00:00"}
+{"event": "target", "step": 448, "day": 1, "pos": 0.8667, "rps": 209.14, "flash": false, "time": "2026-11-25T21:39:53.515775+00:00"}
+{"event": "target", "step": 449, "day": 1, "pos": 0.8708, "rps": 204.33, "flash": false, "time": "2026-11-25T21:40:08.523639+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 12450, "failures": 0, "errors": {}, "time": "2026-11-25T21:40:17.526854+00:00"}
+{"event": "target", "step": 450, "day": 1, "pos": 0.875, "rps": 203.02, "flash": false, "time": "2026-11-25T21:40:23.530045+00:00"}
+{"event": "target", "step": 451, "day": 1, "pos": 0.8792, "rps": 196.94, "flash": false, "time": "2026-11-25T21:40:38.534873+00:00"}
+{"event": "target", "step": 452, "day": 1, "pos": 0.8833, "rps": 187.63, "flash": false, "time": "2026-11-25T21:40:53.542656+00:00"}
+{"event": "target", "step": 453, "day": 1, "pos": 0.8875, "rps": 180.59, "flash": false, "time": "2026-11-25T21:41:08.551456+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 11481, "failures": 0, "errors": {}, "time": "2026-11-25T21:41:17.555931+00:00"}
+{"event": "target", "step": 454, "day": 1, "pos": 0.8917, "rps": 176.33, "flash": false, "time": "2026-11-25T21:41:23.560906+00:00"}
+{"event": "target", "step": 455, "day": 1, "pos": 0.8958, "rps": 173.99, "flash": false, "time": "2026-11-25T21:41:38.569419+00:00"}
+{"event": "target", "step": 456, "day": 1, "pos": 0.9, "rps": 173.57, "flash": false, "time": "2026-11-25T21:41:53.578568+00:00"}
+{"event": "target", "step": 457, "day": 1, "pos": 0.9042, "rps": 168.36, "flash": false, "time": "2026-11-25T21:42:08.588231+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 10376, "failures": 0, "errors": {}, "time": "2026-11-25T21:42:17.591843+00:00"}
+{"event": "target", "step": 458, "day": 1, "pos": 0.9083, "rps": 161.96, "flash": false, "time": "2026-11-25T21:42:23.594896+00:00"}
+{"event": "target", "step": 459, "day": 1, "pos": 0.9125, "rps": 153.44, "flash": false, "time": "2026-11-25T21:42:38.601428+00:00"}
+{"event": "target", "step": 460, "day": 1, "pos": 0.9167, "rps": 147.44, "flash": false, "time": "2026-11-25T21:42:53.607885+00:00"}
+{"event": "target", "step": 461, "day": 1, "pos": 0.9208, "rps": 141.95, "flash": false, "time": "2026-11-25T21:43:08.616478+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 9014, "failures": 0, "errors": {}, "time": "2026-11-25T21:43:17.619516+00:00"}
+{"event": "target", "step": 462, "day": 1, "pos": 0.925, "rps": 131.88, "flash": false, "time": "2026-11-25T21:43:23.624219+00:00"}
+{"event": "target", "step": 463, "day": 1, "pos": 0.9292, "rps": 128.58, "flash": false, "time": "2026-11-25T21:43:38.632268+00:00"}
+{"event": "target", "step": 464, "day": 1, "pos": 0.9333, "rps": 124.73, "flash": false, "time": "2026-11-25T21:43:53.642199+00:00"}
+{"event": "target", "step": 465, "day": 1, "pos": 0.9375, "rps": 122.59, "flash": false, "time": "2026-11-25T21:44:08.651813+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 7583, "failures": 0, "errors": {}, "time": "2026-11-25T21:44:17.658481+00:00"}
+{"event": "target", "step": 466, "day": 1, "pos": 0.9417, "rps": 115.2, "flash": false, "time": "2026-11-25T21:44:23.660988+00:00"}
+{"event": "target", "step": 467, "day": 1, "pos": 0.9458, "rps": 109.35, "flash": false, "time": "2026-11-25T21:44:38.669852+00:00"}
+{"event": "target", "step": 468, "day": 1, "pos": 0.95, "rps": 103.45, "flash": false, "time": "2026-11-25T21:44:53.678432+00:00"}
+{"event": "target", "step": 469, "day": 1, "pos": 0.9542, "rps": 95.91, "flash": false, "time": "2026-11-25T21:45:08.687485+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 6316, "failures": 0, "errors": {}, "time": "2026-11-25T21:45:17.693559+00:00"}
+{"event": "target", "step": 470, "day": 1, "pos": 0.9583, "rps": 89.42, "flash": false, "time": "2026-11-25T21:45:23.696738+00:00"}
+{"event": "target", "step": 471, "day": 1, "pos": 0.9625, "rps": 83.15, "flash": false, "time": "2026-11-25T21:45:38.705408+00:00"}
+{"event": "target", "step": 472, "day": 1, "pos": 0.9667, "rps": 78.92, "flash": false, "time": "2026-11-25T21:45:53.716110+00:00"}
+{"event": "target", "step": 473, "day": 1, "pos": 0.9708, "rps": 74.77, "flash": false, "time": "2026-11-25T21:46:08.727302+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 4874, "failures": 0, "errors": {}, "time": "2026-11-25T21:46:17.732788+00:00"}
+{"event": "target", "step": 474, "day": 1, "pos": 0.975, "rps": 71.75, "flash": false, "time": "2026-11-25T21:46:23.735952+00:00"}
+{"event": "target", "step": 475, "day": 1, "pos": 0.9792, "rps": 67.39, "flash": false, "time": "2026-11-25T21:46:38.742977+00:00"}
+{"event": "target", "step": 476, "day": 1, "pos": 0.9833, "rps": 62.64, "flash": false, "time": "2026-11-25T21:46:53.753409+00:00"}
+{"event": "target", "step": 477, "day": 1, "pos": 0.9875, "rps": 59.72, "flash": false, "time": "2026-11-25T21:47:08.762200+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3901, "failures": 0, "errors": {}, "time": "2026-11-25T21:47:17.767813+00:00"}
+{"event": "target", "step": 478, "day": 1, "pos": 0.9917, "rps": 56.81, "flash": false, "time": "2026-11-25T21:47:23.771079+00:00"}
+{"event": "target", "step": 479, "day": 1, "pos": 0.9958, "rps": 54.21, "flash": false, "time": "2026-11-25T21:47:38.781475+00:00"}
+{"event": "target", "step": 480, "day": 2, "pos": 0.0, "rps": 54.44, "flash": false, "time": "2026-11-25T21:47:53.789533+00:00"}
+{"event": "target", "step": 481, "day": 2, "pos": 0.0042, "rps": 50.47, "flash": false, "time": "2026-11-25T21:48:08.797503+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3214, "failures": 0, "errors": {}, "time": "2026-11-25T21:48:17.803670+00:00"}
+{"event": "target", "step": 482, "day": 2, "pos": 0.0083, "rps": 48.92, "flash": false, "time": "2026-11-25T21:48:23.807827+00:00"}
+{"event": "target", "step": 483, "day": 2, "pos": 0.0125, "rps": 45.91, "flash": false, "time": "2026-11-25T21:48:38.817233+00:00"}
+{"event": "target", "step": 484, "day": 2, "pos": 0.0167, "rps": 43.76, "flash": false, "time": "2026-11-25T21:48:53.827670+00:00"}
+{"event": "target", "step": 485, "day": 2, "pos": 0.0208, "rps": 42.16, "flash": false, "time": "2026-11-25T21:49:08.838569+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 2699, "failures": 0, "errors": {}, "time": "2026-11-25T21:49:17.844485+00:00"}
+{"event": "target", "step": 486, "day": 2, "pos": 0.025, "rps": 40.43, "flash": false, "time": "2026-11-25T21:49:23.847900+00:00"}
+{"event": "target", "step": 487, "day": 2, "pos": 0.0292, "rps": 39.02, "flash": false, "time": "2026-11-25T21:49:38.856850+00:00"}
+{"event": "target", "step": 488, "day": 2, "pos": 0.0333, "rps": 36.81, "flash": false, "time": "2026-11-25T21:49:53.866130+00:00"}
+{"event": "target", "step": 489, "day": 2, "pos": 0.0375, "rps": 34.19, "flash": false, "time": "2026-11-25T21:50:08.874851+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 2253, "failures": 0, "errors": {}, "time": "2026-11-25T21:50:17.880265+00:00"}
+{"event": "target", "step": 490, "day": 2, "pos": 0.0417, "rps": 32.8, "flash": false, "time": "2026-11-25T21:50:23.883497+00:00"}
+{"event": "target", "step": 491, "day": 2, "pos": 0.0458, "rps": 30.88, "flash": false, "time": "2026-11-25T21:50:38.892387+00:00"}
+{"event": "target", "step": 492, "day": 2, "pos": 0.05, "rps": 29.64, "flash": false, "time": "2026-11-25T21:50:53.902750+00:00"}
+{"event": "target", "step": 493, "day": 2, "pos": 0.0542, "rps": 29.14, "flash": false, "time": "2026-11-25T21:51:08.912387+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 1821, "failures": 0, "errors": {}, "time": "2026-11-25T21:51:17.919722+00:00"}
+{"event": "target", "step": 494, "day": 2, "pos": 0.0583, "rps": 28.24, "flash": false, "time": "2026-11-25T21:51:23.924847+00:00"}
+{"event": "target", "step": 495, "day": 2, "pos": 0.0625, "rps": 27.32, "flash": false, "time": "2026-11-25T21:51:38.934219+00:00"}
+{"event": "target", "step": 496, "day": 2, "pos": 0.0667, "rps": 26.29, "flash": false, "time": "2026-11-25T21:51:53.942537+00:00"}
+{"event": "target", "step": 497, "day": 2, "pos": 0.0708, "rps": 25.6, "flash": false, "time": "2026-11-25T21:52:08.952082+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 1603, "failures": 0, "errors": {}, "time": "2026-11-25T21:52:17.957227+00:00"}
+{"event": "target", "step": 498, "day": 2, "pos": 0.075, "rps": 24.98, "flash": false, "time": "2026-11-25T21:52:23.962702+00:00"}
+{"event": "target", "step": 499, "day": 2, "pos": 0.0792, "rps": 23.91, "flash": false, "time": "2026-11-25T21:52:38.973066+00:00"}
+{"event": "target", "step": 500, "day": 2, "pos": 0.0833, "rps": 23.58, "flash": false, "time": "2026-11-25T21:52:53.981555+00:00"}
+{"event": "target", "step": 501, "day": 2, "pos": 0.0875, "rps": 22.84, "flash": false, "time": "2026-11-25T21:53:08.991457+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 1436, "failures": 0, "errors": {}, "time": "2026-11-25T21:53:17.997550+00:00"}
+{"event": "target", "step": 502, "day": 2, "pos": 0.0917, "rps": 22.62, "flash": false, "time": "2026-11-25T21:53:23.000791+00:00"}
+{"event": "target", "step": 503, "day": 2, "pos": 0.0958, "rps": 22.27, "flash": false, "time": "2026-11-25T21:53:38.010691+00:00"}
+{"event": "target", "step": 504, "day": 2, "pos": 0.1, "rps": 22.49, "flash": false, "time": "2026-11-25T21:53:53.021584+00:00"}
+{"event": "target", "step": 505, "day": 2, "pos": 0.1042, "rps": 22.76, "flash": false, "time": "2026-11-25T21:54:08.032561+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 1354, "failures": 0, "errors": {}, "time": "2026-11-25T21:54:18.039326+00:00"}
+{"event": "target", "step": 506, "day": 2, "pos": 0.1083, "rps": 22.81, "flash": false, "time": "2026-11-25T21:54:23.042763+00:00"}
+{"event": "target", "step": 507, "day": 2, "pos": 0.1125, "rps": 22.83, "flash": false, "time": "2026-11-25T21:54:38.050769+00:00"}
+{"event": "target", "step": 508, "day": 2, "pos": 0.1167, "rps": 23.01, "flash": false, "time": "2026-11-25T21:54:53.060604+00:00"}
+{"event": "target", "step": 509, "day": 2, "pos": 0.1208, "rps": 23.46, "flash": false, "time": "2026-11-25T21:55:08.072279+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 1394, "failures": 0, "errors": {}, "time": "2026-11-25T21:55:18.078057+00:00"}
+{"event": "target", "step": 510, "day": 2, "pos": 0.125, "rps": 23.77, "flash": false, "time": "2026-11-25T21:55:23.080701+00:00"}
+{"event": "target", "step": 511, "day": 2, "pos": 0.1292, "rps": 23.78, "flash": false, "time": "2026-11-25T21:55:38.089155+00:00"}
+{"event": "target", "step": 512, "day": 2, "pos": 0.1333, "rps": 23.83, "flash": false, "time": "2026-11-25T21:55:53.099731+00:00"}
+{"event": "target", "step": 513, "day": 2, "pos": 0.1375, "rps": 24.28, "flash": false, "time": "2026-11-25T21:56:08.109103+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 1432, "failures": 0, "errors": {}, "time": "2026-11-25T21:56:18.115728+00:00"}
+{"event": "target", "step": 514, "day": 2, "pos": 0.1417, "rps": 23.69, "flash": false, "time": "2026-11-25T21:56:23.118539+00:00"}
+{"event": "target", "step": 515, "day": 2, "pos": 0.1458, "rps": 23.83, "flash": false, "time": "2026-11-25T21:56:38.127789+00:00"}
+{"event": "target", "step": 516, "day": 2, "pos": 0.15, "rps": 23.62, "flash": false, "time": "2026-11-25T21:56:53.138749+00:00"}
+{"event": "target", "step": 517, "day": 2, "pos": 0.1542, "rps": 24.35, "flash": false, "time": "2026-11-25T21:57:08.148695+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 1445, "failures": 0, "errors": {}, "time": "2026-11-25T21:57:18.155197+00:00"}
+{"event": "target", "step": 518, "day": 2, "pos": 0.1583, "rps": 24.63, "flash": false, "time": "2026-11-25T21:57:23.158408+00:00"}
+{"event": "target", "step": 519, "day": 2, "pos": 0.1625, "rps": 25.21, "flash": false, "time": "2026-11-25T21:57:38.168901+00:00"}
+{"event": "target", "step": 520, "day": 2, "pos": 0.1667, "rps": 25.59, "flash": false, "time": "2026-11-25T21:57:53.178855+00:00"}
+{"event": "target", "step": 521, "day": 2, "pos": 0.1708, "rps": 26.49, "flash": false, "time": "2026-11-25T21:58:08.189379+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 1544, "failures": 0, "errors": {}, "time": "2026-11-25T21:58:18.194720+00:00"}
+{"event": "target", "step": 522, "day": 2, "pos": 0.175, "rps": 27.76, "flash": false, "time": "2026-11-25T21:58:23.198695+00:00"}
+{"event": "target", "step": 523, "day": 2, "pos": 0.1792, "rps": 29.43, "flash": false, "time": "2026-11-25T21:58:38.207191+00:00"}
+{"event": "target", "step": 524, "day": 2, "pos": 0.1833, "rps": 29.98, "flash": false, "time": "2026-11-25T21:58:53.217219+00:00"}
+{"event": "target", "step": 525, "day": 2, "pos": 0.1875, "rps": 30.91, "flash": false, "time": "2026-11-25T21:59:08.228737+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 1791, "failures": 0, "errors": {}, "time": "2026-11-25T21:59:18.235105+00:00"}
+{"event": "target", "step": 526, "day": 2, "pos": 0.1917, "rps": 33.91, "flash": false, "time": "2026-11-25T21:59:23.238434+00:00"}
+{"event": "target", "step": 527, "day": 2, "pos": 0.1958, "rps": 35.97, "flash": false, "time": "2026-11-25T21:59:38.248271+00:00"}
+{"event": "target", "step": 528, "day": 2, "pos": 0.2, "rps": 37.93, "flash": false, "time": "2026-11-25T21:59:53.256425+00:00"}
+{"event": "target", "step": 529, "day": 2, "pos": 0.2042, "rps": 40.42, "flash": false, "time": "2026-11-25T22:00:08.266255+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 2247, "failures": 0, "errors": {}, "time": "2026-11-25T22:00:18.271048+00:00"}
+{"event": "target", "step": 530, "day": 2, "pos": 0.2083, "rps": 41.43, "flash": false, "time": "2026-11-25T22:00:23.273116+00:00"}
+{"event": "target", "step": 531, "day": 2, "pos": 0.2125, "rps": 44.99, "flash": false, "time": "2026-11-25T22:00:38.280392+00:00"}
+{"event": "target", "step": 532, "day": 2, "pos": 0.2167, "rps": 47.76, "flash": false, "time": "2026-11-25T22:00:53.289056+00:00"}
+{"event": "target", "step": 533, "day": 2, "pos": 0.2208, "rps": 49.54, "flash": false, "time": "2026-11-25T22:01:08.299090+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 2800, "failures": 0, "errors": {}, "time": "2026-11-25T22:01:18.305576+00:00"}
+{"event": "target", "step": 534, "day": 2, "pos": 0.225, "rps": 53.04, "flash": false, "time": "2026-11-25T22:01:23.308580+00:00"}
+{"event": "target", "step": 535, "day": 2, "pos": 0.2292, "rps": 55.15, "flash": false, "time": "2026-11-25T22:01:38.316655+00:00"}
+{"event": "target", "step": 536, "day": 2, "pos": 0.2333, "rps": 56.94, "flash": false, "time": "2026-11-25T22:01:53.326714+00:00"}
+{"event": "target", "step": 537, "day": 2, "pos": 0.2375, "rps": 60.01, "flash": false, "time": "2026-11-25T22:02:08.335664+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3405, "failures": 0, "errors": {}, "time": "2026-11-25T22:02:18.341865+00:00"}
+{"event": "target", "step": 538, "day": 2, "pos": 0.2417, "rps": 63.03, "flash": false, "time": "2026-11-25T22:02:23.346469+00:00"}
+{"event": "target", "step": 539, "day": 2, "pos": 0.2458, "rps": 65.36, "flash": false, "time": "2026-11-25T22:02:38.353616+00:00"}
+{"event": "target", "step": 540, "day": 2, "pos": 0.25, "rps": 68.1, "flash": false, "time": "2026-11-25T22:02:53.363893+00:00"}
+{"event": "target", "step": 541, "day": 2, "pos": 0.2542, "rps": 69.7, "flash": false, "time": "2026-11-25T22:03:08.372727+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 4035, "failures": 0, "errors": {}, "time": "2026-11-25T22:03:18.378099+00:00"}
+{"event": "target", "step": 542, "day": 2, "pos": 0.2583, "rps": 71.27, "flash": false, "time": "2026-11-25T22:03:23.380947+00:00"}
+{"event": "target", "step": 543, "day": 2, "pos": 0.2625, "rps": 75.26, "flash": false, "time": "2026-11-25T22:03:38.388931+00:00"}
+{"event": "target", "step": 544, "day": 2, "pos": 0.2667, "rps": 79.69, "flash": false, "time": "2026-11-25T22:03:53.397647+00:00"}
+{"event": "target", "step": 545, "day": 2, "pos": 0.2708, "rps": 83.13, "flash": false, "time": "2026-11-25T22:04:08.406079+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 4686, "failures": 0, "errors": {}, "time": "2026-11-25T22:04:18.413804+00:00"}
+{"event": "target", "step": 546, "day": 2, "pos": 0.275, "rps": 86.67, "flash": false, "time": "2026-11-25T22:04:23.417547+00:00"}
+{"event": "target", "step": 547, "day": 2, "pos": 0.2792, "rps": 89.54, "flash": false, "time": "2026-11-25T22:04:38.424641+00:00"}
+{"event": "target", "step": 548, "day": 2, "pos": 0.2833, "rps": 92.91, "flash": false, "time": "2026-11-25T22:04:53.433190+00:00"}
+{"event": "target", "step": 549, "day": 2, "pos": 0.2875, "rps": 95.34, "flash": false, "time": "2026-11-25T22:05:08.441905+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 5518, "failures": 0, "errors": {}, "time": "2026-11-25T22:05:18.447071+00:00"}
+{"event": "target", "step": 550, "day": 2, "pos": 0.2917, "rps": 101.31, "flash": false, "time": "2026-11-25T22:05:23.449244+00:00"}
+{"event": "target", "step": 551, "day": 2, "pos": 0.2958, "rps": 103.95, "flash": false, "time": "2026-11-25T22:05:38.458476+00:00"}
+{"event": "target", "step": 552, "day": 2, "pos": 0.3, "rps": 107.79, "flash": false, "time": "2026-11-25T22:05:53.468457+00:00"}
+{"event": "target", "step": 553, "day": 2, "pos": 0.3042, "rps": 110.73, "flash": false, "time": "2026-11-25T22:06:08.478622+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 6394, "failures": 0, "errors": {}, "time": "2026-11-25T22:06:18.483861+00:00"}
+{"event": "target", "step": 554, "day": 2, "pos": 0.3083, "rps": 111.25, "flash": false, "time": "2026-11-25T22:06:23.487371+00:00"}
+{"event": "target", "step": 555, "day": 2, "pos": 0.3125, "rps": 116.44, "flash": false, "time": "2026-11-25T22:06:38.496662+00:00"}
+{"event": "target", "step": 556, "day": 2, "pos": 0.3167, "rps": 117.57, "flash": false, "time": "2026-11-25T22:06:53.505261+00:00"}
+{"event": "target", "step": 557, "day": 2, "pos": 0.3208, "rps": 117.99, "flash": false, "time": "2026-11-25T22:07:08.511509+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 6977, "failures": 0, "errors": {}, "time": "2026-11-25T22:07:18.517467+00:00"}
+{"event": "target", "step": 558, "day": 2, "pos": 0.325, "rps": 119.75, "flash": false, "time": "2026-11-25T22:07:23.520764+00:00"}
+{"event": "schedule_done", "step": 559, "time": "2026-11-25T22:07:38.527614+00:00"}

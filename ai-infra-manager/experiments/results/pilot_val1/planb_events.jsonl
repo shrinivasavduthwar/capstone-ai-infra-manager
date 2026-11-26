@@ -1,0 +1,78 @@
+{"time": "2026-11-25T20:37:58.257252+00:00", "event": "pilot_start", "run": "val1", "test": false, "methods": ["b", "c0", "c1", "c1b"], "trace_starts": {"b": "2026-11-25T19:47:53+00:00", "c0": "2026-11-25T22:12:53+00:00", "c1": "2026-11-26T00:37:53+00:00", "c1b": "2026-11-26T03:02:53+00:00"}, "d_starts": {"b": "2026-11-25T20:47:53+00:00", "c0": "2026-11-25T23:12:53+00:00", "c1": "2026-11-26T01:37:53+00:00", "c1b": "2026-11-26T04:02:53+00:00"}, "w_s": 3600, "d_s": 3600, "tail_s": 1200, "skip_w": ["b"], "settings": {"b": null, "c0": {}, "c1": {"NODE_FORECAST_HORIZON_S": "180"}, "c1b": {"NODE_FORECAST_HORIZON_S": "180", "PODS_WITH_WORKER": "10"}}, "planned_end": "2026-11-26T05:22:53+00:00", "trace_days": ["2026-11-10", "2026-11-11"], "spike": {"day_index": 1, "at_trace_hour": 18.0, "starts_at_s": 6300.0, "extra_rps": 120.0, "up_s": 20, "hold_s": 150, "down_s": 30, "cap_rps": 330.0}}
+{"time": "2026-11-25T20:38:00.170068+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-25T20:38:00.362123+00:00", "event": "loop_configured", "mode": "recommend"}
+{"time": "2026-11-25T20:38:01.049897+00:00", "event": "tt_off", "note": "ClientError: An error occurred (ValidationError) when calling the DeletePolicy operation: Policy pilot-target-tracking-server-cpu not"}
+{"time": "2026-11-25T20:38:01.087404+00:00", "event": "hpa_off"}
+{"time": "2026-11-25T20:38:01.087641+00:00", "event": "method_prepare", "method": "b", "kind": "b", "skip_w": true, "settings": null}
+{"time": "2026-11-25T20:38:08.407780+00:00", "event": "action", "action": "scale_nodes", "params": {"delta": -1, "instance_id": "i-0863f2f962b079e9d"}, "requested_by": "teardown", "status": "success", "action_id": 9524, "message": "teardown (cooldown not applied): i-0863f2f962b079e9d: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"}
+{"time": "2026-11-25T20:38:08.407855+00:00", "event": "worker_removed", "segment": "b-prepare", "instance_id": "i-0863f2f962b079e9d"}
+{"time": "2026-11-25T20:38:08.417111+00:00", "event": "locust", "trace_start": "2026-11-25T19:47:53+00:00", "stop_at": "2026-11-25T22:17:53+00:00"}
+{"time": "2026-11-25T20:47:53.474314+00:00", "event": "start_state", "method": "b", "web_replicas": 3, "web_workers_listed": 0, "asg_desired": 1, "asg_instances": 1}
+{"time": "2026-11-25T20:47:54.731853+00:00", "event": "tt_on", "policy": "pilot-target-tracking-server-cpu", "target": 70.0, "protected": ["i-07c8c29273dc3bda5"]}
+{"time": "2026-11-25T20:47:54.745682+00:00", "event": "hpa_on"}
+{"time": "2026-11-25T20:47:54.745957+00:00", "event": "phase", "method": "b", "phase": "D", "start": "2026-11-25T20:47:53+00:00"}
+{"time": "2026-11-25T21:47:53.000152+00:00", "event": "phase", "method": "b", "phase": "tail", "start": "2026-11-25T21:47:53+00:00"}
+{"time": "2026-11-25T22:07:53.323129+00:00", "event": "tt_off", "policy": "pilot-target-tracking-server-cpu"}
+{"time": "2026-11-25T22:07:53.330427+00:00", "event": "hpa_off"}
+{"time": "2026-11-25T22:07:53.335991+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-25T22:07:53.431776+00:00", "event": "locust_log_saved", "tag": "b", "lines": 449}
+{"time": "2026-11-25T22:07:53.433832+00:00", "event": "phase_end", "method": "b"}
+{"time": "2026-11-25T22:07:53.538570+00:00", "event": "method_prepare", "method": "c0", "kind": "c", "skip_w": false, "settings": {}}
+{"time": "2026-11-25T22:07:53.809950+00:00", "event": "loop_configured", "mode": "autonomous", "forecast_origin": 1795644773, "method": "c0", "settings": {}}
+{"time": "2026-11-25T22:07:53.831168+00:00", "event": "locust", "trace_start": "2026-11-25T22:12:53+00:00", "stop_at": "2026-11-26T00:42:53+00:00"}
+{"time": "2026-11-25T22:12:53.000139+00:00", "event": "phase", "method": "c0", "phase": "W", "start": "2026-11-25T22:12:53+00:00"}
+{"time": "2026-11-25T23:12:54.808605+00:00", "event": "action", "action": "scale_nodes", "params": {"delta": -1, "instance_id": "i-0c8860d893b17ad2d"}, "requested_by": "teardown", "status": "failed", "action_id": 9525, "message": "NotFoundException: (404)\nReason: Not Found\nHTTP response headers: HTTPHeaderDict({'Audit-Id': '366f9025-2b70-427f-8848-cd638381b8d4', 'Cache-Control': 'no-cache, private', 'Content-Type': 'application"}
+{"time": "2026-11-25T23:12:54.808796+00:00", "event": "worker_removed", "segment": "c0-boundary", "instance_id": "i-0c8860d893b17ad2d"}
+{"time": "2026-11-25T23:12:55.225288+00:00", "event": "start_state", "method": "c0", "web_replicas": 3, "web_workers_listed": 1, "asg_desired": 2, "asg_instances": 2}
+{"time": "2026-11-25T23:12:55.234016+00:00", "event": "loop_location", "value": "cluster"}
+{"time": "2026-11-25T23:12:55.234071+00:00", "event": "phase", "method": "c0", "phase": "D", "start": "2026-11-25T23:12:53+00:00"}
+{"time": "2026-11-26T00:12:53.000153+00:00", "event": "phase", "method": "c0", "phase": "tail", "start": "2026-11-26T00:12:53+00:00"}
+{"time": "2026-11-26T00:32:53.216954+00:00", "event": "tt_off", "note": "ClientError: An error occurred (ValidationError) when calling the DeletePolicy operation: Policy pilot-target-tracking-server-cpu not"}
+{"time": "2026-11-26T00:32:53.223847+00:00", "event": "hpa_off"}
+{"time": "2026-11-26T00:32:53.230311+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-26T00:32:53.242204+00:00", "event": "loop_configured", "mode": "recommend"}
+{"time": "2026-11-26T00:32:53.351165+00:00", "event": "locust_log_saved", "tag": "c0", "lines": 705}
+{"time": "2026-11-26T00:32:53.351597+00:00", "event": "phase_end", "method": "c0"}
+{"time": "2026-11-26T00:32:53.462987+00:00", "event": "method_prepare", "method": "c1", "kind": "c", "skip_w": false, "settings": {"NODE_FORECAST_HORIZON_S": "180"}}
+{"time": "2026-11-26T00:32:53.694299+00:00", "event": "loop_configured", "mode": "autonomous", "forecast_origin": 1795653473, "method": "c1", "settings": {"NODE_FORECAST_HORIZON_S": "180"}}
+{"time": "2026-11-26T00:32:53.704998+00:00", "event": "locust", "trace_start": "2026-11-26T00:37:53+00:00", "stop_at": "2026-11-26T03:07:53+00:00"}
+{"time": "2026-11-26T00:37:53.000152+00:00", "event": "phase", "method": "c1", "phase": "W", "start": "2026-11-26T00:37:53+00:00"}
+{"time": "2026-11-26T01:37:54.579041+00:00", "event": "action", "action": "scale_nodes", "params": {"delta": -1, "instance_id": "i-0b7732297a634e158"}, "requested_by": "teardown", "status": "failed", "action_id": 9535, "message": "NotFoundException: (404)\nReason: Not Found\nHTTP response headers: HTTPHeaderDict({'Audit-Id': 'c3cc9b76-f736-4b94-aea6-b2ea10602bf1', 'Cache-Control': 'no-cache, private', 'Content-Type': 'application"}
+{"time": "2026-11-26T01:37:54.580256+00:00", "event": "worker_removed", "segment": "c1-boundary", "instance_id": "i-0b7732297a634e158"}
+{"time": "2026-11-26T01:37:54.881335+00:00", "event": "start_state", "method": "c1", "web_replicas": 3, "web_workers_listed": 1, "asg_desired": 2, "asg_instances": 2}
+{"time": "2026-11-26T01:37:54.891346+00:00", "event": "loop_location", "value": "cluster"}
+{"time": "2026-11-26T01:37:54.891483+00:00", "event": "phase", "method": "c1", "phase": "D", "start": "2026-11-26T01:37:53+00:00"}
+{"time": "2026-11-26T02:37:53.000153+00:00", "event": "phase", "method": "c1", "phase": "tail", "start": "2026-11-26T02:37:53+00:00"}
+{"time": "2026-11-26T02:57:53.126226+00:00", "event": "tt_off", "note": "ClientError: An error occurred (ValidationError) when calling the DeletePolicy operation: Policy pilot-target-tracking-server-cpu not"}
+{"time": "2026-11-26T02:57:53.133401+00:00", "event": "hpa_off"}
+{"time": "2026-11-26T02:57:53.140087+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-26T02:57:53.151152+00:00", "event": "loop_configured", "mode": "recommend"}
+{"time": "2026-11-26T02:57:53.289720+00:00", "event": "locust_log_saved", "tag": "c1", "lines": 705}
+{"time": "2026-11-26T02:57:53.290253+00:00", "event": "phase_end", "method": "c1"}
+{"time": "2026-11-26T02:57:53.443624+00:00", "event": "method_prepare", "method": "c1b", "kind": "c", "skip_w": false, "settings": {"NODE_FORECAST_HORIZON_S": "180", "PODS_WITH_WORKER": "10"}}
+{"time": "2026-11-26T02:57:53.710976+00:00", "event": "loop_configured", "mode": "autonomous", "forecast_origin": 1795662173, "method": "c1b", "settings": {"NODE_FORECAST_HORIZON_S": "180", "PODS_WITH_WORKER": "10"}}
+{"time": "2026-11-26T02:57:53.722949+00:00", "event": "locust", "trace_start": "2026-11-26T03:02:53+00:00", "stop_at": "2026-11-26T05:32:53+00:00"}
+{"time": "2026-11-26T03:02:53.000142+00:00", "event": "phase", "method": "c1b", "phase": "W", "start": "2026-11-26T03:02:53+00:00"}
+{"time": "2026-11-26T04:02:55.140141+00:00", "event": "action", "action": "scale_nodes", "params": {"delta": -1, "instance_id": "i-06c818bade3d06593"}, "requested_by": "teardown", "status": "success", "action_id": 9545, "message": "teardown (cooldown not applied): i-06c818bade3d06593: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"}
+{"time": "2026-11-26T04:02:55.140280+00:00", "event": "worker_removed", "segment": "c1b-boundary", "instance_id": "i-06c818bade3d06593"}
+{"time": "2026-11-26T04:02:55.617026+00:00", "event": "start_state", "method": "c1b", "web_replicas": 3, "web_workers_listed": 1, "asg_desired": 1, "asg_instances": 2}
+{"time": "2026-11-26T04:02:55.624349+00:00", "event": "loop_location", "value": "cluster"}
+{"time": "2026-11-26T04:02:55.624412+00:00", "event": "phase", "method": "c1b", "phase": "D", "start": "2026-11-26T04:02:53+00:00"}
+{"time": "2026-11-26T05:02:53.000144+00:00", "event": "phase", "method": "c1b", "phase": "tail", "start": "2026-11-26T05:02:53+00:00"}
+{"time": "2026-11-26T05:22:53.227382+00:00", "event": "tt_off", "note": "ClientError: An error occurred (ValidationError) when calling the DeletePolicy operation: Policy pilot-target-tracking-server-cpu not"}
+{"time": "2026-11-26T05:22:53.234173+00:00", "event": "hpa_off"}
+{"time": "2026-11-26T05:22:53.241176+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-26T05:22:53.252366+00:00", "event": "loop_configured", "mode": "recommend"}
+{"time": "2026-11-26T05:22:53.366210+00:00", "event": "locust_log_saved", "tag": "c1b", "lines": 705}
+{"time": "2026-11-26T05:22:53.366771+00:00", "event": "phase_end", "method": "c1b"}
+{"time": "2026-11-26T05:22:53.689608+00:00", "event": "tt_off", "note": "ClientError: An error occurred (ValidationError) when calling the DeletePolicy operation: Policy pilot-target-tracking-server-cpu not"}
+{"time": "2026-11-26T05:22:53.697025+00:00", "event": "hpa_off"}
+{"time": "2026-11-26T05:22:53.703199+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-26T05:22:53.710964+00:00", "event": "loop_configured", "mode": "recommend"}
+{"time": "2026-11-26T05:22:53.711015+00:00", "event": "safe_state_begin", "reason": "finished"}
+{"time": "2026-11-26T05:22:53.797104+00:00", "event": "locust_log_saved", "lines": 705}
+{"time": "2026-11-26T05:23:00.482764+00:00", "event": "action", "action": "scale_nodes", "params": {"delta": -1, "instance_id": "i-0540be5dd723b0995"}, "requested_by": "teardown", "status": "success", "action_id": 9553, "message": "teardown (cooldown not applied): i-0540be5dd723b0995: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"}
+{"time": "2026-11-26T05:23:00.482835+00:00", "event": "worker_removed", "segment": "safe_state", "instance_id": "i-0540be5dd723b0995"}
+{"time": "2026-11-26T05:23:00.482852+00:00", "event": "safe_state_end", "reason": "finished"}
+{"time": "2026-11-26T05:23:00.637122+00:00", "event": "driver_end", "reason": "finished"}
+{"time": "2026-11-26T05:23:00.776344+00:00", "event": "teardown_job_started", "job": "planb-teardown-val1"}

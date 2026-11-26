@@ -1,3 +1,6 @@
 run,test,first_trace_start_utc,planned_end_utc,deadline_s,image
 pilottest,1,2026-11-22T19:00:00Z,2026-11-22T19:37:00Z,5820,shrinivas02/ai-manager:1356f35
 pilot1,0,2026-11-22T19:56:57Z,2026-11-23T02:06:57Z,25800,shrinivas02/ai-manager:1356f35
+valtest,1,2026-11-25T19:17:18Z,2026-11-25T19:46:18Z,5340,shrinivas02/ai-manager:a9e94d1
+valtest2,1,2026-11-25T20:05:28Z,2026-11-25T20:34:28Z,5340,shrinivas02/ai-manager:a9e94d1
+val1,0,2026-11-25T20:47:53Z,2026-11-26T05:22:53Z,34500,shrinivas02/ai-manager:a9e94d1
