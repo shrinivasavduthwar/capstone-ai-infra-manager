@@ -145,7 +145,7 @@ The output must say:
 
 **Earlier start (decided 2026-11-26, user):** nothing depends on the time of day (traces are in compressed time
 from each run's own TRACE_START), so the run may start as soon as the short test is clean. Then omit
-`FAULT_END_UTC`: pilot.sh sets the fault deadline to the end of the runs + 9300 s (2 h 35).
+`FAULT_END_UTC`: pilot.sh sets the fault deadline to the end of the runs + the expected phase length (`faultcmp.py typical`, 9120 s) + 1200 s (2 h 52; was a fixed 9300 s until 2026-11-27).
 
 If the start is late, keep `FAULT_END_UTC=21:25Z`. The driver then shortens the fault phase (the stop-node pair is
 dropped first), and no run is dropped.

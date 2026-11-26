@@ -369,7 +369,7 @@ def fault_phase(candidate: str) -> str:
             done.wait(15)
     th = threading.Thread(target=sampler, daemon=True)
     th.start()
-    faultcmp.configure(TEST)
+    faultcmp.configure(TEST, os.getenv("FAULT_SLOTS") or None, os.getenv("FAULT_OBSERVE_S") or None)
     end_by = FAULT_END or time.time() + faultcmp.typical_s() + 1200
 
     def sleep(s):

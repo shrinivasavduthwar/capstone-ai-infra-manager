@@ -280,8 +280,22 @@ unchanged.
   plain, memory-leak plain → ours, stop-node ours → plain (last: it is dropped first when time is short).
 - **Observation window.** Every slot observes the full 10 min from START, then resets. The recovery time is polled
   every 5 s.
-- **Memory-leak injection = /leak calls until the first OOMKilled** (at most 240), for both conditions. The fixed 60
+- **Memory-leak injection = /leak calls until the first OOMKilled** (superseded 2026-11-27, see below; at most 240), for both conditions. The fixed 60
   calls may not reach the limit while Ours runs 8–10 copies with a worker (twin, SIMULATION).
+- **Correction 2026-11-27 (user decision, before any final result exists): the memory-leak injection is the realistic
+  one of the Day 7 re-test.** v1-leaky is deployed for both conditions and `/leak?mb=20` is called once a second for the
+  whole observation window while the Deployment runs v1-leaky, so the leak repeats after every OOM restart. The calls
+  stop as soon as the image is no longer v1-leaky (Ours rolled back; `/leak` exists in v1.1 too), and the slot's reset
+  restores v1.1. Reason: in the second short test (finaltest2) "until the first OOMKilled" produced a single OOM, and the
+  frozen recovery rule answers that with "wait" ("single OOM: the kubelet already restarted the container"; rollback
+  needs >= 2 restarts or >= 2 OOM pods), so neither condition could recover and the comparison measured nothing. The
+  recovery definition (section 9) is unchanged. Driver only, no decision code.
+- **Other fault-phase fixes from the live short tests (2026-11-26/27, driver only):** no Ours slot starts while the
+  plain brute-force attack is still in the security agent's 10-min login window (+60 s); a brute-force slot errors if
+  the attacker is already blocked when it starts, and is flagged `contaminated` if fewer than half its logins got a
+  401. The fault budget is the expected phase length (`faultcmp.py typical`) + 20 min. The fault phase can also run on
+  its own as a separate Job (`./experiments/pilot.sh faults <run>`): for the live test and as the backup if the final's
+  fault phase fails.
 - **stop-node from the cluster needs `ec2:StopInstances`** on `capstone-workers` instances only
   (`scripts/pilot_aws.sh apply-faults`, removed by `remove`). Without it the pair is skipped with that reason.
 

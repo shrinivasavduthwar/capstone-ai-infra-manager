@@ -27,8 +27,15 @@ Time to recover (from START):
 Not recovered within OBSERVE_S -> "not recovered" (> 600 s).
 
 Fault injection is the driver's own, equal for both conditions (as faults.sh): v2-broken image; v1-leaky image +
-/leak?mb=20 calls UNTIL the first OOMKilled (max LEAK_MAX_CALLS; Ours runs 8-10 copies with a worker, so a fixed 60
-calls may not reach the 256Mi limit); EC2 StopInstances of the web worker that hosts web pods; 300 failed logins.
+/leak?mb=20 every LEAK_EVERY_S for the whole observation window while the Deployment runs v1-leaky, so the leak repeats
+after every OOM restart as a real leaking release would (correction 2026-11-27, before any final result: the earlier
+"until the first OOM" gave one OOM, which the frozen recovery rule answers with "wait"; Day 7's re-test saw repeated
+OOMs and a rollback). The calls stop as soon as the Deployment's image is no longer v1-leaky (Ours rolled back:
+/leak exists in v1.1 too, so calling on would leak into the restored release); reset restores v1.1.
+EC2 StopInstances of the web worker that hosts web pods; 300 failed logins.
+
+Standalone (its own Job): ./experiments/pilot.sh faults <run> [--test]; FAULT_SLOTS (fault/cond,...) and
+FAULT_OBSERVE_S override the slot list and the observation window.
 """
 from __future__ import annotations
 
@@ -46,7 +53,8 @@ SETUP_S, WARMUP_S = 300, 300
 BASELINE_S, OBSERVE_S, CONFIRM_S, RESET_S, CHECK_S = 120, 600, 180, 300, 180
 NODE_WAIT_S = 600                       # a replacement worker Ready (stop-node slots, before and after)
 PROBE_S, POLL_S = 5, 5
-LEAK_MAX_CALLS = 240
+LEAK_EVERY_S = 1                        # one /leak?mb=20 call per second (faults.sh), the whole window
+FAULTS_KNOWN = ("brute-force", "broken-deploy", "memory-leak", "stop-node")
 LOGIN_CLEAR_S = 660                     # security agent's login window (600 s) + 60 s, between two brute-force attacks
 LAST: dict = {}                         # fault -> last injection time (this phase)
 
@@ -55,15 +63,34 @@ class Stopped(BaseException):
     """SIGTERM / Job deletion: ends the phase at once (not caught by the per-slot error handling)."""
 
 
-def configure(test: bool):
+def parse_slots(text: str) -> list:
+    """'brute-force/plain,memory-leak/ours' -> [(fault, cond), ...]; unknown names raise."""
+    out = []
+    for item in [x.strip() for x in text.split(",") if x.strip()]:
+        fault, _, cond = item.partition("/")
+        if fault not in FAULTS_KNOWN or cond not in ("plain", "ours"):
+            raise ValueError(f"bad fault slot {item!r}")
+        out.append((fault, cond))
+    if not out:
+        raise ValueError("no fault slots")
+    return out
+
+
+def configure(test: bool, slots: str | None = None, observe: str | int | None = None):
     """TEST=1 (the short in-cluster check): every fault type live once with Ours (the paths that act: rollback,
     block, replace_node), brute force also plain FIRST so the login-window wait is exercised; short waits but a
-    300-s observation (the leak runs until the first OOM) -> about 55 min (pilot.sh test budget 70 min)."""
+    300-s observation (FAULT_OBSERVE_S overrides it) -> pilot.sh budget = typical_s + 20 min."""
     global SLOTS, SETUP_S, WARMUP_S, BASELINE_S, OBSERVE_S, CONFIRM_S, CHECK_S
     if test:
         SLOTS = [("brute-force", "plain"), ("broken-deploy", "ours"), ("memory-leak", "ours"), ("brute-force", "ours"),
                  ("stop-node", "ours")]
         SETUP_S, WARMUP_S, BASELINE_S, OBSERVE_S, CONFIRM_S, CHECK_S = 120, 60, 30, 300, 60, 30
+    if slots:
+        SLOTS = parse_slots(slots)
+    if observe:
+        OBSERVE_S = int(observe)
+        if not 120 <= OBSERVE_S <= 900:
+            raise ValueError("FAULT_OBSERVE_S must be 120..900")
 
 
 def slot_budget(fault: str) -> int:
@@ -328,7 +355,8 @@ class K8sCluster:
                   if cs.last_state and cs.last_state.terminated and cs.last_state.terminated.reason == "OOMKilled")
         st = {"image": d.spec.template.spec.containers[0].image, "spec": d.spec.replicas,
               "available": s.available_replicas or 0, "updated": s.updated_replicas or 0,
-              "stale": (s.observed_generation or 0) < d.metadata.generation, "oom": oom}
+              "stale": (s.observed_generation or 0) < d.metadata.generation, "oom": oom,
+              "restarts": sum(cs.restart_count or 0 for p in pods for cs in (p.status.container_statuses or []))}
         if probe:
             import requests
             try:
@@ -369,17 +397,28 @@ class K8sCluster:
                 st = self.state()
                 return st["image"] == FAULT_IMAGE[fault] and deploy_ok({**st, "image": V11})
             self.pb.wait_until(rolled, 180)
-            oom0, calls, ok = self.state()["oom"], 0, 0
-            while calls < LEAK_MAX_CALLS:
+            leaky, apps = FAULT_IMAGE[fault], self.pb.k8s().AppsV1Api()
+            st0 = self.state()
+            calls = ok = 0
+            oom_pods_max, why = st0["oom"], "observation window ended"
+            until = start + OBSERVE_S - 15                   # the leak lasts the window; reset restores v1.1
+            while time.time() < until:
+                img = apps.read_namespaced_deployment("web", "demo").spec.template.spec.containers[0].image
+                if img != leaky:                             # rolled back (Ours) or changed: stop leaking at once
+                    why = f"image changed to {img}"
+                    break
                 try:
                     ok += requests.get("http://web.demo.svc/leak", params={"mb": 20}, timeout=5).status_code == 200
-                except Exception:                            # noqa: BLE001
+                except Exception:                            # noqa: BLE001 - pod restarting
                     pass
                 calls += 1
-                if calls % 5 == 0 and self.state()["oom"] > oom0:
-                    break
-                time.sleep(1)
-            return {"image": FAULT_IMAGE[fault], "leak_calls": calls, "ok": ok, "oom_reached": self.state()["oom"] > oom0}
+                if calls % 10 == 0:
+                    oom_pods_max = max(oom_pods_max, self.state()["oom"])
+                time.sleep(LEAK_EVERY_S)
+            st1 = self.state()
+            return {"image": leaky, "leak_calls": calls, "ok": ok, "stopped": why,
+                    "oom_pods_max": max(oom_pods_max, st1["oom"]), "restarts": st1["restarts"] - st0["restarts"],
+                    "oom_reached": max(oom_pods_max, st1["oom"]) > st0["oom"] or st1["restarts"] > st0["restarts"]}
         if fault == "brute-force":
             from concurrent.futures import ThreadPoolExecutor
 
@@ -423,3 +462,14 @@ class K8sCluster:
                     self.pb.act("replace_node", {"instance_id": n.metadata.name})
             self.spread()
         self.wait_web(timeout)
+
+
+if __name__ == "__main__":                                  # pilot.sh faults: the expected phase length
+    import argparse
+    import os
+    ap = argparse.ArgumentParser()
+    ap.add_argument("cmd", choices=["typical"])
+    ap.add_argument("--test", action="store_true")
+    a = ap.parse_args()
+    configure(a.test, os.getenv("FAULT_SLOTS") or None, os.getenv("FAULT_OBSERVE_S") or None)
+    print(typical_s())

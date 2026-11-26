@@ -6,6 +6,8 @@
 #     final runs: METHODS=$(./experiments/pilot.sh final-methods) SKIP_W=a,b TAIL_S=1200 TRACE_FILE=.../final_trace.json
 #     FAULTS=1 FAULT_END_UTC=<ISO time> also runs the fault comparison after the last run; METHODS=none: faults only
 #     TEARDOWN=1 also tears down after a --test run (default: only after a full run)
+#   ./experiments/pilot.sh faults <run> [--test] the fault phase alone, its own Job (no scaling runs; also the backup if
+#     the final's fault phase fails); FAULT_SLOTS=fault/cond,... FAULT_OBSERVE_S=<s>; ends with teardown (ASG 0)
 #   ./experiments/pilot.sh final-methods         METHODS of the 9 final runs (frozen choice in final_selection.json)
 #   ./experiments/pilot.sh status [<run>]
 #   ./experiments/pilot.sh safe-stop <run>       delete the Job (SIGTERM -> the driver's cleanup + safe state)
@@ -31,6 +33,15 @@ case "${1:-}" in
     kc -n ai-manager rollout status deploy/ai-manager-loop --timeout=300s >/dev/null
     echo "loop on $(kc -n ai-manager get pod -l app=ai-manager-loop -o jsonpath='{.items[0].spec.nodeName}'), asg $(asg)" ;;
   runs-total) runs_total "$2" "$3" "$4" "$5" "$6" ;;
+  faults)
+    run=${2:?run}; t=(); [[ ${3:-} == --test ]] && t=(--test)
+    active=$(kc -n ai-manager get jobs -l app=ai-manager-planb -o jsonpath='{range .items[?(@.status.active)]}{.metadata.name} {end}')
+    [[ -z $active ]] || { echo "pilot Job still active: $active (one driver at a time)"; exit 1; }
+    c=${FAULT_C:-$($PY -c 'import json; print(json.load(open("experiments/results/final_selection.json"))["choice"])')}
+    typ=$(FAULT_SLOTS=${FAULT_SLOTS:-} FAULT_OBSERVE_S=${FAULT_OBSERVE_S:-} $PY experiments/faultcmp.py typical "${t[@]}")
+    fe=$(date -u -d @$(( $(date +%s) + typ + 1500 )) +%FT%TZ)
+    echo "fault phase alone: Ours = $c, expected $(( typ / 60 )) min, deadline $fe"
+    METHODS=none FAULTS=1 FAULT_C=$c FAULT_END_UTC=$fe TEARDOWN=${TEARDOWN:-1} exec "$0" start "$run" "${t[@]}" ;;
   final-methods)
     choice=$($PY -c 'import json; print(json.load(open("experiments/results/final_selection.json"))["choice"])')
     $PY experiments/pilot.py final-methods "$choice" ;;
@@ -46,7 +57,10 @@ case "${1:-}" in
     now=$(date +%s); ts=$(( now + 600 )); end=$(( total > 0 ? ts + total - 300 : now )); deadline=$(( total + 600 + 2700 ))
     if (( FAULTS == 1 )); then
       if [[ -n ${FAULT_END_UTC:-} ]]; then FAULT_END=$(date -u -d "$FAULT_END_UTC" +%s)
-      else FAULT_END=$(( end + (test == 1 ? 4200 : 9300) )); fi
+      else   # expected phase length (faultcmp.typical_s, same slots/window as the driver) + 20 min
+        tf=(); (( test == 1 )) && tf=(--test)
+        FAULT_END=$(( end + $(FAULT_SLOTS=${FAULT_SLOTS:-} FAULT_OBSERVE_S=${FAULT_OBSERVE_S:-} $PY experiments/faultcmp.py typical "${tf[@]}") + 1200 ))
+      fi
       (( FAULT_END > end + 1200 )) || { echo "FAULT_END_UTC leaves < 20 min after the runs end ($(date -u -d @$end +%FT%TZ))"; exit 1; }
       deadline=$(( FAULT_END - now + 2700 )); end=$FAULT_END
     fi
@@ -58,7 +72,8 @@ case "${1:-}" in
     kc apply -f deploy/manager/ai-manager.yaml >/dev/null; kc apply -f deploy/manager/imds-policy.yaml >/dev/null
     IMAGE=$IMAGE RUN=$run TRACE_START=$ts TEST=$test TEARDOWN=${TEARDOWN:-$(( 1 - test ))} DEADLINE=$deadline \
       METHODS=$METHODS SKIP_W=$SKIP_W TAIL_S=$TAIL_S FAULTS=$FAULTS FAULT_END=$FAULT_END FAULT_C=${FAULT_C:-} \
-      envsubst '${IMAGE} ${RUN} ${TRACE_START} ${TEST} ${TEARDOWN} ${DEADLINE} ${METHODS} ${SKIP_W} ${TAIL_S} ${FAULTS} ${FAULT_END} ${FAULT_C}' \
+      FAULT_SLOTS=${FAULT_SLOTS:-} FAULT_OBSERVE_S=${FAULT_OBSERVE_S:-} \
+      envsubst '${IMAGE} ${RUN} ${TRACE_START} ${TEST} ${TEARDOWN} ${DEADLINE} ${METHODS} ${SKIP_W} ${TAIL_S} ${FAULTS} ${FAULT_END} ${FAULT_C} ${FAULT_SLOTS} ${FAULT_OBSERVE_S}' \
       < deploy/pilot/pilot-job.yaml | kc apply -f - >/dev/null
     echo "methods ${METHODS:-none} (no warm-up: ${SKIP_W:-none}), tail $T s, trace $TRACE_FILE, faults $FAULTS"
     [[ -f $R/pilot_runs.csv ]] || echo "run,test,first_trace_start_utc,planned_end_utc,deadline_s,image" > $R/pilot_runs.csv

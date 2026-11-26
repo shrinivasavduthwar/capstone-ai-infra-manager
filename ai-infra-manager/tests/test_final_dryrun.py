@@ -4,6 +4,7 @@ the 9-run order and schedule, each run's trace block and start, the 20-min tail,
 import importlib
 import json
 import subprocess
+import types
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -108,7 +109,7 @@ def test_whole_day_fits_the_window(final):
     runs_end = t0 + 600 + final.schedule(0)[2] - 300
     assert datetime.fromtimestamp(runs_end, timezone.utc).strftime("%H:%M") == "18:50"
     fault_end = runs_end + faultcmp.typical_s()
-    assert faultcmp.typical_s() <= 9300                        # pilot.sh's default fault budget
+    assert faultcmp.typical_s() == 9120                        # pilot.sh budget: typical + 1200 s
     assert fault_end + 600 + 2700 <= datetime(2026, 11, 27, 22, 30, tzinfo=timezone.utc).timestamp()
 
 
@@ -544,6 +545,108 @@ def test_brute_force_whose_logins_were_refused_is_flagged_contaminated(fc):
     assert res["brute-force/ours"]["contaminated"] and res["brute-force/plain"]["contaminated"]
     assert {e["slot"] for e in evs if e.get("event") == "fault_contaminated"} == {"brute-force/plain", "brute-force/ours"}
     assert "contaminated" not in res["broken-deploy/ours"]
+
+
+# ---------------- 2026-11-27 corrections (before any final result) ----------------
+
+class _LeakPB:
+    """Fake planb for K8sCluster.inject('memory-leak'): the Deployment's image and pod restarts over a fake clock."""
+
+    def __init__(self, clock, rollback_at=None):
+        self.clock, self.rollback_at, self.image = clock, rollback_at, "shrinivas02/web:v1.1"
+        self.restarts = 0
+
+    def web_patch(self, image=None, replicas=None):
+        if image:
+            self.image = image
+
+    def wait_until(self, fn, timeout, every=5):
+        return True
+
+    def k8s(self):
+        pb = self
+
+        class C:
+            def container(self):
+                return types.SimpleNamespace(image=pb.image, restart_count=pb.restarts,
+                                             last_state=types.SimpleNamespace(terminated=types.SimpleNamespace(
+                                                 reason="OOMKilled" if pb.restarts else "Completed")))
+
+            def AppsV1Api(self):
+                return types.SimpleNamespace(read_namespaced_deployment=lambda *a: self.deploy())
+
+            def deploy(self):
+                if pb.rollback_at is not None and pb.clock[0] >= pb.rollback_at:
+                    pb.image = "shrinivas02/web:v1.1"
+                return types.SimpleNamespace(
+                    spec=types.SimpleNamespace(replicas=4, template=types.SimpleNamespace(
+                        spec=types.SimpleNamespace(containers=[types.SimpleNamespace(image=pb.image)]))),
+                    status=types.SimpleNamespace(available_replicas=4, updated_replicas=4, observed_generation=1),
+                    metadata=types.SimpleNamespace(generation=1))
+
+            def CoreV1Api(self):
+                p = types.SimpleNamespace(status=types.SimpleNamespace(container_statuses=[self.container()]))
+                return types.SimpleNamespace(list_namespaced_pod=lambda *a, **k: types.SimpleNamespace(items=[p]))
+        return C()
+
+
+def _leak(fc, monkeypatch, rollback_at=None):
+    clock = [1000.0]
+    pb = _LeakPB(clock, rollback_at)
+    calls = []
+
+    def get(url, params=None, timeout=None):
+        calls.append(clock[0])
+        assert pb.image == "shrinivas02/web:v1-leaky"                      # never leaks into the restored v1.1
+        if len(calls) % 12 == 0:
+            pb.restarts += 1                                               # an OOM restart every 12 calls
+        return types.SimpleNamespace(status_code=200)
+    monkeypatch.setitem(sys.modules, "requests", types.SimpleNamespace(get=get))
+    monkeypatch.setattr(fc.time, "time", lambda: clock[0])
+    monkeypatch.setattr(fc.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
+    d = fc.K8sCluster(pb, None).inject("memory-leak", 1000.0)
+    return d, calls, clock[0]
+
+
+def test_memory_leak_repeats_for_the_whole_window_without_a_rollback(fc, monkeypatch):
+    d, calls, end = _leak(fc, monkeypatch)
+    assert d["stopped"] == "observation window ended" and end >= 1000 + fc.OBSERVE_S - 15
+    assert d["leak_calls"] == len(calls) >= fc.OBSERVE_S - 20                # one call a second, all window
+    assert d["restarts"] >= 2 and d["oom_reached"]                         # repeated OOMs (plain)
+
+
+def test_memory_leak_stops_the_moment_the_image_is_rolled_back(fc, monkeypatch):
+    d, calls, end = _leak(fc, monkeypatch, rollback_at=1100.0)
+    assert d["stopped"] == "image changed to shrinivas02/web:v1.1"
+    assert max(calls) < 1100 and end < 1102                                 # no call after the rollback
+
+
+def test_fault_slots_and_window_can_be_overridden_for_a_standalone_phase(fc):
+    order = "brute-force/plain,brute-force/ours,memory-leak/plain,memory-leak/ours,broken-deploy/ours,stop-node/ours"
+    try:
+        fc.configure(True, order, "600")
+        assert fc.SLOTS == [tuple(x.split("/")) for x in order.split(",")] and fc.OBSERVE_S == 600
+        res, cl, evs, took = run(fc, end_in=fc.typical_s() + 1200)
+        assert [(c[1], c[2]) for c in cl.calls if c[0] == "inject"] == fc.SLOTS
+        assert not any("skipped" in v or "error" in v for v in res.values())
+        assert all(v.get("ttr_s") is not None for k, v in res.items() if k.endswith("/ours"))
+        st_ = [e for e in evs if e.get("event") == "fault_wait"]
+        assert [e["slot"] for e in st_] == ["brute-force/ours"] and st_[0]["wait_s"] <= 60   # 600-s window: short wait
+        for bad in ("memory-leak/maybe", "disk/ours", ""):
+            with pytest.raises(ValueError):
+                fc.parse_slots(bad)
+        with pytest.raises(ValueError):
+            fc.configure(True, None, "60")
+    finally:
+        sys.modules.pop("faultcmp", None)
+
+
+def test_pilot_sh_has_a_standalone_fault_job_and_passes_the_overrides():
+    sh = (ROOT / "experiments" / "pilot.sh").read_text()
+    job = (ROOT / "deploy" / "pilot" / "pilot-job.yaml").read_text()
+    assert "  faults)" in sh and "METHODS=none FAULTS=1" in sh and "TEARDOWN=${TEARDOWN:-1}" in sh
+    assert "${FAULT_SLOTS} ${FAULT_OBSERVE_S}" in sh and "faultcmp.py typical" in sh
+    assert '"${FAULT_SLOTS}"' in job and '"${FAULT_OBSERVE_S}"' in job
 
 
 def test_fault_setup_requests_a_worker_at_once_when_none_is_listed(fc):

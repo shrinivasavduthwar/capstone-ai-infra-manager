@@ -102,6 +102,8 @@ spec:
             - {name: FAULTS, value: "${FAULTS}"}             # 1: fault comparison after the last run (faultcmp.py)
             - {name: FAULT_END, value: "${FAULT_END}"}       # its absolute deadline (epoch)
             - {name: FAULT_C, value: "${FAULT_C}"}           # frozen candidate for Ours (default: the c entries')
+            - {name: FAULT_SLOTS, value: "${FAULT_SLOTS}"}   # optional slot list (fault/cond,...); empty = protocol order
+            - {name: FAULT_OBSERVE_S, value: "${FAULT_OBSERVE_S}"}   # optional observation window override
             - {name: TAIL_S, value: "${TAIL_S}"}             # measured tail after D (1200)
             - {name: HOME, value: /tmp}
           resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: 500m, memory: 768Mi}}
