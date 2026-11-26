@@ -191,14 +191,20 @@ def slot(cl, ev, fault: str, cond: str, clock, sleep) -> dict:
         cl.ensure_worker(NODE_WAIT_S)
         cl.spread()
         cl.wait_web(RESET_S)
-    if fault == "brute-force" and cond == "ours" and LAST.get("brute-force") is not None:
-        # the security agent counts failed logins over a sliding 10-min window of the app's logs: Ours must not see
-        # the plain slot's attack (finaltest: blocked within 1 s of its own attack because it did)
-        ready_at = LAST["brute-force"] + LOGIN_CLEAR_S
+    if cond == "ours" and LAST.get("brute-force/plain") is not None:
+        # the security agent counts failed logins over a sliding 10-min window of the app's logs: while the plain
+        # slot's attack is in it, Ours must not run AT ALL (finaltest: Ours' brute-force slot saw it; finaltest2: the
+        # loop came on for broken-deploy/ours 6 min after it, blocked the attacker for 30 min, and Ours' own
+        # brute-force slot then met an attacker that was already blocked)
+        ready_at = LAST["brute-force/plain"] + LOGIN_CLEAR_S
         if clock() < ready_at:
-            ev(event="fault_wait", slot=sid, reason="previous attack still in the login window", wait_s=round(ready_at - clock()))
+            ev(event="fault_wait", slot=sid, reason="plain attack still in the login window", wait_s=round(ready_at - clock()))
         while clock() < ready_at:
             sleep(POLL_S)
+    if fault == "brute-force":
+        blocks = cl.active_blocks()
+        if isinstance(blocks, dict) and ATTACKER in blocks:
+            raise RuntimeError(f"contaminated: {ATTACKER} already blocked before the attack (until {blocks[ATTACKER]})")
     ev(event="fault_slot_start", slot=sid, fault=fault, condition=cond)
     cl.loop("cluster" if cond == "ours" else "none")
     t_base = clock()
@@ -206,6 +212,7 @@ def slot(cl, ev, fault: str, cond: str, clock, sleep) -> dict:
         sleep(POLL_S)
     start = clock()
     LAST[fault] = start
+    LAST[sid] = start
     ev(event="fault_start", slot=sid, fault=fault, condition=cond, state=cl.state(probe=False))
     box: dict = {}
 
@@ -230,6 +237,11 @@ def slot(cl, ev, fault: str, cond: str, clock, sleep) -> dict:
     ttr = obs.ttr if obs.ttr is not None and obs.ttr <= OBSERVE_S else None
     res = {"condition": cond, "fault": fault, "start": start, "ttr_s": None if ttr is None else round(ttr, 1),
            "recovered": ttr is not None, "detail": detail}
+    if fault == "brute-force" and isinstance(detail, dict) and detail.get("logins"):
+        # the attack must reach the app: most of its logins are 401s (a block takes >= 15 s to reach the pods)
+        if detail.get("status_401", 0) < detail["logins"] / 2:
+            res["contaminated"] = True
+            ev(event="fault_contaminated", slot=sid, detail=detail)
     ev(event="fault_recovered" if ttr is not None else "fault_not_recovered", slot=sid, ttr_s=res["ttr_s"])
     cl.loop("none")
     cl.reset(fault, WEB_PODS, RESET_S)

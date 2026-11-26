@@ -482,6 +482,70 @@ def test_ours_brute_force_never_sees_the_plain_attack_in_its_login_window(fc):
     assert starts
 
 
+# ---------------- finaltest2 2026-11-26 finding ----------------
+
+def test_no_ours_slot_runs_while_the_plain_attack_is_in_the_login_window(fc):
+    fc.configure(True)                              # finaltest2 order: bf plain, then broken-deploy/ours at once
+    try:
+        res, cl, evs, _ = run(fc)
+        w = [e for e in evs if e.get("event") == "fault_wait"]
+        assert w and w[0]["slot"] == "broken-deploy/ours"
+        starts = {e["slot"]: e["time"] if "time" in e else None for e in evs if e.get("event") == "fault_start"}
+        inj = [c for c in cl.calls if c[0] == "inject"]
+        assert [c[1:3] for c in inj] == fc.SLOTS
+        assert not [e for e in evs if e.get("event") in ("fault_slot_error", "fault_contaminated")]
+        assert starts
+    finally:
+        sys.modules.pop("faultcmp", None)
+
+
+def test_ours_slots_start_after_login_clear(fc):
+    fc.configure(True)
+    try:
+        clock = [1000.0]
+        cl = FakeCluster(clock)
+        evs = []
+        sleep = lambda s: clock.__setitem__(0, clock[0] + s)        # noqa: E731
+        ev = lambda **e: evs.append(dict(e, t=clock[0]))           # noqa: E731
+        fc.run_phase(cl, ev, 1000 + 20000, "c1", clock=lambda: clock[0], sleep=sleep)
+        st_ = {e["slot"]: e["t"] for e in evs if e.get("event") == "fault_start"}
+        for sid, t in st_.items():
+            if sid.endswith("/ours"):
+                assert t >= st_["brute-force/plain"] + fc.LOGIN_CLEAR_S
+    finally:
+        sys.modules.pop("faultcmp", None)
+
+
+def test_brute_force_with_the_attacker_already_blocked_is_a_slot_error(fc):
+    clock = [1000.0]
+
+    class Blocked(FakeCluster):
+        def active_blocks(self): return {fc.ATTACKER: "2026-11-26T19:21:14Z"}
+    cl = Blocked(clock)
+    evs = []
+    sleep = lambda s: clock.__setitem__(0, clock[0] + s)        # noqa: E731
+    res = fc.run_phase(cl, lambda **e: evs.append(e), 1000 + 20000, "c1", clock=lambda: clock[0], sleep=sleep)
+    assert "contaminated" in res["brute-force/plain"]["error"] and "contaminated" in res["brute-force/ours"]["error"]
+    assert not [c for c in cl.calls if c[0] == "inject" and c[1] == "brute-force"]
+    assert res["broken-deploy/ours"]["recovered"]
+
+
+def test_brute_force_whose_logins_were_refused_is_flagged_contaminated(fc):
+    clock = [1000.0]
+
+    class Refused(FakeCluster):
+        def inject(self, fault, start):
+            d = super().inject(fault, start)
+            return {"logins": 300, "status_401": 0} if fault == "brute-force" else d
+    cl = Refused(clock)
+    evs = []
+    sleep = lambda s: clock.__setitem__(0, clock[0] + s)        # noqa: E731
+    res = fc.run_phase(cl, lambda **e: evs.append(e), 1000 + 20000, "c1", clock=lambda: clock[0], sleep=sleep)
+    assert res["brute-force/ours"]["contaminated"] and res["brute-force/plain"]["contaminated"]
+    assert {e["slot"] for e in evs if e.get("event") == "fault_contaminated"} == {"brute-force/plain", "brute-force/ours"}
+    assert "contaminated" not in res["broken-deploy/ours"]
+
+
 def test_fault_setup_requests_a_worker_at_once_when_none_is_listed(fc):
     calls = []
 

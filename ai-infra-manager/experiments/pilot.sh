@@ -67,7 +67,7 @@ case "${1:-}" in
   status)
     run=${2:-$(tail -n 1 $R/pilot_runs.csv | cut -d, -f1)}
     kc -n ai-manager get job "pilot-$run" -o jsonpath='job: active={.status.active} succeeded={.status.succeeded} failed={.status.failed}{"\n"}' 2>/dev/null || echo "job not found"
-    kc -n ai-manager logs "job/pilot-$run" --tail=300 2>/dev/null | grep -E '"event": "(phase|phase_end|start_state|tt_on|hpa_on|loop_location|threshold_scale|action|fault_slot_start|fault_recovered|fault_not_recovered|fault_slot_skipped|fault_slot_error|driver_end|safe_state_end)"' | tail -n 6 | cut -c1-200
+    kc -n ai-manager logs "job/pilot-$run" --tail=300 2>/dev/null | grep -E '"event": "(phase|phase_end|start_state|tt_on|hpa_on|loop_location|threshold_scale|action|fault_slot_start|fault_recovered|fault_not_recovered|fault_slot_skipped|fault_slot_error|fault_contaminated|driver_end|safe_state_end)"' | tail -n 6 | cut -c1-200
     echo "web $(kc -n demo get deploy web -o jsonpath='{.status.availableReplicas}/{.spec.replicas}'), asg $(asg), loop $(kc -n demo get configmap ai-manager-control -o jsonpath='{.data.loop_location}')" ;;
   safe-stop)
     kc -n ai-manager delete job "pilot-${2:?run}" --wait=false; echo "Job deleted: the driver cleans up (TT policy, HPA, loop off) and runs its safe state" ;;

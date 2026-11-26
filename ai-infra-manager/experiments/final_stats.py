@@ -136,6 +136,7 @@ def faults(dirs: list[Path]) -> dict:
     for d in dirs:
         evs = [json.loads(line) for line in open(d / "planb_events.jsonl")]
         starts = {e["slot"]: e for e in evs if e.get("event") == "fault_start"}
+        contaminated = {e["slot"] for e in evs if e.get("event") == "fault_contaminated"}
         if not starts:
             continue
         s = pd.read_csv(d / "planb_samples.csv")
@@ -153,6 +154,8 @@ def faults(dirs: list[Path]) -> dict:
             else:
                 r["status"] = "recovered" if e["event"] == "fault_recovered" else "not recovered (> 600 s)"
                 r["ttr_s"] = e.get("ttr_s")
+                if slot in contaminated:
+                    r["status"] += " (contaminated: the attack did not reach the app)"
                 t0 = pd.Timestamp(starts[slot]["time"])
                 x = s[(t >= t0) & (t < t0 + pd.Timedelta(seconds=600))]
                 r["sla_s_10min"] = int(15 * (x["p95"] > 0.300).sum())

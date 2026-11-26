@@ -111,7 +111,7 @@ METHODS=a@r1,c1@r2 SKIP_W=a,b TAIL_S=1200 TRACE_FILE=/tmp/final_dry.json FAULTS=
 Pass when:
 - two `start_state ok: true` events;
 - the `locust` trace_start of `c1@r2` is 10800 s earlier than its W start;
-- 4 slots, each ending in `fault_recovered` or `fault_not_recovered`, with no `fault_slot_error`;
+- 4 slots, each ending in `fault_recovered` or `fault_not_recovered`, with no `fault_slot_error` and no `fault_contaminated`;
 - `fault_phase_end`, then the teardown Job, then ASG 0.
 
 ## 4. 11-27, 02:30Z [08:00]: preparation (in order)
