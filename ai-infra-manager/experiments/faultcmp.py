@@ -56,12 +56,14 @@ class Stopped(BaseException):
 
 
 def configure(test: bool):
-    """TEST=1 (the short in-cluster check): the same steps with short waits, and only the first four slots
-    (brute-force and broken-deploy, both conditions; no AWS change) -> about 20 min."""
+    """TEST=1 (the short in-cluster check): every fault type live once with Ours (the paths that act: rollback,
+    block, replace_node), brute force also plain FIRST so the login-window wait is exercised; short waits but a
+    300-s observation (the leak runs until the first OOM) -> about 55 min (pilot.sh test budget 70 min)."""
     global SLOTS, SETUP_S, WARMUP_S, BASELINE_S, OBSERVE_S, CONFIRM_S, CHECK_S
     if test:
-        SLOTS = SLOTS[:4]
-        SETUP_S, WARMUP_S, BASELINE_S, OBSERVE_S, CONFIRM_S, CHECK_S = 120, 60, 30, 150, 60, 30
+        SLOTS = [("brute-force", "plain"), ("broken-deploy", "ours"), ("memory-leak", "ours"), ("brute-force", "ours"),
+                 ("stop-node", "ours")]
+        SETUP_S, WARMUP_S, BASELINE_S, OBSERVE_S, CONFIRM_S, CHECK_S = 120, 60, 30, 300, 60, 30
 
 
 def slot_budget(fault: str) -> int:

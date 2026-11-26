@@ -286,11 +286,15 @@ def test_fault_phase_stops_at_once_on_sigterm(fc):
         fc.run_phase(FakeCluster(clock), lambda **e: None, 99999, "c1", clock=lambda: clock[0], sleep=sleep)
 
 
-def test_test_mode_is_short_and_changes_no_aws(fc):
+def test_test_mode_exercises_every_fault_type_within_its_budget(fc):
     fc.configure(True)
     try:
-        assert [f for f, _ in fc.SLOTS] == ["brute-force", "brute-force", "broken-deploy", "broken-deploy"]
-        assert fc.typical_s() < 1800
+        assert {f for f, _ in fc.SLOTS} == {"brute-force", "broken-deploy", "memory-leak", "stop-node"}
+        assert fc.SLOTS[0] == ("brute-force", "plain") and ("brute-force", "ours") in fc.SLOTS[1:]
+        assert all(c == "ours" for f, c in fc.SLOTS if f != "brute-force")
+        assert fc.typical_s() + 900 < 4200                                  # pilot.sh test fault budget
+        res, cl, evs, took = run(fc, end_in=4200)
+        assert not any("skipped" in v for v in res.values()) and took < 4200
     finally:
         sys.modules.pop("faultcmp", None)
 
@@ -466,6 +470,7 @@ def test_ours_brute_force_never_sees_the_plain_attack_in_its_login_window(fc):
     starts = {e["slot"]: e for e in evs if e.get("event") == "fault_slot_start"}
     assert not [e for e in evs if e.get("event") == "fault_wait"]          # full timing: already > 660 s apart
     fc.configure(True)
+    fc.SLOTS = [("brute-force", "plain"), ("brute-force", "ours")]        # back to back: the wait must apply
     try:
         res, cl, evs, _ = run(fc)
         w = [e for e in evs if e.get("event") == "fault_wait"]

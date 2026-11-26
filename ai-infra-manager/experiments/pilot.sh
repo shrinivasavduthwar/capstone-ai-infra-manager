@@ -46,7 +46,7 @@ case "${1:-}" in
     now=$(date +%s); ts=$(( now + 600 )); end=$(( total > 0 ? ts + total - 300 : now )); deadline=$(( total + 600 + 2700 ))
     if (( FAULTS == 1 )); then
       if [[ -n ${FAULT_END_UTC:-} ]]; then FAULT_END=$(date -u -d "$FAULT_END_UTC" +%s)
-      else FAULT_END=$(( end + (test == 1 ? 2400 : 9300) )); fi
+      else FAULT_END=$(( end + (test == 1 ? 4200 : 9300) )); fi
       (( FAULT_END > end + 1200 )) || { echo "FAULT_END_UTC leaves < 20 min after the runs end ($(date -u -d @$end +%FT%TZ))"; exit 1; }
       deadline=$(( FAULT_END - now + 2700 )); end=$FAULT_END
     fi
