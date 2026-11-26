@@ -9,7 +9,7 @@ start 3 app copies and no web worker, at nominal capacity (k 1.0) and pessimisti
 
   full            the system as it would run as c1 (node-add lead-time fix, seasonal naive, twin override, PPO removal)
   no_forecast     (a) reactive only: the forecast is always unusable
-  no_twin         (b) the twin safety override switched off (policy.twin_override = False)
+  no_twin         (b) the twin safety override switched off (its twin call returns None; policy file unchanged)
   rules_scaledown (c) rules v2 removes the worker instead of PPO (ppo = None -> the policy's own rules fallback)
   no_lead_fix     (d) = c0: the worker request uses the whole 10-min forecast
 
@@ -50,8 +50,6 @@ class Ablated(co.LivePolicy):
     def __init__(self, variant: str, fc: co.Forecasts):
         super().__init__(None if variant == "no_lead_fix" else 180.0, "seasonal_naive", fc)
         self.variant = variant
-        if variant == "no_twin":
-            self.p.twin_override = False
         if variant == "rules_scaledown":
             self.p.ppo, self.p.ppo_error = None, "ablation: rules v2 decides scale-down"
 
@@ -63,6 +61,24 @@ class Ablated(co.LivePolicy):
                 super().__call__(w)
             finally:
                 self.fc.at = orig
+        elif self.variant == "no_twin":
+            # the twin safety override off, without touching agents/policy_v2.py (byte-identical to the validated
+            # image): the override's twin call is the FIRST Nominal.p95 call of a decision, and only that one returns
+            # None, so the override never fires; PPO's removal safety check (a later call) still gets the real value
+            orig = pv.Nominal.__dict__["p95"]
+            real = orig.__func__
+            state = {"first": True}
+
+            def p95(cls, pods_by_node, demand):
+                if state["first"]:
+                    state["first"] = False
+                    return None
+                return real(cls, pods_by_node, demand)
+            pv.Nominal.p95 = classmethod(p95)
+            try:
+                super().__call__(w)
+            finally:
+                pv.Nominal.p95 = orig
         else:
             super().__call__(w)
 
