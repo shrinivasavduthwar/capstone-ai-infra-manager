@@ -14,7 +14,54 @@ simulated except What-If (labelled). Times on screen are UTC.
 
 Deep links (work in Live and Replay): `/?run=<run>&at=<seconds from the run start>`. Ask the AI: `/ask?ask=<question>&ask=<question>` asks them in order on open (a change request still only becomes a proposal card); what-if questions ("What if traffic doubles?") are answered by the twin and labelled as an estimate.
 
-## The script
+## Final numbers (experiments/results/pilot_final, 2026-11-26/27)
+
+3 repeats per method on the reserved days (2026-11-14..20, never used for training, tuning or tests), Ours frozen
+as c1b on image c369348. Mean ± sd over the 3 repeats; "paired" = Ours − HPA + ASG within the same repeat.
+
+| D + 20-min tail | Threshold + ASG | HPA + ASG | Ours (c1b) | Ours − HPA, paired (r1, r2, r3) |
+|---|---|---|---|---|
+| SLA s (p95 > 300 ms) | 0 ± 0 | 0 ± 0 | 0 ± 0 | 0, 0, 0 |
+| worker cost | $0.1042 ± 0.0150 | $0.1037 ± 0.0141 | $0.0748 ± 0.0160 | −$0.0273, −$0.0326, −$0.0269 (−28 %) |
+| worker-hours | 1.129 ± 0.163 | 1.124 ± 0.153 | 0.810 ± 0.173 | −0.296, −0.354, −0.292 |
+| pod changes | 9.0 ± 0 | 18.3 ± 3.1 | 3.0 ± 1.0 | −15, −12, −19 |
+| node changes | 1.0 ± 0 | 1.0 ± 0 | 3.3 ± 1.2 | +3, +3, +1 |
+| p95 median / max (ms) | 121.7 / 232.9 | 121.6 / 233.1 | 125.0 / 228.8 | +3.4 / −4.3 |
+
+Measured day alone (D): same SLA (0 s everywhere); worker cost $0.0629 vs $0.0729 (−14 %), but the paired saving
+varied a lot: −$0.0004, −$0.0027, −$0.0269 (r3 carries most of it); pod changes 2 vs 9.3; node changes 2.3 vs 1.
+
+Fault phase (one slot each, 60 req/s, 10-min window; recovery polled every 5 s):
+
+| fault | Ours | plain Kubernetes |
+|---|---|---|
+| password-guessing attack | 25 s (block_ip), 0 SLA s | not recovered in 10 min |
+| bad version | 30 s (rollback), 45 unavailable pod-s | not recovered, 585 pod-s |
+| memory leak (repeating OOMs) | 2:11 (rollback), 0 SLA s, 90 pod-s | not recovered, 45 SLA s, 1530 pod-s |
+| machine stops | 2:11 (replace_node), 0 SLA s, 540 pod-s | 6:01, 300 SLA s, 930 pod-s |
+
+Caveat to say if asked: when switched on, Ours first scaled web 4 → 10 app copies, plain stayed at 4, so the
+pod-seconds are not on the same base. No slot was skipped, errored or contaminated; no run was excluded.
+
+Deployed image (backend + loop + dashboard): `shrinivas02/ai-manager:11d74f5` (2026-11-28; dashboard/replays only;
+the decision code is the frozen c369348 code). Screenshots: `docs/screenshots/final/`.
+
+## Demo order for Dec 3 (about 8 minutes)
+
+| Time | Page and moment | Say (one sentence) |
+|---|---|---|
+| 0:00–1:00 | **Results** (`/results`, final runs, D + tail): read the headline; point at the badge **Final runs (3 repeats, reserved days)**, the error bars and the three dots per bar. | "Over three repeats on days we never trained on, our system matched HPA on reliability, cost 28 % less in worker time, and changed pods far less, but it moved machines more often." |
+| 1:00–1:45 | Switch to **Measured day (D)** (`/results?win=D`): the paired row for worker cost (−$0.0004, −$0.0027, −$0.0269). | "In the measured hour alone the saving varied a lot between repeats; most of it comes from the third one, so we report it as such." |
+| 1:45–3:15 | **Overview replay** `/?run=final_c1b_r1_flash_sale&at=360`, Play 2×: at 01:46 the AI adds a machine (Rules v2: traffic projected to 136 req/s, above 60 % of the server's planned 208 req/s), the flash sale arrives ~01:59 and the response time stays under 300 ms. | "Here is one of those runs: capacity was added before the flash sale, and nothing went over the target." |
+| 3:15–4:15 | **Decisions** on that replay (`/decisions?run=final_c1b_r1_flash_sale&at=1500`): open the machine-added row — Saw / Predicted / Did / Expected / What happened, Decided by. | "Every decision explains itself with the real numbers and which part of the policy made it." |
+| 4:15–5:45 | **Fault Lab** (`/fault-lab`): the four final comparisons, Ours vs plain Kubernetes; "Not recovered in 10 min" in red for plain. Click **Replay** on the memory leak (Ours): the rollback after the OOMs. | "Same faults, same load: plain Kubernetes never fixed three of the four; our agents did in 25 s to 2 min 11 s." |
+| 5:45–6:30 | **Security** replay `/security?run=final_brute_force_ours&at=120`: the blocked address with its reason and expiry. | "The attack was blocked automatically and the block expires by itself." |
+| 6:30–7:15 | **What-If** and **Ask the AI** ("Why was the bad version rolled back?"; then "Scale to 6 app copies" → proposal card, viewer cannot confirm). | "The twin and the language model explain and propose; only an Operator can confirm, through the same guardrails and audit." |
+| 7:15–8:00 | **Live** (sidebar): the cluster as it is now; if demo traffic and the loop were started (below), the decisions are *recommendations* only. | "Everything you saw is recorded; this is the live system, in recommend mode." |
+
+Fallback: every step above except the last works from Replay and static files, also on the laptop (section below).
+
+## The earlier 7-minute script (Day 7 / pilot data)
 
 | Time | Page and moment | Say (one sentence) |
 |---|---|---|
@@ -33,7 +80,7 @@ on the **Forecast** page; the Overview shows the forecast peak as a flat dashed 
 
 ## Running the loop live (recommend mode) and stopping it
 
-Deployed image (backend + loop): `shrinivas02/ai-manager:abb28f4` (2026-11-25 IST; pulled by the cluster secret `dockerhub-pull` in a test pod before the rollout).
+Deployed image (backend + loop): `shrinivas02/ai-manager:11d74f5` (2026-11-28; pulled by the cluster secret `dockerhub-pull` in a test pod before the rollout).
 
 The loop pod (`ai-manager-loop`) already runs `agents.loop --mode recommend --policy hybrid_p1` and idles while
 the control ConfigMap says `loop_location=none`. Starting it = telling it where to run; it never executes anything
@@ -85,4 +132,6 @@ Screenshots of every page are in `docs/screenshots/` as a last resort.
   "what we can handle" line uses the measured 52.7 req/s per copy (211 req/s). Both are real, for different uses.
 - Machine and app-copy animations in these replays are **reconstructed from kube-state-metrics (15 s)**; from now
   on the backend records them directly.
-- Results are **one pilot repeat**; the final runs are on Nov 26.
+- The final results are **3 repeats per method** (n = 3): report mean ± sd and the per-repeat values, not significance.
+- The cost saving in the measured day alone varied a lot across repeats; the D + tail saving (−28 %) was consistent.
+- Ours made **more** node changes than the baselines; say so.
