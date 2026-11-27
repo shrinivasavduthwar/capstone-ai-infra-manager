@@ -1,0 +1,5 @@
+method,label,window,sla_violation_s,p95_median_ms,p95_max_ms,web_worker_hours,web_worker_usd,pod_changes,node_changes
+b,HPA + ASG,D_tail,0,120.0,193.3,1.012,0.0935,19,1
+c0,Ours c0,D_tail,0,127.7,245.6,0.958,0.0885,5,4
+c1,Ours c1,D_tail,0,132.6,270.0,0.771,0.0711,5,4
+c1b,Ours c1b,D_tail,0,121.6,210.2,0.683,0.0631,4,4

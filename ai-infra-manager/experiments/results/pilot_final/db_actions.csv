@@ -1,0 +1,56 @@
+id,ts,action,params,requested_by,mode,status,verified,message
+9595,2026-11-26 21:23:42.08132+00,scale_nodes,"{""delta"": -1, ""instance_id"": ""i-0a9cb1535c1e190a4""}",teardown,autonomous,success,f,"teardown (cooldown not applied): i-0a9cb1535c1e190a4: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+9596,2026-11-26 21:23:55.722257+00,scale_nodes,"{""delta"": -1, ""instance_id"": ""i-00d1d1803bf5596fd""}",teardown,recommend,success,f,"teardown (cooldown not applied): i-00d1d1803bf5596fd: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 1 -> 0"
+9597,2026-11-26 21:24:17.013589+00,scale_nodes,"{""delta"": -1, ""instance_id"": ""i-0a9cb1535c1e190a4""}",teardown,recommend,rejected,f,"worker nodes would become -1, outside guardrail 0-2"
+9598,2026-11-26 21:28:12.756988+00,scale_nodes,"{""delta"": -1, ""instance_id"": ""i-0d7e900c3bf923050""}",teardown,autonomous,success,f,"teardown (cooldown not applied): i-0d7e900c3bf923050: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+9599,2026-11-26 22:58:24.989525+00,scale_nodes,"{""delta"": -1, ""instance_id"": ""i-09a865e4e2867ba3c""}",teardown,autonomous,success,f,"teardown (cooldown not applied): i-09a865e4e2867ba3c: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+9600,2026-11-27 01:28:02.680749+00,scale_nodes,"{""delta"": -1, ""instance_id"": ""i-0c571f9c3d3f325fb""}",teardown,autonomous,success,f,"teardown (cooldown not applied): i-0c571f9c3d3f325fb: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+9601,2026-11-27 01:28:19.297313+00,scale_pods,"{""replicas"": 4}",agent,autonomous,success,t,scaled web 3 -> 4 replicas
+9602,2026-11-27 01:46:13.959756+00,scale_nodes,"{""delta"": 1}",agent,autonomous,success,t,ASG desired 1 -> 2
+9603,2026-11-27 01:47:14.042791+00,scale_pods,"{""replicas"": 10}",agent,autonomous,success,t,scaled web 4 -> 10 replicas
+9604,2026-11-27 02:28:14.278132+00,scale_nodes,"{""delta"": -1}",agent,autonomous,success,t,"i-03a717e851c297863: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+9605,2026-11-27 02:32:43.644969+00,scale_pods,"{""replicas"": 4}",agent,autonomous,success,t,scaled web 10 -> 4 replicas
+9606,2026-11-27 02:46:13.979933+00,scale_nodes,"{""delta"": 1}",agent,autonomous,success,t,ASG desired 1 -> 2
+9607,2026-11-27 02:47:14.462345+00,scale_pods,"{""replicas"": 10}",agent,autonomous,success,f,scaled web 4 -> 10 replicas
+9608,2026-11-27 03:53:03.042874+00,scale_nodes,"{""delta"": -1, ""instance_id"": ""i-0686a9c561b047fe2""}",teardown,autonomous,success,f,"teardown (cooldown not applied): i-0686a9c561b047fe2: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+9609,2026-11-27 03:53:19.100881+00,scale_pods,"{""replicas"": 4}",agent,autonomous,success,t,scaled web 3 -> 4 replicas
+9610,2026-11-27 04:10:44.092035+00,scale_nodes,"{""delta"": 1}",agent,autonomous,success,t,ASG desired 1 -> 2
+9611,2026-11-27 04:11:44.088864+00,scale_pods,"{""replicas"": 10}",agent,autonomous,success,t,scaled web 4 -> 10 replicas
+9612,2026-11-27 04:50:44.119401+00,scale_nodes,"{""delta"": -1}",agent,autonomous,success,t,"i-0ac1e077fb88616ab: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+9613,2026-11-27 04:55:13.927331+00,scale_pods,"{""replicas"": 4}",agent,autonomous,success,t,scaled web 10 -> 4 replicas
+9614,2026-11-27 05:12:13.825896+00,scale_nodes,"{""delta"": 1}",agent,autonomous,success,f,ASG desired 1 -> 2
+9615,2026-11-27 05:13:08.080101+00,scale_nodes,"{""delta"": -1, ""instance_id"": ""i-0041986b488682d74""}",teardown,autonomous,success,f,"teardown (cooldown not applied): i-0041986b488682d74: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+9616,2026-11-27 06:38:07.39797+00,scale_nodes,"{""delta"": -1, ""instance_id"": ""i-06d8414da5c208bc1""}",teardown,autonomous,success,f,"teardown (cooldown not applied): i-06d8414da5c208bc1: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+9617,2026-11-27 08:03:07.056431+00,scale_nodes,"{""delta"": -1, ""instance_id"": ""i-07a5529963a2fa2fb""}",teardown,autonomous,success,f,"teardown (cooldown not applied): i-07a5529963a2fa2fb: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+9618,2026-11-27 10:33:02.506759+00,scale_nodes,"{""delta"": -1, ""instance_id"": ""i-046ec4dfbd6ce5e76""}",teardown,autonomous,success,f,"teardown (cooldown not applied): i-046ec4dfbd6ce5e76: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+9619,2026-11-27 10:33:20.189747+00,scale_pods,"{""replicas"": 4}",agent,autonomous,success,t,scaled web 3 -> 4 replicas
+9620,2026-11-27 10:52:14.597882+00,scale_nodes,"{""delta"": 1}",agent,autonomous,success,t,ASG desired 1 -> 2
+9621,2026-11-27 10:53:15.048615+00,scale_pods,"{""replicas"": 10}",agent,autonomous,success,t,scaled web 4 -> 10 replicas
+9622,2026-11-27 11:53:07.370686+00,scale_nodes,"{""delta"": -1, ""instance_id"": ""i-04aeec144d87dbd92""}",teardown,autonomous,success,f,"teardown (cooldown not applied): i-04aeec144d87dbd92: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+9623,2026-11-27 13:19:02.433864+00,scale_pods,"{""replicas"": 10}",agent,recommend,recommended,f,"mode 'recommend': stored as a recommendation, not executed"
+9624,2026-11-27 13:19:27.68202+00,scale_pods,"{""replicas"": 10}",agent,recommend,recommended,f,"mode 'recommend': stored as a recommendation, not executed"
+9625,2026-11-27 13:19:57.339973+00,scale_pods,"{""replicas"": 10}",agent,recommend,recommended,f,"mode 'recommend': stored as a recommendation, not executed"
+9626,2026-11-27 13:20:27.162702+00,scale_pods,"{""replicas"": 10}",agent,recommend,recommended,f,"mode 'recommend': stored as a recommendation, not executed"
+9627,2026-11-27 13:20:57.208088+00,scale_pods,"{""replicas"": 10}",agent,recommend,recommended,f,"mode 'recommend': stored as a recommendation, not executed"
+9628,2026-11-27 13:21:27.363233+00,scale_pods,"{""replicas"": 10}",agent,recommend,recommended,f,"mode 'recommend': stored as a recommendation, not executed"
+9629,2026-11-27 13:21:57.146287+00,scale_pods,"{""replicas"": 10}",agent,recommend,recommended,f,"mode 'recommend': stored as a recommendation, not executed"
+9630,2026-11-27 13:22:27.524432+00,scale_pods,"{""replicas"": 10}",agent,recommend,recommended,f,"mode 'recommend': stored as a recommendation, not executed"
+9631,2026-11-27 13:22:57.009099+00,scale_pods,"{""replicas"": 10}",agent,recommend,recommended,f,"mode 'recommend': stored as a recommendation, not executed"
+9632,2026-11-27 13:23:27.391506+00,scale_pods,"{""replicas"": 10}",agent,recommend,recommended,f,"mode 'recommend': stored as a recommendation, not executed"
+9633,2026-11-27 13:40:08.693032+00,scale_pods,"{""replicas"": 10}",agent,autonomous,success,t,scaled web 4 -> 10 replicas
+9634,2026-11-27 13:41:33.752094+00,block_ip,"{""ip"": ""198.51.100.77"", ""ttl_minutes"": 30}",agent,autonomous,success,t,"blocked 198.51.100.77 until 2026-11-27T14:11:34+00:00 (1 active, 1 expired pruned); pods see the change within ~1-2 min (kubelet ConfigMap sync)"
+9635,2026-11-27 13:55:03.290724+00,scale_pods,"{""replicas"": 10}",agent,autonomous,success,t,scaled web 4 -> 10 replicas
+9636,2026-11-27 13:57:03.302506+00,rollback,"{""to_image"": ""shrinivas02/web:v1.1"", ""from_image"": ""shrinivas02/web:v2-broken""}",agent,autonomous,success,t,"rolled back to the known-good image shrinivas02/web:v1.1 (template of revision 91), from shrinivas02/web:v2-broken"
+9637,2026-11-27 14:40:37.591478+00,scale_pods,"{""replicas"": 10}",agent,autonomous,success,t,scaled web 4 -> 10 replicas
+9638,2026-11-27 14:44:03.040024+00,rollback,"{""to_image"": ""shrinivas02/web:v1.1"", ""from_image"": ""shrinivas02/web:v1-leaky""}",agent,autonomous,success,t,"rolled back to the known-good image shrinivas02/web:v1.1 (template of revision 97), from shrinivas02/web:v1-leaky"
+9639,2026-11-27 14:56:03.557501+00,scale_pods,"{""replicas"": 10}",agent,autonomous,success,t,scaled web 4 -> 10 replicas
+9640,2026-11-27 14:58:33.243099+00,replace_node,"{""instance_id"": ""i-07d7997dbd6ad43bf""}",agent,autonomous,success,t,i-07d7997dbd6ad43bf: already terminated by the ASG; stale Node object deleted
+9641,2026-11-27 15:23:13.594597+00,replace_node,"{""instance_id"": ""i-0465dee6bafaf0801""}",experiment,autonomous,success,f,i-0465dee6bafaf0801: already terminated by the ASG; stale Node object deleted
+9642,2026-11-27 15:26:25.149563+00,scale_nodes,"{""delta"": -1, ""instance_id"": ""i-0ceb7116b786fe822""}",teardown,autonomous,failed,f,"NotFoundException: (404)
+Reason: Not Found
+HTTP response headers: HTTPHeaderDict({'Audit-Id': '261bc8a8-88ed-4fec-9ba7-22536b03a076', 'Cache-Control': 'no-cache, private', 'Content-Type': 'application/json', 'X-Kubernetes-Pf-Flowschema-Uid': 'b19aaa28-2ffc-4b8c-8c93-1544ccc1f932', 'X-Kubernetes-Pf-Prioritylevel-Uid': '6cfaf7ca-89d3-49c1-b291-2e734b815581', 'Date': 'Fri, 27 Nov 2026 15:26:25 GMT', 'Content-Length': '206'})
+HTTP response body: {""kind"":""Status"",""apiVersion"":""v1"",""metadata"":{},""status"":""Failure"",""message"":""pods \""web-ccfdc8d58-m66p7\"" not found"",""reason"":""NotFound"",""details"":{""name"":""web-ccfdc8d58-m66p7"",""kind"":""pods""},""code"":404}
+
+"
+9643,2026-11-27 15:26:36.714233+00,scale_nodes,"{""delta"": -1, ""instance_id"": ""i-09b59c74c76589fa7""}",teardown,recommend,success,f,"teardown (cooldown not applied): i-09b59c74c76589fa7: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+9644,2026-11-27 15:26:57.944333+00,scale_nodes,"{""delta"": -1, ""instance_id"": ""i-0ceb7116b786fe822""}",teardown,recommend,success,f,"teardown (cooldown not applied): i-0ceb7116b786fe822: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 1 -> 0"

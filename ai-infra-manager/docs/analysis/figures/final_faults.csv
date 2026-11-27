@@ -1,0 +1,9 @@
+run,fault,condition,status,ttr_s,sla_s_10min,unavailable_pod_s_10min,errors_5xx_mean,samples
+pilot_final,broken-deploy,ours,recovered,30.2,0,45,0.0,39
+pilot_final,broken-deploy,plain,not recovered (> 600 s),,0,585,0.0,40
+pilot_final,brute-force,ours,recovered,25.1,0,0,0.0,40
+pilot_final,brute-force,plain,not recovered (> 600 s),,0,0,0.0,39
+pilot_final,memory-leak,ours,recovered,131.0,0,90,0.0,40
+pilot_final,memory-leak,plain,not recovered (> 600 s),,45,1530,0.0,40
+pilot_final,stop-node,ours,recovered,131.0,0,540,0.0,39
+pilot_final,stop-node,plain,recovered,361.3,300,930,0.0,40

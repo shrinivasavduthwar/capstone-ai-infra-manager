@@ -1,0 +1,260 @@
+{"time": "2026-11-26T21:28:08.081393+00:00", "event": "pilot_start", "run": "final", "test": false, "methods": ["a@r1", "b@r1", "c1b@r1", "c1b@r2", "b@r2", "a@r2", "b@r3", "c1b@r3", "a@r3"], "trace_starts": {"a@r1": "2026-11-26T20:38:02+00:00", "b@r1": "2026-11-26T22:03:02+00:00", "c1b@r1": "2026-11-27T00:28:02+00:00", "c1b@r2": "2026-11-27T02:53:02+00:00", "b@r2": "2026-11-27T04:18:02+00:00", "a@r2": "2026-11-27T05:43:02+00:00", "b@r3": "2026-11-27T07:08:02+00:00", "c1b@r3": "2026-11-27T09:33:02+00:00", "a@r3": "2026-11-27T10:58:02+00:00"}, "d_starts": {"a@r1": "2026-11-26T21:38:02+00:00", "b@r1": "2026-11-26T23:03:02+00:00", "c1b@r1": "2026-11-27T01:28:02+00:00", "c1b@r2": "2026-11-27T03:53:02+00:00", "b@r2": "2026-11-27T05:18:02+00:00", "a@r2": "2026-11-27T06:43:02+00:00", "b@r3": "2026-11-27T08:08:02+00:00", "c1b@r3": "2026-11-27T10:33:02+00:00", "a@r3": "2026-11-27T11:58:02+00:00"}, "trace_offsets": {"a@r1": 0, "b@r1": 0, "c1b@r1": 0, "c1b@r2": 10800, "b@r2": 10800, "a@r2": 10800, "b@r3": 21600, "c1b@r3": 21600, "a@r3": 21600}, "w_s": 3600, "d_s": 3600, "tail_s": 1200, "skip_w": ["a", "b"], "settings": {"a@r1": null, "b@r1": null, "c1b@r1": {"NODE_FORECAST_HORIZON_S": "180", "PODS_WITH_WORKER": "10"}, "c1b@r2": {"NODE_FORECAST_HORIZON_S": "180", "PODS_WITH_WORKER": "10"}, "b@r2": null, "a@r2": null, "b@r3": null, "c1b@r3": {"NODE_FORECAST_HORIZON_S": "180", "PODS_WITH_WORKER": "10"}, "a@r3": null}, "planned_end": "2026-11-27T13:18:02+00:00", "trace_days": ["2026-11-16", "2026-11-17", "2026-11-18", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-14", "2026-11-15", "2026-11-16"], "spike": {"day_index_in_block": 1, "at_trace_hour": 18.0, "extra_rps": 120.0, "up_s": 20, "hold_s": 150, "down_s": 30, "cap_rps": 330.0}, "faults": true, "fault_candidate": "c1b", "fault_end": "2026-11-27T16:10:02+00:00"}
+{"time": "2026-11-26T21:28:10.169729+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-26T21:28:10.367576+00:00", "event": "loop_configured", "mode": "recommend", "method": null}
+{"time": "2026-11-26T21:28:10.949681+00:00", "event": "tt_off", "note": "ClientError: An error occurred (ValidationError) when calling the DeletePolicy operation: Policy pilot-target-tracking-server-cpu not"}
+{"time": "2026-11-26T21:28:10.988436+00:00", "event": "hpa_off"}
+{"time": "2026-11-26T21:28:10.988670+00:00", "event": "method_prepare", "method": "a@r1", "kind": "a", "skip_w": true, "settings": null, "trace_offset": 0}
+{"time": "2026-11-26T21:28:11.016053+00:00", "event": "web_settled", "ok": true, "waited_s": 0.0}
+{"time": "2026-11-26T21:28:18.806245+00:00", "event": "action", "action": "scale_nodes", "params": {"delta": -1, "instance_id": "i-0d7e900c3bf923050"}, "requested_by": "teardown", "status": "success", "action_id": 9598, "message": "teardown (cooldown not applied): i-0d7e900c3bf923050: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"}
+{"time": "2026-11-26T21:28:18.806332+00:00", "event": "worker_removed", "segment": "a@r1-prepare", "instance_id": "i-0d7e900c3bf923050", "attempt": 1}
+{"time": "2026-11-26T21:28:18.833824+00:00", "event": "locust", "trace_start": "2026-11-26T20:38:02+00:00", "stop_at": "2026-11-26T23:08:02+00:00"}
+{"time": "2026-11-26T21:38:02.531506+00:00", "event": "start_state", "method": "a@r1", "ok": true, "repaired": [], "web_replicas": 3, "asg_desired": 1, "asg_instances": 1, "web_workers_listed": 0, "hpa": false}
+{"time": "2026-11-26T21:38:03.837825+00:00", "event": "tt_on", "policy": "pilot-target-tracking-server-cpu", "target": 70.0, "protected": ["i-09b59c74c76589fa7"]}
+{"time": "2026-11-26T21:38:03.896704+00:00", "event": "threshold_on"}
+{"time": "2026-11-26T21:38:03.896783+00:00", "event": "phase", "method": "a@r1", "phase": "D", "start": "2026-11-26T21:38:02+00:00"}
+{"time": "2026-11-26T21:38:04.023952+00:00", "event": "threshold_scale", "frm": 3, "to": 4, "cpu_util": 1.747}
+{"time": "2026-11-26T21:39:04.101834+00:00", "event": "threshold_scale", "frm": 4, "to": 5, "cpu_util": 1.097}
+{"time": "2026-11-26T21:40:04.158259+00:00", "event": "threshold_scale", "frm": 5, "to": 6, "cpu_util": 0.819}
+{"time": "2026-11-26T21:51:34.428359+00:00", "event": "threshold_scale", "frm": 6, "to": 7, "cpu_util": 0.819}
+{"time": "2026-11-26T21:52:34.480604+00:00", "event": "threshold_scale", "frm": 7, "to": 8, "cpu_util": 0.856}
+{"time": "2026-11-26T21:54:04.564526+00:00", "event": "threshold_scale", "frm": 8, "to": 9, "cpu_util": 0.84}
+{"time": "2026-11-26T21:55:04.659048+00:00", "event": "threshold_scale", "frm": 9, "to": 10, "cpu_util": 0.803}
+{"time": "2026-11-26T22:38:02.000163+00:00", "event": "phase", "method": "a@r1", "phase": "tail", "start": "2026-11-26T22:38:02+00:00"}
+{"time": "2026-11-26T22:46:36.455713+00:00", "event": "threshold_scale", "frm": 10, "to": 9, "cpu_util": 0.276}
+{"time": "2026-11-26T22:53:36.621053+00:00", "event": "threshold_scale", "frm": 9, "to": 10, "cpu_util": 0.833}
+{"time": "2026-11-26T22:58:02.000163+00:00", "event": "threshold_off"}
+{"time": "2026-11-26T22:58:02.362663+00:00", "event": "tt_off", "policy": "pilot-target-tracking-server-cpu"}
+{"time": "2026-11-26T22:58:02.375111+00:00", "event": "hpa_off"}
+{"time": "2026-11-26T22:58:02.401345+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-26T22:58:02.578019+00:00", "event": "locust_log_saved", "tag": "a@r1", "lines": 449}
+{"time": "2026-11-26T22:58:02.579674+00:00", "event": "phase_end", "method": "a@r1"}
+{"time": "2026-11-26T22:58:02.766894+00:00", "event": "method_prepare", "method": "b@r1", "kind": "b", "skip_w": true, "settings": null, "trace_offset": 0}
+{"time": "2026-11-26T22:58:24.259969+00:00", "event": "web_settled", "ok": true, "waited_s": 21.5}
+{"time": "2026-11-26T22:58:27.257474+00:00", "event": "action", "action": "scale_nodes", "params": {"delta": -1, "instance_id": "i-09a865e4e2867ba3c"}, "requested_by": "teardown", "status": "success", "action_id": 9599, "message": "teardown (cooldown not applied): i-09a865e4e2867ba3c: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"}
+{"time": "2026-11-26T22:58:27.257544+00:00", "event": "worker_removed", "segment": "b@r1-prepare", "instance_id": "i-09a865e4e2867ba3c", "attempt": 1}
+{"time": "2026-11-26T22:58:27.318224+00:00", "event": "locust", "trace_start": "2026-11-26T22:03:02+00:00", "stop_at": "2026-11-27T00:33:02+00:00"}
+{"time": "2026-11-26T23:03:02.370572+00:00", "event": "start_state", "method": "b@r1", "ok": true, "repaired": [], "web_replicas": 3, "asg_desired": 1, "asg_instances": 1, "web_workers_listed": 0, "hpa": false}
+{"time": "2026-11-26T23:03:03.442988+00:00", "event": "tt_on", "policy": "pilot-target-tracking-server-cpu", "target": 70.0, "protected": ["i-09b59c74c76589fa7"]}
+{"time": "2026-11-26T23:03:03.474627+00:00", "event": "hpa_on"}
+{"time": "2026-11-26T23:03:03.475405+00:00", "event": "phase", "method": "b@r1", "phase": "D", "start": "2026-11-26T23:03:02+00:00"}
+{"time": "2026-11-27T00:03:02.000154+00:00", "event": "phase", "method": "b@r1", "phase": "tail", "start": "2026-11-27T00:03:02+00:00"}
+{"time": "2026-11-27T00:23:02.486299+00:00", "event": "tt_off", "policy": "pilot-target-tracking-server-cpu"}
+{"time": "2026-11-27T00:23:02.495053+00:00", "event": "hpa_off"}
+{"time": "2026-11-27T00:23:02.506658+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T00:23:02.634489+00:00", "event": "locust_log_saved", "tag": "b@r1", "lines": 425}
+{"time": "2026-11-27T00:23:02.635298+00:00", "event": "phase_end", "method": "b@r1"}
+{"time": "2026-11-27T00:23:02.777050+00:00", "event": "method_prepare", "method": "c1b@r1", "kind": "c", "skip_w": false, "settings": {"NODE_FORECAST_HORIZON_S": "180", "PODS_WITH_WORKER": "10"}, "trace_offset": 0}
+{"time": "2026-11-27T00:23:03.246398+00:00", "event": "loop_configured", "mode": "autonomous", "forecast_origin": 1795739282, "method": "c1b@r1", "settings": {"NODE_FORECAST_HORIZON_S": "180", "PODS_WITH_WORKER": "10"}}
+{"time": "2026-11-27T00:23:03.285305+00:00", "event": "locust", "trace_start": "2026-11-27T00:28:02+00:00", "stop_at": "2026-11-27T02:58:02+00:00"}
+{"time": "2026-11-27T00:28:02.000153+00:00", "event": "phase", "method": "c1b@r1", "phase": "W", "start": "2026-11-27T00:28:02+00:00"}
+{"time": "2026-11-27T01:26:35.121788+00:00", "event": "web_settled", "ok": true, "waited_s": 3.1}
+{"time": "2026-11-27T01:28:02.024686+00:00", "event": "web_settled", "ok": true, "waited_s": 0.0}
+{"time": "2026-11-27T01:28:03.672493+00:00", "event": "action", "action": "scale_nodes", "params": {"delta": -1, "instance_id": "i-0c571f9c3d3f325fb"}, "requested_by": "teardown", "status": "success", "action_id": 9600, "message": "teardown (cooldown not applied): i-0c571f9c3d3f325fb: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"}
+{"time": "2026-11-27T01:28:03.672562+00:00", "event": "worker_removed", "segment": "c1b@r1-boundary", "instance_id": "i-0c571f9c3d3f325fb", "attempt": 1}
+{"time": "2026-11-27T01:28:04.297357+00:00", "event": "start_state", "method": "c1b@r1", "ok": true, "repaired": [], "web_replicas": 3, "asg_desired": 1, "asg_instances": 2, "web_workers_listed": 1, "hpa": false}
+{"time": "2026-11-27T01:28:04.309404+00:00", "event": "loop_location", "value": "cluster"}
+{"time": "2026-11-27T01:28:04.309474+00:00", "event": "phase", "method": "c1b@r1", "phase": "D", "start": "2026-11-27T01:28:02+00:00"}
+{"time": "2026-11-27T02:28:02.000179+00:00", "event": "phase", "method": "c1b@r1", "phase": "tail", "start": "2026-11-27T02:28:02+00:00"}
+{"time": "2026-11-27T02:48:02.155893+00:00", "event": "tt_off", "note": "ClientError: An error occurred (ValidationError) when calling the DeletePolicy operation: Policy pilot-target-tracking-server-cpu not"}
+{"time": "2026-11-27T02:48:02.165291+00:00", "event": "hpa_off"}
+{"time": "2026-11-27T02:48:02.188471+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T02:48:02.205002+00:00", "event": "loop_configured", "mode": "recommend", "method": null}
+{"time": "2026-11-27T02:48:02.319827+00:00", "event": "locust_log_saved", "tag": "c1b@r1", "lines": 705}
+{"time": "2026-11-27T02:48:02.320701+00:00", "event": "phase_end", "method": "c1b@r1"}
+{"time": "2026-11-27T02:48:02.581514+00:00", "event": "method_prepare", "method": "c1b@r2", "kind": "c", "skip_w": false, "settings": {"NODE_FORECAST_HORIZON_S": "180", "PODS_WITH_WORKER": "10"}, "trace_offset": 10800}
+{"time": "2026-11-27T02:48:03.972230+00:00", "event": "loop_configured", "mode": "autonomous", "forecast_origin": 1795747982, "method": "c1b@r2", "settings": {"NODE_FORECAST_HORIZON_S": "180", "PODS_WITH_WORKER": "10"}}
+{"time": "2026-11-27T02:48:03.989093+00:00", "event": "locust", "trace_start": "2026-11-26T23:53:02+00:00", "stop_at": "2026-11-27T05:23:02+00:00"}
+{"time": "2026-11-27T02:53:02.000153+00:00", "event": "phase", "method": "c1b@r2", "phase": "W", "start": "2026-11-27T02:53:02+00:00"}
+{"time": "2026-11-27T03:51:35.127222+00:00", "event": "web_settled", "ok": true, "waited_s": 3.1}
+{"time": "2026-11-27T03:53:02.042540+00:00", "event": "web_settled", "ok": true, "waited_s": 0.0}
+{"time": "2026-11-27T03:53:04.183206+00:00", "event": "action", "action": "scale_nodes", "params": {"delta": -1, "instance_id": "i-0686a9c561b047fe2"}, "requested_by": "teardown", "status": "success", "action_id": 9608, "message": "teardown (cooldown not applied): i-0686a9c561b047fe2: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"}
+{"time": "2026-11-27T03:53:04.183289+00:00", "event": "worker_removed", "segment": "c1b@r2-boundary", "instance_id": "i-0686a9c561b047fe2", "attempt": 1}
+{"time": "2026-11-27T03:53:04.649170+00:00", "event": "start_state", "method": "c1b@r2", "ok": true, "repaired": [], "web_replicas": 3, "asg_desired": 1, "asg_instances": 2, "web_workers_listed": 1, "hpa": false}
+{"time": "2026-11-27T03:53:04.662300+00:00", "event": "loop_location", "value": "cluster"}
+{"time": "2026-11-27T03:53:04.662373+00:00", "event": "phase", "method": "c1b@r2", "phase": "D", "start": "2026-11-27T03:53:02+00:00"}
+{"time": "2026-11-27T04:53:02.000190+00:00", "event": "phase", "method": "c1b@r2", "phase": "tail", "start": "2026-11-27T04:53:02+00:00"}
+{"time": "2026-11-27T05:13:02.191399+00:00", "event": "tt_off", "note": "ClientError: An error occurred (ValidationError) when calling the DeletePolicy operation: Policy pilot-target-tracking-server-cpu not"}
+{"time": "2026-11-27T05:13:02.228026+00:00", "event": "hpa_off"}
+{"time": "2026-11-27T05:13:02.239573+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T05:13:02.252602+00:00", "event": "loop_configured", "mode": "recommend", "method": null}
+{"time": "2026-11-27T05:13:02.496861+00:00", "event": "locust_log_saved", "tag": "c1b@r2", "lines": 726}
+{"time": "2026-11-27T05:13:02.498912+00:00", "event": "phase_end", "method": "c1b@r2"}
+{"time": "2026-11-27T05:13:03.000104+00:00", "event": "method_prepare", "method": "b@r2", "kind": "b", "skip_w": true, "settings": null, "trace_offset": 10800}
+{"time": "2026-11-27T05:13:06.575745+00:00", "event": "web_settled", "ok": true, "waited_s": 3.4}
+{"time": "2026-11-27T05:13:09.474073+00:00", "event": "action", "action": "scale_nodes", "params": {"delta": -1, "instance_id": "i-0041986b488682d74"}, "requested_by": "teardown", "status": "success", "action_id": 9615, "message": "teardown (cooldown not applied): i-0041986b488682d74: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"}
+{"time": "2026-11-27T05:13:09.474196+00:00", "event": "worker_removed", "segment": "b@r2-prepare", "instance_id": "i-0041986b488682d74", "attempt": 1}
+{"time": "2026-11-27T05:13:09.552550+00:00", "event": "locust", "trace_start": "2026-11-27T01:18:02+00:00", "stop_at": "2026-11-27T06:48:02+00:00"}
+{"time": "2026-11-27T05:18:02.433311+00:00", "event": "start_state", "method": "b@r2", "ok": true, "repaired": [], "web_replicas": 3, "asg_desired": 1, "asg_instances": 1, "web_workers_listed": 0, "hpa": false}
+{"time": "2026-11-27T05:18:03.552260+00:00", "event": "tt_on", "policy": "pilot-target-tracking-server-cpu", "target": 70.0, "protected": ["i-09b59c74c76589fa7"]}
+{"time": "2026-11-27T05:18:03.569539+00:00", "event": "hpa_on"}
+{"time": "2026-11-27T05:18:03.570969+00:00", "event": "phase", "method": "b@r2", "phase": "D", "start": "2026-11-27T05:18:02+00:00"}
+{"time": "2026-11-27T06:18:02.000410+00:00", "event": "phase", "method": "b@r2", "phase": "tail", "start": "2026-11-27T06:18:02+00:00"}
+{"time": "2026-11-27T06:38:02.385361+00:00", "event": "tt_off", "policy": "pilot-target-tracking-server-cpu"}
+{"time": "2026-11-27T06:38:02.395376+00:00", "event": "hpa_off"}
+{"time": "2026-11-27T06:38:02.412254+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T06:38:02.541844+00:00", "event": "locust_log_saved", "tag": "b@r2", "lines": 425}
+{"time": "2026-11-27T06:38:02.543176+00:00", "event": "phase_end", "method": "b@r2"}
+{"time": "2026-11-27T06:38:02.778014+00:00", "event": "method_prepare", "method": "a@r2", "kind": "a", "skip_w": true, "settings": null, "trace_offset": 10800}
+{"time": "2026-11-27T06:38:06.098042+00:00", "event": "web_settled", "ok": true, "waited_s": 3.3}
+{"time": "2026-11-27T06:38:08.721375+00:00", "event": "action", "action": "scale_nodes", "params": {"delta": -1, "instance_id": "i-06d8414da5c208bc1"}, "requested_by": "teardown", "status": "success", "action_id": 9616, "message": "teardown (cooldown not applied): i-06d8414da5c208bc1: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"}
+{"time": "2026-11-27T06:38:08.721461+00:00", "event": "worker_removed", "segment": "a@r2-prepare", "instance_id": "i-06d8414da5c208bc1", "attempt": 1}
+{"time": "2026-11-27T06:38:08.735409+00:00", "event": "locust", "trace_start": "2026-11-27T02:43:02+00:00", "stop_at": "2026-11-27T08:13:02+00:00"}
+{"time": "2026-11-27T06:43:02.457428+00:00", "event": "start_state", "method": "a@r2", "ok": true, "repaired": [], "web_replicas": 3, "asg_desired": 1, "asg_instances": 1, "web_workers_listed": 0, "hpa": false}
+{"time": "2026-11-27T06:43:03.755413+00:00", "event": "tt_on", "policy": "pilot-target-tracking-server-cpu", "target": 70.0, "protected": ["i-09b59c74c76589fa7"]}
+{"time": "2026-11-27T06:43:03.757659+00:00", "event": "threshold_on"}
+{"time": "2026-11-27T06:43:03.757735+00:00", "event": "phase", "method": "a@r2", "phase": "D", "start": "2026-11-27T06:43:02+00:00"}
+{"time": "2026-11-27T06:43:03.965499+00:00", "event": "threshold_scale", "frm": 3, "to": 4, "cpu_util": 1.738}
+{"time": "2026-11-27T06:44:04.034917+00:00", "event": "threshold_scale", "frm": 4, "to": 5, "cpu_util": 1.073}
+{"time": "2026-11-27T06:45:04.061411+00:00", "event": "threshold_scale", "frm": 5, "to": 6, "cpu_util": 0.802}
+{"time": "2026-11-27T06:57:04.312599+00:00", "event": "threshold_scale", "frm": 6, "to": 7, "cpu_util": 0.856}
+{"time": "2026-11-27T06:58:04.389294+00:00", "event": "threshold_scale", "frm": 7, "to": 8, "cpu_util": 0.834}
+{"time": "2026-11-27T07:00:04.556265+00:00", "event": "threshold_scale", "frm": 8, "to": 9, "cpu_util": 0.858}
+{"time": "2026-11-27T07:01:04.615173+00:00", "event": "threshold_scale", "frm": 9, "to": 10, "cpu_util": 0.819}
+{"time": "2026-11-27T07:43:02.000148+00:00", "event": "phase", "method": "a@r2", "phase": "tail", "start": "2026-11-27T07:43:02+00:00"}
+{"time": "2026-11-27T07:51:06.117463+00:00", "event": "threshold_scale", "frm": 10, "to": 9, "cpu_util": 0.275}
+{"time": "2026-11-27T07:59:36.270511+00:00", "event": "threshold_scale", "frm": 9, "to": 10, "cpu_util": 0.801}
+{"time": "2026-11-27T08:03:02.003844+00:00", "event": "threshold_off"}
+{"time": "2026-11-27T08:03:02.411247+00:00", "event": "tt_off", "policy": "pilot-target-tracking-server-cpu"}
+{"time": "2026-11-27T08:03:02.453233+00:00", "event": "hpa_off"}
+{"time": "2026-11-27T08:03:02.471387+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T08:03:02.629054+00:00", "event": "locust_log_saved", "tag": "a@r2", "lines": 425}
+{"time": "2026-11-27T08:03:02.633799+00:00", "event": "phase_end", "method": "a@r2"}
+{"time": "2026-11-27T08:03:02.863119+00:00", "event": "method_prepare", "method": "b@r3", "kind": "b", "skip_w": true, "settings": null, "trace_offset": 21600}
+{"time": "2026-11-27T08:03:06.192923+00:00", "event": "web_settled", "ok": true, "waited_s": 3.3}
+{"time": "2026-11-27T08:03:08.443331+00:00", "event": "action", "action": "scale_nodes", "params": {"delta": -1, "instance_id": "i-07a5529963a2fa2fb"}, "requested_by": "teardown", "status": "success", "action_id": 9617, "message": "teardown (cooldown not applied): i-07a5529963a2fa2fb: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"}
+{"time": "2026-11-27T08:03:08.447818+00:00", "event": "worker_removed", "segment": "b@r3-prepare", "instance_id": "i-07a5529963a2fa2fb", "attempt": 1}
+{"time": "2026-11-27T08:03:08.510574+00:00", "event": "locust", "trace_start": "2026-11-27T01:08:02+00:00", "stop_at": "2026-11-27T09:38:02+00:00"}
+{"time": "2026-11-27T08:08:02.672036+00:00", "event": "start_state", "method": "b@r3", "ok": true, "repaired": [], "web_replicas": 3, "asg_desired": 1, "asg_instances": 1, "web_workers_listed": 0, "hpa": false}
+{"time": "2026-11-27T08:08:03.893041+00:00", "event": "tt_on", "policy": "pilot-target-tracking-server-cpu", "target": 70.0, "protected": ["i-09b59c74c76589fa7"]}
+{"time": "2026-11-27T08:08:03.952553+00:00", "event": "hpa_on"}
+{"time": "2026-11-27T08:08:03.999101+00:00", "event": "phase", "method": "b@r3", "phase": "D", "start": "2026-11-27T08:08:02+00:00"}
+{"time": "2026-11-27T09:08:02.000149+00:00", "event": "phase", "method": "b@r3", "phase": "tail", "start": "2026-11-27T09:08:02+00:00"}
+{"time": "2026-11-27T09:28:02.758726+00:00", "event": "tt_off", "policy": "pilot-target-tracking-server-cpu"}
+{"time": "2026-11-27T09:28:02.770186+00:00", "event": "hpa_off"}
+{"time": "2026-11-27T09:28:02.780307+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T09:28:02.906067+00:00", "event": "locust_log_saved", "tag": "b@r3", "lines": 426}
+{"time": "2026-11-27T09:28:02.907025+00:00", "event": "phase_end", "method": "b@r3"}
+{"time": "2026-11-27T09:28:03.129743+00:00", "event": "method_prepare", "method": "c1b@r3", "kind": "c", "skip_w": false, "settings": {"NODE_FORECAST_HORIZON_S": "180", "PODS_WITH_WORKER": "10"}, "trace_offset": 21600}
+{"time": "2026-11-27T09:28:03.670815+00:00", "event": "loop_configured", "mode": "autonomous", "forecast_origin": 1795771982, "method": "c1b@r3", "settings": {"NODE_FORECAST_HORIZON_S": "180", "PODS_WITH_WORKER": "10"}}
+{"time": "2026-11-27T09:28:03.712347+00:00", "event": "locust", "trace_start": "2026-11-27T03:33:02+00:00", "stop_at": "2026-11-27T12:03:02+00:00"}
+{"time": "2026-11-27T09:33:02.000136+00:00", "event": "phase", "method": "c1b@r3", "phase": "W", "start": "2026-11-27T09:33:02+00:00"}
+{"time": "2026-11-27T10:31:35.197110+00:00", "event": "web_settled", "ok": true, "waited_s": 3.2}
+{"time": "2026-11-27T10:33:02.031365+00:00", "event": "web_settled", "ok": true, "waited_s": 0.0}
+{"time": "2026-11-27T10:33:08.988714+00:00", "event": "action", "action": "scale_nodes", "params": {"delta": -1, "instance_id": "i-046ec4dfbd6ce5e76"}, "requested_by": "teardown", "status": "success", "action_id": 9618, "message": "teardown (cooldown not applied): i-046ec4dfbd6ce5e76: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"}
+{"time": "2026-11-27T10:33:08.988892+00:00", "event": "worker_removed", "segment": "c1b@r3-boundary", "instance_id": "i-046ec4dfbd6ce5e76", "attempt": 1}
+{"time": "2026-11-27T10:33:09.631760+00:00", "event": "start_state", "method": "c1b@r3", "ok": true, "repaired": [], "web_replicas": 3, "asg_desired": 1, "asg_instances": 2, "web_workers_listed": 1, "hpa": false}
+{"time": "2026-11-27T10:33:09.644315+00:00", "event": "loop_location", "value": "cluster"}
+{"time": "2026-11-27T10:33:09.644565+00:00", "event": "phase", "method": "c1b@r3", "phase": "D", "start": "2026-11-27T10:33:02+00:00"}
+{"time": "2026-11-27T11:33:02.000190+00:00", "event": "phase", "method": "c1b@r3", "phase": "tail", "start": "2026-11-27T11:33:02+00:00"}
+{"time": "2026-11-27T11:53:02.168239+00:00", "event": "tt_off", "note": "ClientError: An error occurred (ValidationError) when calling the DeletePolicy operation: Policy pilot-target-tracking-server-cpu not"}
+{"time": "2026-11-27T11:53:02.181441+00:00", "event": "hpa_off"}
+{"time": "2026-11-27T11:53:02.194676+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T11:53:02.229307+00:00", "event": "loop_configured", "mode": "recommend", "method": null}
+{"time": "2026-11-27T11:53:02.451414+00:00", "event": "locust_log_saved", "tag": "c1b@r3", "lines": 726}
+{"time": "2026-11-27T11:53:02.452311+00:00", "event": "phase_end", "method": "c1b@r3"}
+{"time": "2026-11-27T11:53:02.765239+00:00", "event": "method_prepare", "method": "a@r3", "kind": "a", "skip_w": true, "settings": null, "trace_offset": 21600}
+{"time": "2026-11-27T11:53:06.129959+00:00", "event": "web_settled", "ok": true, "waited_s": 3.3}
+{"time": "2026-11-27T11:53:08.860664+00:00", "event": "action", "action": "scale_nodes", "params": {"delta": -1, "instance_id": "i-04aeec144d87dbd92"}, "requested_by": "teardown", "status": "success", "action_id": 9622, "message": "teardown (cooldown not applied): i-04aeec144d87dbd92: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"}
+{"time": "2026-11-27T11:53:08.860936+00:00", "event": "worker_removed", "segment": "a@r3-prepare", "instance_id": "i-04aeec144d87dbd92", "attempt": 1}
+{"time": "2026-11-27T11:53:08.874035+00:00", "event": "locust", "trace_start": "2026-11-27T04:58:02+00:00", "stop_at": "2026-11-27T13:28:02+00:00"}
+{"time": "2026-11-27T11:58:02.573967+00:00", "event": "start_state", "method": "a@r3", "ok": true, "repaired": [], "web_replicas": 3, "asg_desired": 1, "asg_instances": 1, "web_workers_listed": 0, "hpa": false}
+{"time": "2026-11-27T11:58:03.854815+00:00", "event": "tt_on", "policy": "pilot-target-tracking-server-cpu", "target": 70.0, "protected": ["i-09b59c74c76589fa7"]}
+{"time": "2026-11-27T11:58:03.862133+00:00", "event": "threshold_on"}
+{"time": "2026-11-27T11:58:03.863701+00:00", "event": "phase", "method": "a@r3", "phase": "D", "start": "2026-11-27T11:58:02+00:00"}
+{"time": "2026-11-27T11:58:04.059930+00:00", "event": "threshold_scale", "frm": 3, "to": 4, "cpu_util": 2.185}
+{"time": "2026-11-27T11:59:04.131820+00:00", "event": "threshold_scale", "frm": 4, "to": 5, "cpu_util": 1.495}
+{"time": "2026-11-27T12:00:04.189187+00:00", "event": "threshold_scale", "frm": 5, "to": 6, "cpu_util": 1.127}
+{"time": "2026-11-27T12:13:34.412475+00:00", "event": "threshold_scale", "frm": 6, "to": 7, "cpu_util": 0.828}
+{"time": "2026-11-27T12:14:34.457656+00:00", "event": "threshold_scale", "frm": 7, "to": 8, "cpu_util": 0.846}
+{"time": "2026-11-27T12:15:34.487963+00:00", "event": "threshold_scale", "frm": 8, "to": 9, "cpu_util": 0.952}
+{"time": "2026-11-27T12:16:34.575712+00:00", "event": "threshold_scale", "frm": 9, "to": 10, "cpu_util": 0.954}
+{"time": "2026-11-27T12:58:02.000174+00:00", "event": "phase", "method": "a@r3", "phase": "tail", "start": "2026-11-27T12:58:02+00:00"}
+{"time": "2026-11-27T13:06:36.129364+00:00", "event": "threshold_scale", "frm": 10, "to": 9, "cpu_util": 0.262}
+{"time": "2026-11-27T13:14:06.258572+00:00", "event": "threshold_scale", "frm": 9, "to": 10, "cpu_util": 0.819}
+{"time": "2026-11-27T13:18:02.000134+00:00", "event": "threshold_off"}
+{"time": "2026-11-27T13:18:02.468590+00:00", "event": "tt_off", "policy": "pilot-target-tracking-server-cpu"}
+{"time": "2026-11-27T13:18:02.479243+00:00", "event": "hpa_off"}
+{"time": "2026-11-27T13:18:02.488114+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T13:18:02.632270+00:00", "event": "locust_log_saved", "tag": "a@r3", "lines": 425}
+{"time": "2026-11-27T13:18:02.632854+00:00", "event": "phase_end", "method": "a@r3"}
+{"time": "2026-11-27T13:18:03.064763+00:00", "event": "tt_off", "note": "ClientError: An error occurred (ValidationError) when calling the DeletePolicy operation: Policy pilot-target-tracking-server-cpu not"}
+{"time": "2026-11-27T13:18:03.091903+00:00", "event": "hpa_off"}
+{"time": "2026-11-27T13:18:03.095145+00:00", "event": "fault_phase_start", "candidate": "c1b", "end_by": 1795795802.0, "slots": ["brute-force/plain", "brute-force/ours", "broken-deploy/ours", "broken-deploy/plain", "memory-leak/plain", "memory-leak/ours", "stop-node/ours", "stop-node/plain"], "typical_s": 9120}
+{"time": "2026-11-27T13:18:03.133921+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T13:18:03.232554+00:00", "event": "locust", "shape": "steady", "rps": 60, "stop_at": "2026-11-27T16:20:02+00:00"}
+{"time": "2026-11-27T13:18:17.095034+00:00", "event": "fault_setup", "web_pods": 4, "load_rps": 60, "stop_node_allowed": true}
+{"time": "2026-11-27T13:18:17.104940+00:00", "event": "loop_configured", "mode": "recommend", "method": "c1b"}
+{"time": "2026-11-27T13:18:52.180461+00:00", "event": "loop_location", "value": "cluster"}
+{"time": "2026-11-27T13:23:52.189513+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T13:23:52.210105+00:00", "event": "loop_configured", "mode": "autonomous", "forecast_origin": 1795785832, "method": "c1b", "settings": {"NODE_FORECAST_HORIZON_S": "180", "PODS_WITH_WORKER": "10"}}
+{"time": "2026-11-27T13:24:27.315260+00:00", "event": "fault_slot_start", "slot": "brute-force/plain", "fault": "brute-force", "condition": "plain"}
+{"time": "2026-11-27T13:24:27.321341+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T13:26:27.341830+00:00", "event": "fault_start", "slot": "brute-force/plain", "fault": "brute-force", "condition": "plain", "state": {"image": "shrinivas02/web:v1.1", "spec": 4, "available": 4, "updated": 4, "stale": false, "oom": 0, "restarts": 0}}
+{"time": "2026-11-27T13:26:28.642663+00:00", "event": "fault_injected", "slot": "brute-force/plain", "fault": "brute-force", "detail": {"logins": 300, "status_401": 300}, "error": null}
+{"time": "2026-11-27T13:36:32.216085+00:00", "event": "fault_not_recovered", "slot": "brute-force/plain", "ttr_s": null}
+{"time": "2026-11-27T13:36:32.224066+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T13:39:32.295281+00:00", "event": "fault_slot_end", "slot": "brute-force/plain", "healthy": true}
+{"time": "2026-11-27T13:39:32.297578+00:00", "event": "fault_slot_start", "slot": "brute-force/ours", "fault": "brute-force", "condition": "ours"}
+{"time": "2026-11-27T13:39:32.304063+00:00", "event": "loop_location", "value": "cluster"}
+{"time": "2026-11-27T13:41:32.337443+00:00", "event": "fault_start", "slot": "brute-force/ours", "fault": "brute-force", "condition": "ours", "state": {"image": "shrinivas02/web:v1.1", "spec": 10, "available": 10, "updated": 10, "stale": false, "oom": 0, "restarts": 0}}
+{"time": "2026-11-27T13:41:33.463802+00:00", "event": "fault_injected", "slot": "brute-force/ours", "fault": "brute-force", "detail": {"logins": 300, "status_401": 300}, "error": null}
+{"time": "2026-11-27T13:51:36.358280+00:00", "event": "fault_recovered", "slot": "brute-force/ours", "ttr_s": 25.1}
+{"time": "2026-11-27T13:51:36.365158+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T13:54:41.923359+00:00", "event": "fault_slot_end", "slot": "brute-force/ours", "healthy": true}
+{"time": "2026-11-27T13:54:41.923513+00:00", "event": "fault_slot_start", "slot": "broken-deploy/ours", "fault": "broken-deploy", "condition": "ours"}
+{"time": "2026-11-27T13:54:41.934098+00:00", "event": "loop_location", "value": "cluster"}
+{"time": "2026-11-27T13:56:41.959094+00:00", "event": "fault_start", "slot": "broken-deploy/ours", "fault": "broken-deploy", "condition": "ours", "state": {"image": "shrinivas02/web:v1.1", "spec": 10, "available": 10, "updated": 10, "stale": false, "oom": 0, "restarts": 0}}
+{"time": "2026-11-27T13:56:41.968962+00:00", "event": "fault_injected", "slot": "broken-deploy/ours", "fault": "broken-deploy", "detail": {"image": "shrinivas02/web:v2-broken"}, "error": null}
+{"time": "2026-11-27T14:06:45.615526+00:00", "event": "fault_recovered", "slot": "broken-deploy/ours", "ttr_s": 30.2}
+{"time": "2026-11-27T14:06:45.623867+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T14:09:45.940922+00:00", "event": "fault_slot_end", "slot": "broken-deploy/ours", "healthy": true}
+{"time": "2026-11-27T14:09:45.941010+00:00", "event": "fault_slot_start", "slot": "broken-deploy/plain", "fault": "broken-deploy", "condition": "plain"}
+{"time": "2026-11-27T14:09:45.949606+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T14:11:46.007526+00:00", "event": "fault_start", "slot": "broken-deploy/plain", "fault": "broken-deploy", "condition": "plain", "state": {"image": "shrinivas02/web:v1.1", "spec": 4, "available": 4, "updated": 4, "stale": false, "oom": 0, "restarts": 0}}
+{"time": "2026-11-27T14:11:46.024849+00:00", "event": "fault_injected", "slot": "broken-deploy/plain", "fault": "broken-deploy", "detail": {"image": "shrinivas02/web:v2-broken"}, "error": null}
+{"time": "2026-11-27T14:21:49.861060+00:00", "event": "fault_not_recovered", "slot": "broken-deploy/plain", "ttr_s": null}
+{"time": "2026-11-27T14:21:49.873748+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T14:24:55.191800+00:00", "event": "fault_slot_end", "slot": "broken-deploy/plain", "healthy": true}
+{"time": "2026-11-27T14:24:55.191890+00:00", "event": "fault_slot_start", "slot": "memory-leak/plain", "fault": "memory-leak", "condition": "plain"}
+{"time": "2026-11-27T14:24:55.201335+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T14:26:55.229475+00:00", "event": "fault_start", "slot": "memory-leak/plain", "fault": "memory-leak", "condition": "plain", "state": {"image": "shrinivas02/web:v1.1", "spec": 4, "available": 4, "updated": 4, "stale": false, "oom": 0, "restarts": 0}}
+{"time": "2026-11-27T14:36:42.425846+00:00", "event": "fault_injected", "slot": "memory-leak/plain", "fault": "memory-leak", "detail": {"image": "shrinivas02/web:v1-leaky", "leak_calls": 321, "ok": 250, "stopped": "observation window ended", "oom_pods_max": 4, "restarts": 23, "oom_reached": true}, "error": null}
+{"time": "2026-11-27T14:36:57.389793+00:00", "event": "fault_not_recovered", "slot": "memory-leak/plain", "ttr_s": null}
+{"time": "2026-11-27T14:36:57.395661+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T14:40:12.597004+00:00", "event": "fault_slot_end", "slot": "memory-leak/plain", "healthy": true}
+{"time": "2026-11-27T14:40:12.597110+00:00", "event": "fault_slot_start", "slot": "memory-leak/ours", "fault": "memory-leak", "condition": "ours"}
+{"time": "2026-11-27T14:40:12.613100+00:00", "event": "loop_location", "value": "cluster"}
+{"time": "2026-11-27T14:42:12.644533+00:00", "event": "fault_start", "slot": "memory-leak/ours", "fault": "memory-leak", "condition": "ours", "state": {"image": "shrinivas02/web:v1.1", "spec": 10, "available": 10, "updated": 10, "stale": false, "oom": 0, "restarts": 0}}
+{"time": "2026-11-27T14:44:03.784793+00:00", "event": "fault_injected", "slot": "memory-leak/ours", "fault": "memory-leak", "detail": {"image": "shrinivas02/web:v1-leaky", "leak_calls": 93, "ok": 89, "stopped": "image changed to shrinivas02/web:v1.1", "oom_pods_max": 4, "restarts": 4, "oom_reached": true}, "error": null}
+{"time": "2026-11-27T14:52:16.708190+00:00", "event": "fault_recovered", "slot": "memory-leak/ours", "ttr_s": 131.0}
+{"time": "2026-11-27T14:52:16.715292+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T14:55:17.087535+00:00", "event": "fault_slot_end", "slot": "memory-leak/ours", "healthy": true}
+{"time": "2026-11-27T14:55:32.881684+00:00", "event": "fault_slot_start", "slot": "stop-node/ours", "fault": "stop-node", "condition": "ours"}
+{"time": "2026-11-27T14:55:32.897064+00:00", "event": "loop_location", "value": "cluster"}
+{"time": "2026-11-27T14:57:32.931208+00:00", "event": "fault_start", "slot": "stop-node/ours", "fault": "stop-node", "condition": "ours", "state": {"image": "shrinivas02/web:v1.1", "spec": 10, "available": 10, "updated": 10, "stale": false, "oom": 0, "restarts": 0}}
+{"time": "2026-11-27T14:57:33.636801+00:00", "event": "fault_injected", "slot": "stop-node/ours", "fault": "stop-node", "detail": {"instance_id": "i-07d7997dbd6ad43bf", "web_pods_on_it": 6}, "error": null}
+{"time": "2026-11-27T15:07:36.666082+00:00", "event": "fault_recovered", "slot": "stop-node/ours", "ttr_s": 131.0}
+{"time": "2026-11-27T15:07:36.688326+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T15:10:53.886275+00:00", "event": "fault_slot_end", "slot": "stop-node/ours", "healthy": true}
+{"time": "2026-11-27T15:11:09.858471+00:00", "event": "fault_slot_start", "slot": "stop-node/plain", "fault": "stop-node", "condition": "plain"}
+{"time": "2026-11-27T15:11:09.865884+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T15:13:09.884975+00:00", "event": "fault_start", "slot": "stop-node/plain", "fault": "stop-node", "condition": "plain", "state": {"image": "shrinivas02/web:v1.1", "spec": 4, "available": 4, "updated": 4, "stale": false, "oom": 0, "restarts": 0}}
+{"time": "2026-11-27T15:13:10.652342+00:00", "event": "fault_injected", "slot": "stop-node/plain", "fault": "stop-node", "detail": {"instance_id": "i-0465dee6bafaf0801", "web_pods_on_it": 3}, "error": null}
+{"time": "2026-11-27T15:23:12.758884+00:00", "event": "fault_recovered", "slot": "stop-node/plain", "ttr_s": 361.3}
+{"time": "2026-11-27T15:23:12.767068+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T15:23:14.134840+00:00", "event": "action", "action": "replace_node", "params": {"instance_id": "i-0465dee6bafaf0801"}, "requested_by": "experiment", "status": "success", "action_id": 9641, "message": "i-0465dee6bafaf0801: already terminated by the ASG; stale Node object deleted"}
+{"time": "2026-11-27T15:26:24.347580+00:00", "event": "fault_slot_end", "slot": "stop-node/plain", "healthy": true}
+{"time": "2026-11-27T15:26:24.353815+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T15:26:24.356103+00:00", "event": "fault_phase_end", "results": {"brute-force/plain": {"condition": "plain", "fault": "brute-force", "start": 1795785987.324638, "ttr_s": null, "recovered": false, "detail": {"logins": 300, "status_401": 300}, "healthy_after": true}, "brute-force/ours": {"condition": "ours", "fault": "brute-force", "start": 1795786892.3106833, "ttr_s": 25.1, "recovered": true, "detail": {"logins": 300, "status_401": 300}, "healthy_after": true}, "broken-deploy/ours": {"condition": "ours", "fault": "broken-deploy", "start": 1795787801.9388304, "ttr_s": 30.2, "recovered": true, "detail": {"image": "shrinivas02/web:v2-broken"}, "healthy_after": true}, "broken-deploy/plain": {"condition": "plain", "fault": "broken-deploy", "start": 1795788705.9608974, "ttr_s": null, "recovered": false, "detail": {"image": "shrinivas02/web:v2-broken"}, "healthy_after": true}, "memory-leak/plain": {"condition": "plain", "fault": "memory-leak", "start": 1795789615.2086866, "ttr_s": null, "recovered": false, "detail": {"image": "shrinivas02/web:v1-leaky", "leak_calls": 321, "ok": 250, "stopped": "observation window ended", "oom_pods_max": 4, "restarts": 23, "oom_reached": true}, "healthy_after": true}, "memory-leak/ours": {"condition": "ours", "fault": "memory-leak", "start": 1795790532.6190457, "ttr_s": 131.0, "recovered": true, "detail": {"image": "shrinivas02/web:v1-leaky", "leak_calls": 93, "ok": 89, "stopped": "image changed to shrinivas02/web:v1.1", "oom_pods_max": 4, "restarts": 4, "oom_reached": true}, "healthy_after": true}, "stop-node/ours": {"condition": "ours", "fault": "stop-node", "start": 1795791452.9033928, "ttr_s": 131.0, "recovered": true, "detail": {"instance_id": "i-07d7997dbd6ad43bf", "web_pods_on_it": 6}, "healthy_after": true}, "stop-node/plain": {"condition": "plain", "fault": "stop-node", "start": 1795792389.8700593, "ttr_s": 361.3, "recovered": true, "detail": {"instance_id": "i-0465dee6bafaf0801", "web_pods_on_it": 3}, "healthy_after": true}}, "active_blocks": {}}
+{"time": "2026-11-27T15:26:24.499087+00:00", "event": "locust_log_saved", "tag": "faults", "lines": 128}
+{"time": "2026-11-27T15:26:24.657178+00:00", "event": "tt_off", "note": "ClientError: An error occurred (ValidationError) when calling the DeletePolicy operation: Policy pilot-target-tracking-server-cpu not"}
+{"time": "2026-11-27T15:26:24.664087+00:00", "event": "hpa_off"}
+{"time": "2026-11-27T15:26:24.670364+00:00", "event": "loop_location", "value": "none"}
+{"time": "2026-11-27T15:26:24.679417+00:00", "event": "loop_configured", "mode": "recommend", "method": null}
+{"time": "2026-11-27T15:26:24.679939+00:00", "event": "safe_state_begin", "reason": "finished"}
+{"time": "2026-11-27T15:26:24.797135+00:00", "event": "locust_log_saved", "lines": 128}
+{"time": "2026-11-27T15:26:26.169426+00:00", "event": "action", "action": "scale_nodes", "params": {"delta": -1, "instance_id": "i-0ceb7116b786fe822"}, "requested_by": "teardown", "status": "failed", "action_id": 9642, "message": "NotFoundException: (404)\nReason: Not Found\nHTTP response headers: HTTPHeaderDict({'Audit-Id': '261bc8a8-88ed-4fec-9ba7-22536b03a076', 'Cache-Control': 'no-cache, private', 'Content-Type': 'application"}
+{"time": "2026-11-27T15:26:26.169707+00:00", "event": "worker_removed", "segment": "safe_state", "instance_id": "i-0ceb7116b786fe822"}
+{"time": "2026-11-27T15:26:26.169759+00:00", "event": "safe_state_end", "reason": "finished"}
+{"time": "2026-11-27T15:26:26.950050+00:00", "event": "driver_end", "reason": "finished"}
+{"time": "2026-11-27T15:26:27.322571+00:00", "event": "teardown_job_started", "job": "planb-teardown-final"}

@@ -1,0 +1,128 @@
+{"event": "traffic", "seconds": 60, "requests": 3393, "failures": 59, "errors": {"ConnectionResetError": 55, "RemoteDisconnected": 4}, "time": "2026-11-27T13:19:04.227296+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3607, "failures": 0, "errors": {}, "time": "2026-11-27T13:20:04.261885+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3600, "failures": 0, "errors": {}, "time": "2026-11-27T13:21:04.302636+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3606, "failures": 0, "errors": {}, "time": "2026-11-27T13:22:04.351940+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3610, "failures": 0, "errors": {}, "time": "2026-11-27T13:23:04.394610+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3611, "failures": 0, "errors": {}, "time": "2026-11-27T13:24:04.430942+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3591, "failures": 0, "errors": {}, "time": "2026-11-27T13:25:04.467605+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3615, "failures": 0, "errors": {}, "time": "2026-11-27T13:26:04.508041+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3617, "failures": 0, "errors": {}, "time": "2026-11-27T13:27:04.546104+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3594, "failures": 0, "errors": {}, "time": "2026-11-27T13:28:04.579720+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3599, "failures": 0, "errors": {}, "time": "2026-11-27T13:29:04.618265+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3612, "failures": 0, "errors": {}, "time": "2026-11-27T13:30:04.654795+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3585, "failures": 0, "errors": {}, "time": "2026-11-27T13:31:04.694284+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3597, "failures": 0, "errors": {}, "time": "2026-11-27T13:32:04.729935+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3615, "failures": 0, "errors": {}, "time": "2026-11-27T13:33:04.771404+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3603, "failures": 0, "errors": {}, "time": "2026-11-27T13:34:04.809848+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3590, "failures": 0, "errors": {}, "time": "2026-11-27T13:35:04.844030+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3605, "failures": 0, "errors": {}, "time": "2026-11-27T13:36:04.881153+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3612, "failures": 0, "errors": {}, "time": "2026-11-27T13:37:04.917299+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3594, "failures": 0, "errors": {}, "time": "2026-11-27T13:38:04.954377+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3620, "failures": 0, "errors": {}, "time": "2026-11-27T13:39:04.993738+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3595, "failures": 0, "errors": {}, "time": "2026-11-27T13:40:05.027983+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3603, "failures": 0, "errors": {}, "time": "2026-11-27T13:41:05.065426+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3617, "failures": 0, "errors": {}, "time": "2026-11-27T13:42:05.102488+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3611, "failures": 0, "errors": {}, "time": "2026-11-27T13:43:05.140823+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3608, "failures": 0, "errors": {}, "time": "2026-11-27T13:44:05.177661+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3603, "failures": 0, "errors": {}, "time": "2026-11-27T13:45:05.215903+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3592, "failures": 0, "errors": {}, "time": "2026-11-27T13:46:05.251596+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3609, "failures": 0, "errors": {}, "time": "2026-11-27T13:47:05.286644+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3599, "failures": 0, "errors": {}, "time": "2026-11-27T13:48:05.324540+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3596, "failures": 0, "errors": {}, "time": "2026-11-27T13:49:05.361244+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3589, "failures": 0, "errors": {}, "time": "2026-11-27T13:50:05.393895+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3608, "failures": 0, "errors": {}, "time": "2026-11-27T13:51:05.433883+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3596, "failures": 23, "errors": {"ConnectionRefusedError": 20, "OSError": 3}, "time": "2026-11-27T13:52:05.470588+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3602, "failures": 0, "errors": {}, "time": "2026-11-27T13:53:05.510839+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3605, "failures": 0, "errors": {}, "time": "2026-11-27T13:54:05.548555+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3612, "failures": 0, "errors": {}, "time": "2026-11-27T13:55:05.588106+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3605, "failures": 0, "errors": {}, "time": "2026-11-27T13:56:05.624140+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3588, "failures": 0, "errors": {}, "time": "2026-11-27T13:57:05.662218+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3578, "failures": 1, "errors": {"OSError": 1}, "time": "2026-11-27T13:58:05.697482+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3616, "failures": 0, "errors": {}, "time": "2026-11-27T13:59:05.734137+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3605, "failures": 0, "errors": {}, "time": "2026-11-27T14:00:05.770546+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3598, "failures": 0, "errors": {}, "time": "2026-11-27T14:01:05.813004+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3594, "failures": 0, "errors": {}, "time": "2026-11-27T14:02:05.853930+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3601, "failures": 0, "errors": {}, "time": "2026-11-27T14:03:05.895435+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3622, "failures": 0, "errors": {}, "time": "2026-11-27T14:04:05.932492+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3615, "failures": 0, "errors": {}, "time": "2026-11-27T14:05:05.966227+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3597, "failures": 0, "errors": {}, "time": "2026-11-27T14:06:06.004958+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3567, "failures": 22, "errors": {"ConnectionRefusedError": 18, "OSError": 4}, "time": "2026-11-27T14:07:06.043709+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3598, "failures": 0, "errors": {}, "time": "2026-11-27T14:08:06.081483+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3603, "failures": 0, "errors": {}, "time": "2026-11-27T14:09:06.117143+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3598, "failures": 0, "errors": {}, "time": "2026-11-27T14:10:06.153083+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3609, "failures": 0, "errors": {}, "time": "2026-11-27T14:11:06.190754+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3605, "failures": 0, "errors": {}, "time": "2026-11-27T14:12:06.230772+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3596, "failures": 0, "errors": {}, "time": "2026-11-27T14:13:06.270065+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3614, "failures": 0, "errors": {}, "time": "2026-11-27T14:14:06.307293+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3603, "failures": 0, "errors": {}, "time": "2026-11-27T14:15:06.344886+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3607, "failures": 0, "errors": {}, "time": "2026-11-27T14:16:06.380708+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3595, "failures": 0, "errors": {}, "time": "2026-11-27T14:17:06.417862+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3607, "failures": 0, "errors": {}, "time": "2026-11-27T14:18:06.456776+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3599, "failures": 0, "errors": {}, "time": "2026-11-27T14:19:06.515496+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3604, "failures": 0, "errors": {}, "time": "2026-11-27T14:20:06.553235+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3610, "failures": 0, "errors": {}, "time": "2026-11-27T14:21:06.589583+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3607, "failures": 0, "errors": {}, "time": "2026-11-27T14:22:06.630514+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3607, "failures": 0, "errors": {}, "time": "2026-11-27T14:23:06.667509+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3602, "failures": 0, "errors": {}, "time": "2026-11-27T14:24:06.704162+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3614, "failures": 0, "errors": {}, "time": "2026-11-27T14:25:06.747991+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3608, "failures": 0, "errors": {}, "time": "2026-11-27T14:26:06.780791+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3607, "failures": 4, "errors": {"ConnectionRefusedError": 2, "ConnectionResetError": 2}, "time": "2026-11-27T14:27:06.823367+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3602, "failures": 27, "errors": {"ConnectionRefusedError": 18, "RemoteDisconnected": 7, "ConnectionResetError": 2}, "time": "2026-11-27T14:28:06.857171+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3590, "failures": 86, "errors": {"ConnectionRefusedError": 41, "RemoteDisconnected": 35, "ConnectionResetError": 9}, "time": "2026-11-27T14:29:06.899078+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 2658, "failures": 139, "errors": {"ConnectionRefusedError": 87, "RemoteDisconnected": 43, "ConnectionResetError": 8}, "time": "2026-11-27T14:30:06.937819+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 0, "failures": 0, "errors": {}, "time": "2026-11-27T14:31:07.001886+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 60, "failures": 60, "errors": {"ConnectTimeoutError": 60}, "time": "2026-11-27T14:32:07.066426+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 0, "failures": 0, "errors": {}, "time": "2026-11-27T14:33:07.131133+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 0, "failures": 0, "errors": {}, "time": "2026-11-27T14:34:07.194749+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 60, "failures": 60, "errors": {"ConnectTimeoutError": 60}, "time": "2026-11-27T14:35:07.256455+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 0, "failures": 0, "errors": {}, "time": "2026-11-27T14:36:07.320912+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 60, "failures": 60, "errors": {"ConnectTimeoutError": 60}, "time": "2026-11-27T14:37:07.388630+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 0, "failures": 0, "errors": {}, "time": "2026-11-27T14:38:07.453529+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 1055, "failures": 60, "errors": {"ConnectTimeoutError": 60}, "time": "2026-11-27T14:39:07.511436+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3608, "failures": 0, "errors": {}, "time": "2026-11-27T14:40:07.547698+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3603, "failures": 0, "errors": {}, "time": "2026-11-27T14:41:07.588577+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3588, "failures": 0, "errors": {}, "time": "2026-11-27T14:42:07.626569+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3429, "failures": 8, "errors": {"ConnectionRefusedError": 7, "OSError": 1}, "time": "2026-11-27T14:43:07.662921+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3530, "failures": 8, "errors": {"OSError": 3, "ConnectionRefusedError": 3, "RemoteDisconnected": 2}, "time": "2026-11-27T14:44:07.702463+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3447, "failures": 4, "errors": {"ConnectionRefusedError": 4}, "time": "2026-11-27T14:45:07.742310+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3558, "failures": 3, "errors": {"OSError": 3}, "time": "2026-11-27T14:46:07.782561+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3610, "failures": 0, "errors": {}, "time": "2026-11-27T14:47:07.823144+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3591, "failures": 0, "errors": {}, "time": "2026-11-27T14:48:07.863954+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3593, "failures": 0, "errors": {}, "time": "2026-11-27T14:49:07.897089+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3613, "failures": 0, "errors": {}, "time": "2026-11-27T14:50:07.931606+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3618, "failures": 0, "errors": {}, "time": "2026-11-27T14:51:07.968965+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3602, "failures": 0, "errors": {}, "time": "2026-11-27T14:52:08.008198+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3087, "failures": 13, "errors": {"ConnectionRefusedError": 13}, "time": "2026-11-27T14:53:08.046677+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3409, "failures": 10, "errors": {"OSError": 10}, "time": "2026-11-27T14:54:08.085839+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3599, "failures": 0, "errors": {}, "time": "2026-11-27T14:55:08.124514+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3501, "failures": 14, "errors": {"ConnectionRefusedError": 8, "ConnectionResetError": 3, "OSError": 3}, "time": "2026-11-27T14:56:08.166204+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3610, "failures": 0, "errors": {}, "time": "2026-11-27T14:57:08.202982+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 2934, "failures": 70, "errors": {"ConnectionRefusedError": 70}, "time": "2026-11-27T14:58:08.244772+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 635, "failures": 0, "errors": {}, "time": "2026-11-27T14:59:08.285398+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 788, "failures": 21, "errors": {"ConnectTimeoutError": 21}, "time": "2026-11-27T15:00:08.331312+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3390, "failures": 29, "errors": {"ConnectTimeoutError": 29}, "time": "2026-11-27T15:01:08.368496+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3591, "failures": 0, "errors": {}, "time": "2026-11-27T15:02:08.404572+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3596, "failures": 0, "errors": {}, "time": "2026-11-27T15:03:08.440835+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3586, "failures": 0, "errors": {}, "time": "2026-11-27T15:04:08.481026+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3584, "failures": 0, "errors": {}, "time": "2026-11-27T15:05:08.512793+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3598, "failures": 0, "errors": {}, "time": "2026-11-27T15:06:08.554830+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3601, "failures": 0, "errors": {}, "time": "2026-11-27T15:07:08.592832+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3529, "failures": 3, "errors": {"ConnectionRefusedError": 2, "ConnectionResetError": 1}, "time": "2026-11-27T15:08:08.627467+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3560, "failures": 3, "errors": {"OSError": 3}, "time": "2026-11-27T15:09:08.664759+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3602, "failures": 0, "errors": {}, "time": "2026-11-27T15:10:08.701331+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3602, "failures": 18, "errors": {"ConnectionRefusedError": 17, "ConnectionResetError": 1}, "time": "2026-11-27T15:11:08.738167+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3601, "failures": 0, "errors": {}, "time": "2026-11-27T15:12:08.776262+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3593, "failures": 0, "errors": {}, "time": "2026-11-27T15:13:08.815277+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 1323, "failures": 146, "errors": {"ConnectionRefusedError": 146}, "time": "2026-11-27T15:14:08.862623+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 239, "failures": 0, "errors": {}, "time": "2026-11-27T15:15:08.912725+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 1660, "failures": 56, "errors": {"ConnectTimeoutError": 56}, "time": "2026-11-27T15:16:08.956942+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3161, "failures": 0, "errors": {}, "time": "2026-11-27T15:17:08.999671+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3178, "failures": 0, "errors": {}, "time": "2026-11-27T15:18:09.039137+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3314, "failures": 0, "errors": {}, "time": "2026-11-27T15:19:09.074611+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3640, "failures": 0, "errors": {}, "time": "2026-11-27T15:20:09.111855+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3605, "failures": 0, "errors": {}, "time": "2026-11-27T15:21:09.144347+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3605, "failures": 0, "errors": {}, "time": "2026-11-27T15:22:09.181931+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3600, "failures": 0, "errors": {}, "time": "2026-11-27T15:23:09.222120+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3299, "failures": 13, "errors": {"ConnectionRefusedError": 12, "ConnectionResetError": 1}, "time": "2026-11-27T15:24:09.260556+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3481, "failures": 6, "errors": {"OSError": 6}, "time": "2026-11-27T15:25:09.294852+00:00"}
+{"event": "traffic", "seconds": 60, "requests": 3607, "failures": 0, "errors": {}, "time": "2026-11-27T15:26:09.333608+00:00"}

@@ -5,6 +5,10 @@ Measured unless the title says SIMULATION. Each PNG has a CSV with the plotted n
 | figure | source |
 |---|---|
 | `pilot1.png` / `pilot1.csv` | Pilot1 (1 repeat): measured hour D |
+| `validation_val1.png` / `validation_val1.csv` | Validation run val1: D + 20-min tail (measured) |
+| `final_methods.png` / `final_methods.csv` | Final runs: mean +- sd (n <= 3 per method), D + tail (measured) |
+| `final_paired.png` / `final_paired.csv` | Final runs: method - HPA+ASG per repeat (same trace), mean with 95 % bootstrap CI |
+| `final_faults.png` / `final_faults.csv` | Final runs: fault recovery, Ours vs plain Kubernetes (hatched = not recovered within 600 s) |
 | `stats_test_pilot1_valtest_methods.png` / `stats_test_pilot1_valtest_methods.csv` | TEST of the statistics on pilot1 + valtest (not final results): mean +- sd (n <= 2 per method), D (measured) |
 | `stats_test_pilot1_valtest_paired.png` / `stats_test_pilot1_valtest_paired.csv` | TEST of the statistics on pilot1 + valtest (not final results): method - HPA+ASG per repeat (same trace), mean with 95 % bootstrap CI |
 | `capacity.png` / `capacity.csv` | Measured capacity (capacity.csv) |
@@ -13,8 +17,3 @@ Measured unless the title says SIMULATION. Each PNG has a CSV with the plotted n
 | `forecasters.png` / `forecasters.csv` | Forecaster comparison (test set) |
 | `fault_detection.png` / `fault_detection.csv` | Fault detection (live 11-15 + plan b) |
 | `explanations.png` / `explanations.csv` | Explanation quality (deployed a9e94d1 vs retrieval fix) |
-
-Not produced (input missing):
-
-- validation_val1: experiments/results/pilot_val1/pilot_report.json not yet collected
-- final_methods / final_paired / final_faults: no experiments/results/pilot_final*/final_stats.json yet (final runs on 11-27)

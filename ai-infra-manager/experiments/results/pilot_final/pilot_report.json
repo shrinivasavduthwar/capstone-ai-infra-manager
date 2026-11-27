@@ -1,0 +1,383 @@
+{
+ "price_worker_usd_per_hour": 0.0923,
+ "methods": {
+  "a@r1": {
+   "samples": 240,
+   "from": "2026-11-26T21:38:03.896810+00:00",
+   "to": "2026-11-26T22:37:47.000180+00:00",
+   "sla_violation_s": 0,
+   "p95_median_ms": 124.7,
+   "p95_max_ms": 229.7,
+   "served_rps_mean": 134.7,
+   "errors_5xx_mean": 0.0,
+   "web_worker_hours": 0.696,
+   "web_worker_usd": 0.0642,
+   "first_web_worker_sample": "2026-11-26T21:56:17.000130+00:00",
+   "actions": {
+    "pod_changes": 7,
+    "pods_max": 10,
+    "pods_min": 3,
+    "worker_changes": 1,
+    "threshold_scale_events": 7
+   },
+   "D_tail": {
+    "samples": 320,
+    "from": "2026-11-26T21:38:03.896810+00:00",
+    "to": "2026-11-26T22:57:47.000118+00:00",
+    "sla_violation_s": 0,
+    "p95_median_ms": 121.0,
+    "p95_max_ms": 229.7,
+    "served_rps_mean": 113.6,
+    "errors_5xx_mean": 0.0,
+    "web_worker_hours": 1.029,
+    "web_worker_usd": 0.095,
+    "first_web_worker_sample": "2026-11-26T21:56:17.000130+00:00",
+    "actions": {
+     "pod_changes": 9,
+     "pods_max": 10,
+     "pods_min": 3,
+     "worker_changes": 1,
+     "threshold_scale_events": 9
+    }
+   },
+   "agent_actions": {}
+  },
+  "b@r1": {
+   "samples": 240,
+   "from": "2026-11-26T23:03:03.475560+00:00",
+   "to": "2026-11-27T00:02:47.000104+00:00",
+   "sla_violation_s": 0,
+   "p95_median_ms": 126.0,
+   "p95_max_ms": 226.5,
+   "served_rps_mean": 134.6,
+   "errors_5xx_mean": 0.0,
+   "web_worker_hours": 0.696,
+   "web_worker_usd": 0.0642,
+   "first_web_worker_sample": "2026-11-26T23:21:17.000799+00:00",
+   "actions": {
+    "pod_changes": 9,
+    "pods_max": 10,
+    "pods_min": 3,
+    "worker_changes": 1,
+    "threshold_scale_events": 0
+   },
+   "D_tail": {
+    "samples": 320,
+    "from": "2026-11-26T23:03:03.475560+00:00",
+    "to": "2026-11-27T00:22:47.000115+00:00",
+    "sla_violation_s": 0,
+    "p95_median_ms": 122.8,
+    "p95_max_ms": 226.5,
+    "served_rps_mean": 113.5,
+    "errors_5xx_mean": 0.0,
+    "web_worker_hours": 1.029,
+    "web_worker_usd": 0.095,
+    "first_web_worker_sample": "2026-11-26T23:21:17.000799+00:00",
+    "actions": {
+     "pod_changes": 19,
+     "pods_max": 10,
+     "pods_min": 3,
+     "worker_changes": 1,
+     "threshold_scale_events": 0
+    }
+   },
+   "agent_actions": {}
+  },
+  "c1b@r1": {
+   "samples": 240,
+   "from": "2026-11-27T01:28:04.309499+00:00",
+   "to": "2026-11-27T02:27:47.000163+00:00",
+   "sla_violation_s": 0,
+   "p95_median_ms": 126.2,
+   "p95_max_ms": 219.8,
+   "served_rps_mean": 134.7,
+   "errors_5xx_mean": 0.0,
+   "web_worker_hours": 0.692,
+   "web_worker_usd": 0.0638,
+   "first_web_worker_sample": "2026-11-27T01:46:32.002608+00:00",
+   "actions": {
+    "pod_changes": 2,
+    "pods_max": 10,
+    "pods_min": 3,
+    "worker_changes": 2,
+    "threshold_scale_events": 0
+   },
+   "D_tail": {
+    "samples": 320,
+    "from": "2026-11-27T01:28:04.309499+00:00",
+    "to": "2026-11-27T02:47:47.000144+00:00",
+    "sla_violation_s": 0,
+    "p95_median_ms": 124.3,
+    "p95_max_ms": 222.5,
+    "served_rps_mean": 113.4,
+    "errors_5xx_mean": 0.0,
+    "web_worker_hours": 0.733,
+    "web_worker_usd": 0.0677,
+    "first_web_worker_sample": "2026-11-27T01:46:32.002608+00:00",
+    "actions": {
+     "pod_changes": 4,
+     "pods_max": 10,
+     "pods_min": 3,
+     "worker_changes": 4,
+     "threshold_scale_events": 0
+    }
+   },
+   "agent_actions": {
+    "scale_nodes success": 1,
+    "scale_pods success": 2
+   }
+  },
+  "c1b@r2": {
+   "samples": 240,
+   "from": "2026-11-27T03:53:04.662397+00:00",
+   "to": "2026-11-27T04:52:47.000118+00:00",
+   "sla_violation_s": 0,
+   "p95_median_ms": 124.3,
+   "p95_max_ms": 197.9,
+   "served_rps_mean": 130.3,
+   "errors_5xx_mean": 0.0,
+   "web_worker_hours": 0.679,
+   "web_worker_usd": 0.0627,
+   "first_web_worker_sample": "2026-11-27T04:11:02.009722+00:00",
+   "actions": {
+    "pod_changes": 2,
+    "pods_max": 10,
+    "pods_min": 3,
+    "worker_changes": 3,
+    "threshold_scale_events": 0
+   },
+   "D_tail": {
+    "samples": 320,
+    "from": "2026-11-27T03:53:04.662397+00:00",
+    "to": "2026-11-27T05:12:47.000108+00:00",
+    "sla_violation_s": 0,
+    "p95_median_ms": 122.8,
+    "p95_max_ms": 197.9,
+    "served_rps_mean": 109.4,
+    "errors_5xx_mean": 0.0,
+    "web_worker_hours": 0.688,
+    "web_worker_usd": 0.0635,
+    "first_web_worker_sample": "2026-11-27T04:11:02.009722+00:00",
+    "actions": {
+     "pod_changes": 3,
+     "pods_max": 10,
+     "pods_min": 3,
+     "worker_changes": 4,
+     "threshold_scale_events": 0
+    }
+   },
+   "agent_actions": {
+    "scale_nodes success": 2,
+    "scale_pods success": 2
+   }
+  },
+  "b@r2": {
+   "samples": 240,
+   "from": "2026-11-27T05:18:03.571367+00:00",
+   "to": "2026-11-27T06:17:47.000120+00:00",
+   "sla_violation_s": 0,
+   "p95_median_ms": 123.8,
+   "p95_max_ms": 218.3,
+   "served_rps_mean": 130.4,
+   "errors_5xx_mean": 0.0,
+   "web_worker_hours": 0.708,
+   "web_worker_usd": 0.0654,
+   "first_web_worker_sample": "2026-11-27T05:35:32.006658+00:00",
+   "actions": {
+    "pod_changes": 7,
+    "pods_max": 10,
+    "pods_min": 3,
+    "worker_changes": 1,
+    "threshold_scale_events": 0
+   },
+   "D_tail": {
+    "samples": 320,
+    "from": "2026-11-27T05:18:03.571367+00:00",
+    "to": "2026-11-27T06:37:47.000101+00:00",
+    "sla_violation_s": 0,
+    "p95_median_ms": 120.9,
+    "p95_max_ms": 218.3,
+    "served_rps_mean": 109.5,
+    "errors_5xx_mean": 0.0,
+    "web_worker_hours": 1.042,
+    "web_worker_usd": 0.0961,
+    "first_web_worker_sample": "2026-11-27T05:35:32.006658+00:00",
+    "actions": {
+     "pod_changes": 15,
+     "pods_max": 10,
+     "pods_min": 3,
+     "worker_changes": 1,
+     "threshold_scale_events": 0
+    }
+   },
+   "agent_actions": {}
+  },
+  "a@r2": {
+   "samples": 240,
+   "from": "2026-11-27T06:43:03.757761+00:00",
+   "to": "2026-11-27T07:42:47.000109+00:00",
+   "sla_violation_s": 0,
+   "p95_median_ms": 124.8,
+   "p95_max_ms": 240.4,
+   "served_rps_mean": 130.4,
+   "errors_5xx_mean": 0.0,
+   "web_worker_hours": 0.708,
+   "web_worker_usd": 0.0654,
+   "first_web_worker_sample": "2026-11-27T07:00:32.000113+00:00",
+   "actions": {
+    "pod_changes": 7,
+    "pods_max": 10,
+    "pods_min": 3,
+    "worker_changes": 1,
+    "threshold_scale_events": 7
+   },
+   "D_tail": {
+    "samples": 320,
+    "from": "2026-11-27T06:43:03.757761+00:00",
+    "to": "2026-11-27T08:02:47.000668+00:00",
+    "sla_violation_s": 0,
+    "p95_median_ms": 122.2,
+    "p95_max_ms": 240.4,
+    "served_rps_mean": 109.6,
+    "errors_5xx_mean": 0.0,
+    "web_worker_hours": 1.042,
+    "web_worker_usd": 0.0961,
+    "first_web_worker_sample": "2026-11-27T07:00:32.000113+00:00",
+    "actions": {
+     "pod_changes": 9,
+     "pods_max": 10,
+     "pods_min": 3,
+     "worker_changes": 1,
+     "threshold_scale_events": 9
+    }
+   },
+   "agent_actions": {}
+  },
+  "b@r3": {
+   "samples": 240,
+   "from": "2026-11-27T08:08:03.999165+00:00",
+   "to": "2026-11-27T09:07:47.000121+00:00",
+   "sla_violation_s": 0,
+   "p95_median_ms": 129.1,
+   "p95_max_ms": 254.4,
+   "served_rps_mean": 151.5,
+   "errors_5xx_mean": 0.0,
+   "web_worker_hours": 0.967,
+   "web_worker_usd": 0.0892,
+   "first_web_worker_sample": "2026-11-27T08:10:02.000118+00:00",
+   "actions": {
+    "pod_changes": 12,
+    "pods_max": 10,
+    "pods_min": 3,
+    "worker_changes": 1,
+    "threshold_scale_events": 0
+   },
+   "D_tail": {
+    "samples": 320,
+    "from": "2026-11-27T08:08:03.999165+00:00",
+    "to": "2026-11-27T09:27:47.000115+00:00",
+    "sla_violation_s": 0,
+    "p95_median_ms": 121.0,
+    "p95_max_ms": 254.4,
+    "served_rps_mean": 126.4,
+    "errors_5xx_mean": 0.0,
+    "web_worker_hours": 1.3,
+    "web_worker_usd": 0.12,
+    "first_web_worker_sample": "2026-11-27T08:10:02.000118+00:00",
+    "actions": {
+     "pod_changes": 21,
+     "pods_max": 10,
+     "pods_min": 3,
+     "worker_changes": 1,
+     "threshold_scale_events": 0
+    }
+   },
+   "agent_actions": {}
+  },
+  "c1b@r3": {
+   "samples": 240,
+   "from": "2026-11-27T10:33:09.645676+00:00",
+   "to": "2026-11-27T11:32:47.000129+00:00",
+   "sla_violation_s": 0,
+   "p95_median_ms": 132.3,
+   "p95_max_ms": 266.0,
+   "served_rps_mean": 151.2,
+   "errors_5xx_mean": 0.0,
+   "web_worker_hours": 0.675,
+   "web_worker_usd": 0.0623,
+   "first_web_worker_sample": "2026-11-27T10:52:32.000110+00:00",
+   "actions": {
+    "pod_changes": 2,
+    "pods_max": 10,
+    "pods_min": 3,
+    "worker_changes": 2,
+    "threshold_scale_events": 0
+   },
+   "D_tail": {
+    "samples": 320,
+    "from": "2026-11-27T10:33:09.645676+00:00",
+    "to": "2026-11-27T11:52:47.000124+00:00",
+    "sla_violation_s": 0,
+    "p95_median_ms": 127.9,
+    "p95_max_ms": 266.0,
+    "served_rps_mean": 126.3,
+    "errors_5xx_mean": 0.0,
+    "web_worker_hours": 1.008,
+    "web_worker_usd": 0.0931,
+    "first_web_worker_sample": "2026-11-27T10:52:32.000110+00:00",
+    "actions": {
+     "pod_changes": 2,
+     "pods_max": 10,
+     "pods_min": 3,
+     "worker_changes": 2,
+     "threshold_scale_events": 0
+    }
+   },
+   "agent_actions": {
+    "scale_nodes success": 1,
+    "scale_pods success": 2
+   }
+  },
+  "a@r3": {
+   "samples": 240,
+   "from": "2026-11-27T11:58:03.865691+00:00",
+   "to": "2026-11-27T12:57:47.000422+00:00",
+   "sla_violation_s": 0,
+   "p95_median_ms": 129.6,
+   "p95_max_ms": 228.6,
+   "served_rps_mean": 151.4,
+   "errors_5xx_mean": 0.0,
+   "web_worker_hours": 0.983,
+   "web_worker_usd": 0.0908,
+   "first_web_worker_sample": "2026-11-27T11:59:02.000125+00:00",
+   "actions": {
+    "pod_changes": 7,
+    "pods_max": 10,
+    "pods_min": 3,
+    "worker_changes": 1,
+    "threshold_scale_events": 7
+   },
+   "D_tail": {
+    "samples": 320,
+    "from": "2026-11-27T11:58:03.865691+00:00",
+    "to": "2026-11-27T13:17:47.000160+00:00",
+    "sla_violation_s": 0,
+    "p95_median_ms": 121.9,
+    "p95_max_ms": 228.6,
+    "served_rps_mean": 126.4,
+    "errors_5xx_mean": 0.0,
+    "web_worker_hours": 1.317,
+    "web_worker_usd": 0.1215,
+    "first_web_worker_sample": "2026-11-27T11:59:02.000125+00:00",
+    "actions": {
+     "pod_changes": 9,
+     "pods_max": 10,
+     "pods_min": 3,
+     "worker_changes": 1,
+     "threshold_scale_events": 9
+    }
+   },
+   "agent_actions": {}
+  }
+ }
+}
