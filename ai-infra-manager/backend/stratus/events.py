@@ -265,7 +265,10 @@ def agent_reasons(s: dict, reports: dict | None = None) -> dict:
     if st:
         why = []
         for p in cost.get("proposals") or []:
-            why.append(f"proposes {p.get('action')} {p.get('params')}")
+            if isinstance(p, dict):
+                why.append(f"proposes {p.get('action')} {p.get('params')}")
+            elif isinstance(p, (list, tuple)) and p:         # some recorded passes store [action, params, ...]
+                why.append(f"proposes {p[0]} {p[1] if len(p) > 1 else ''}".rstrip())
         f = reports.get("cost") if isinstance(reports.get("cost"), dict) else None
         if f is not None:
             for v in f.get("unattached_volumes") or []:

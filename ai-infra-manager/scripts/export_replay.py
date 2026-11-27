@@ -68,6 +68,43 @@ RUNS = {
                              fault_at="2026-11-17T17:14:08Z",
                              mode_note="autonomous, rules (Day 4)",
                              source="experiments/results/day4_live.md (e) + day4_e.jsonl (loop output)"),
+    # final run (2026-11-26/27, experiments/results/pilot_final): one Ours flash-sale episode + every fault slot
+    "final_c1b_r1_flash_sale": dict(title="Final · Ours (c1b) repeat 1 · worker before the flash sale",
+                                    start="2026-11-27T01:40:00Z", end="2026-11-27T02:10:00Z",
+                                    scenario="final trace r1 (2026-11-17) flash sale ~01:59Z", mode_note="autonomous, hybrid_p1 (frozen c1b)",
+                                    source="experiments/results/pilot_final (c1b@r1 D 01:28:04Z; worker +1 01:46:13Z, action in db_actions.csv)"),
+    "final_brute_force_plain": dict(title="Final fault phase · brute-force logins · plain Kubernetes",
+                   start="2026-11-27T13:25:27Z", end="2026-11-27T13:37:27Z", fault_at="2026-11-27T13:26:27Z",
+                   scenario="fault: brute-force logins", mode_note="plain Kubernetes: no agent decisions",
+                   source="experiments/results/pilot_final (fault slot brute-force/plain, planb_events.jsonl)"),
+    "final_brute_force_ours": dict(title="Final fault phase · brute-force logins · Ours",
+                   start="2026-11-27T13:40:32Z", end="2026-11-27T13:52:32Z", fault_at="2026-11-27T13:41:32Z",
+                   scenario="fault: brute-force logins", mode_note="Ours (c1b), autonomous",
+                   source="experiments/results/pilot_final (fault slot brute-force/ours, planb_events.jsonl)"),
+    "final_broken_deploy_ours": dict(title="Final fault phase · broken deploy · Ours",
+                   start="2026-11-27T13:55:41Z", end="2026-11-27T14:07:41Z", fault_at="2026-11-27T13:56:41Z",
+                   scenario="fault: broken deploy", mode_note="Ours (c1b), autonomous",
+                   source="experiments/results/pilot_final (fault slot broken-deploy/ours, planb_events.jsonl)"),
+    "final_broken_deploy_plain": dict(title="Final fault phase · broken deploy · plain Kubernetes",
+                   start="2026-11-27T14:10:46Z", end="2026-11-27T14:22:46Z", fault_at="2026-11-27T14:11:46Z",
+                   scenario="fault: broken deploy", mode_note="plain Kubernetes: no agent decisions",
+                   source="experiments/results/pilot_final (fault slot broken-deploy/plain, planb_events.jsonl)"),
+    "final_memory_leak_plain": dict(title="Final fault phase · memory leak · plain Kubernetes",
+                   start="2026-11-27T14:25:55Z", end="2026-11-27T14:37:55Z", fault_at="2026-11-27T14:26:55Z",
+                   scenario="fault: memory leak", mode_note="plain Kubernetes: no agent decisions",
+                   source="experiments/results/pilot_final (fault slot memory-leak/plain, planb_events.jsonl)"),
+    "final_memory_leak_ours": dict(title="Final fault phase · memory leak · Ours",
+                   start="2026-11-27T14:41:12Z", end="2026-11-27T14:53:12Z", fault_at="2026-11-27T14:42:12Z",
+                   scenario="fault: memory leak", mode_note="Ours (c1b), autonomous",
+                   source="experiments/results/pilot_final (fault slot memory-leak/ours, planb_events.jsonl)"),
+    "final_stop_node_ours": dict(title="Final fault phase · machine stopped · Ours",
+                   start="2026-11-27T14:56:32Z", end="2026-11-27T15:08:32Z", fault_at="2026-11-27T14:57:32Z",
+                   scenario="fault: machine stopped", mode_note="Ours (c1b), autonomous",
+                   source="experiments/results/pilot_final (fault slot stop-node/ours, planb_events.jsonl)"),
+    "final_stop_node_plain": dict(title="Final fault phase · machine stopped · plain Kubernetes",
+                   start="2026-11-27T15:12:09Z", end="2026-11-27T15:24:09Z", fault_at="2026-11-27T15:13:09Z",
+                   scenario="fault: machine stopped", mode_note="plain Kubernetes: no agent decisions",
+                   source="experiments/results/pilot_final (fault slot stop-node/plain, planb_events.jsonl)"),
 }
 
 
@@ -158,6 +195,9 @@ def main(argv):
             print(f"{n:24} passes {m['passes']:4}  decisions {m['decisions']:3}  events {m['events']:6}  traffic: {m['traffic']}")
         except Exception as e:
             print(f"{n:24} FAILED: {type(e).__name__}: {str(e)[:200]}")
+            if os.environ.get("REPLAY_TRACEBACK"):
+                import traceback
+                traceback.print_exc()
 
 
 if __name__ == "__main__":
