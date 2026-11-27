@@ -55,3 +55,20 @@ def test_older_runs_are_pilot1_and_val1():
     runs = {r["run"]: r for r in br.older_runs()}
     assert set(runs) == {"pilot1", "val1"}
     assert runs["val1"]["methods"] == ["b", "c0", "c1", "c1b"] and "D_tail" in runs["val1"]["windows"]
+
+
+def test_final_faults_come_from_the_stats_file_and_mark_not_recovered():
+    ff = br.final_faults()
+    if ff is None:
+        pytest.skip("no final_stats.json")
+    s = json.loads((ROOT / "experiments/results/pilot_final/final_stats.json").read_text())["faults"]
+    assert {f["fault"] for f in ff["faults"]} == {"brute-force", "broken-deploy", "memory-leak", "stop-node"}
+    for f in ff["faults"]:
+        for c in ("ours", "plain"):
+            r = s[f"pilot_final:{f['fault']}/{c}"]
+            assert f[c]["ttr_s"] == r.get("ttr_s") and f[c]["sla_s_10min"] == r["sla_s_10min"]
+            assert f[c]["recovered"] == (r["status"] == "recovered")
+            assert f[c]["replay"] == f"final_{f['fault'].replace('-', '_')}_{c}"
+            if not f[c]["recovered"]:
+                assert f[c]["ttr_s"] is None
+        assert all(a["action"] != "scale_pods" for a in f["ours"]["actions"])

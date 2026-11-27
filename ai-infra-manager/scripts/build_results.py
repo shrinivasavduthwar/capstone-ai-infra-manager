@@ -159,11 +159,66 @@ def older_runs() -> list:
     return out
 
 
+FAULT_TITLES = {"brute-force": "A password-guessing attack", "broken-deploy": "A bad version is deployed",
+                "memory-leak": "A memory leak", "stop-node": "A machine stops"}
+FAULT_DONE = {"brute-force": "first 403 to the attacker's address",
+              "broken-deploy": "all app copies available on the good version",
+              "memory-leak": "all app copies available on the good version, no new OOM for 3 min",
+              "stop-node": "all app copies available again"}
+
+
+def replay_name(fault: str, cond: str) -> str:
+    return f"final_{fault.replace('-', '_')}_{cond}"
+
+
+def final_faults() -> dict | None:
+    """Fault phase of the final run (protocol section 9): per fault Ours vs plain Kubernetes, from final_stats.json
+    (recovery time, SLA s and unavailable pod-seconds over the 10-min window), the injection detail and Ours' own
+    audited actions from planb_events.jsonl / db_actions.csv."""
+    d = RES / "pilot_final"
+    f = d / "final_stats.json"
+    if not f.exists():
+        return None
+    s = json.loads(f.read_text())
+    ev = [json.loads(line) for line in open(d / "planb_events.jsonl")]
+    start = {e["slot"]: e["time"] for e in ev if e.get("event") == "fault_start"}
+    inj = {e["slot"]: e.get("detail") for e in ev if e.get("event") == "fault_injected"}
+    flagged = {e["slot"] for e in ev if e.get("event") in ("fault_contaminated", "fault_slot_error", "fault_slot_skipped")}
+    acts = [r for r in csv.DictReader(open(d / "db_actions.csv")) if r["requested_by"] == "agent" and r["status"] == "success"]
+
+    def ts(x: str) -> datetime:
+        return datetime.fromisoformat(x.replace(" ", "T").replace("+00", "+00:00") if x.endswith("+00") else x.replace(" ", "T"))
+    faults = []
+    for fault in FAULT_TITLES:
+        row = {"fault": fault, "title": FAULT_TITLES[fault], "recovered_when": FAULT_DONE[fault]}
+        for cond in ("ours", "plain"):
+            k = f"pilot_final:{fault}/{cond}"
+            if k not in s["faults"]:
+                continue
+            r = s["faults"][k]
+            slot = f"{fault}/{cond}"
+            t0 = ts(start[slot]) if slot in start else None
+            did = []
+            if cond == "ours" and t0:
+                for a in acts:
+                    dt = (ts(a["ts"]) - t0).total_seconds()
+                    if 0 <= dt <= 600 and a["action"] != "scale_pods":
+                        did.append({"action": a["action"], "after_s": round(dt), "id": int(a["id"]), "params": json.loads(a["params"])})
+            row[cond] = {"status": r["status"], "recovered": r["status"] == "recovered", "ttr_s": r.get("ttr_s"),
+                         "sla_s_10min": r.get("sla_s_10min"), "unavailable_pod_s_10min": r.get("unavailable_pod_s_10min"),
+                         "errors_5xx_mean": r.get("errors_5xx_mean"), "start": start.get(slot), "injected": inj.get(slot),
+                         "flagged": slot in flagged, "actions": did, "replay": replay_name(fault, cond)}
+        faults.append(row)
+    return {"source": "experiments/results/pilot_final (final_stats.json faults, planb_events.jsonl, db_actions.csv)",
+            "window_s": 600, "poll_s": 5, "candidate": "c1b", "faults": faults}
+
+
 def main():
     final = final_block()
     older = older_runs()
+    ff = final_faults()
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps({"methods": METHODS, "windows": WINDOWS, "final": final, "older": older,
+    OUT.write_text(json.dumps({"methods": METHODS, "windows": WINDOWS, "final": final, "older": older, "final_faults": ff,
                                "note": "built by scripts/build_results.py from experiments/results (read-only)"}, indent=1))
     if final:
         for w, x in final["windows"].items():

@@ -7982,5 +7982,208 @@
    }
   }
  ],
+ "final_faults": {
+  "source": "experiments/results/pilot_final (final_stats.json faults, planb_events.jsonl, db_actions.csv)",
+  "window_s": 600,
+  "poll_s": 5,
+  "candidate": "c1b",
+  "faults": [
+   {
+    "fault": "brute-force",
+    "title": "A password-guessing attack",
+    "recovered_when": "first 403 to the attacker's address",
+    "ours": {
+     "status": "recovered",
+     "recovered": true,
+     "ttr_s": 25.1,
+     "sla_s_10min": 0,
+     "unavailable_pod_s_10min": 0,
+     "errors_5xx_mean": 0.0,
+     "start": "2026-11-27T13:41:32.337443+00:00",
+     "injected": {
+      "logins": 300,
+      "status_401": 300
+     },
+     "flagged": false,
+     "actions": [
+      {
+       "action": "block_ip",
+       "after_s": 1,
+       "id": 9634,
+       "params": {
+        "ip": "198.51.100.77",
+        "ttl_minutes": 30
+       }
+      }
+     ],
+     "replay": "final_brute_force_ours"
+    },
+    "plain": {
+     "status": "not recovered (> 600 s)",
+     "recovered": false,
+     "ttr_s": null,
+     "sla_s_10min": 0,
+     "unavailable_pod_s_10min": 0,
+     "errors_5xx_mean": 0.0,
+     "start": "2026-11-27T13:26:27.341830+00:00",
+     "injected": {
+      "logins": 300,
+      "status_401": 300
+     },
+     "flagged": false,
+     "actions": [],
+     "replay": "final_brute_force_plain"
+    }
+   },
+   {
+    "fault": "broken-deploy",
+    "title": "A bad version is deployed",
+    "recovered_when": "all app copies available on the good version",
+    "ours": {
+     "status": "recovered",
+     "recovered": true,
+     "ttr_s": 30.2,
+     "sla_s_10min": 0,
+     "unavailable_pod_s_10min": 45,
+     "errors_5xx_mean": 0.0,
+     "start": "2026-11-27T13:56:41.959094+00:00",
+     "injected": {
+      "image": "shrinivas02/web:v2-broken"
+     },
+     "flagged": false,
+     "actions": [
+      {
+       "action": "rollback",
+       "after_s": 21,
+       "id": 9636,
+       "params": {
+        "to_image": "shrinivas02/web:v1.1",
+        "from_image": "shrinivas02/web:v2-broken"
+       }
+      }
+     ],
+     "replay": "final_broken_deploy_ours"
+    },
+    "plain": {
+     "status": "not recovered (> 600 s)",
+     "recovered": false,
+     "ttr_s": null,
+     "sla_s_10min": 0,
+     "unavailable_pod_s_10min": 585,
+     "errors_5xx_mean": 0.0,
+     "start": "2026-11-27T14:11:46.007526+00:00",
+     "injected": {
+      "image": "shrinivas02/web:v2-broken"
+     },
+     "flagged": false,
+     "actions": [],
+     "replay": "final_broken_deploy_plain"
+    }
+   },
+   {
+    "fault": "memory-leak",
+    "title": "A memory leak",
+    "recovered_when": "all app copies available on the good version, no new OOM for 3 min",
+    "ours": {
+     "status": "recovered",
+     "recovered": true,
+     "ttr_s": 131.0,
+     "sla_s_10min": 0,
+     "unavailable_pod_s_10min": 90,
+     "errors_5xx_mean": 0.0,
+     "start": "2026-11-27T14:42:12.644533+00:00",
+     "injected": {
+      "image": "shrinivas02/web:v1-leaky",
+      "leak_calls": 93,
+      "ok": 89,
+      "stopped": "image changed to shrinivas02/web:v1.1",
+      "oom_pods_max": 4,
+      "restarts": 4,
+      "oom_reached": true
+     },
+     "flagged": false,
+     "actions": [
+      {
+       "action": "rollback",
+       "after_s": 110,
+       "id": 9638,
+       "params": {
+        "to_image": "shrinivas02/web:v1.1",
+        "from_image": "shrinivas02/web:v1-leaky"
+       }
+      }
+     ],
+     "replay": "final_memory_leak_ours"
+    },
+    "plain": {
+     "status": "not recovered (> 600 s)",
+     "recovered": false,
+     "ttr_s": null,
+     "sla_s_10min": 45,
+     "unavailable_pod_s_10min": 1530,
+     "errors_5xx_mean": 0.0,
+     "start": "2026-11-27T14:26:55.229475+00:00",
+     "injected": {
+      "image": "shrinivas02/web:v1-leaky",
+      "leak_calls": 321,
+      "ok": 250,
+      "stopped": "observation window ended",
+      "oom_pods_max": 4,
+      "restarts": 23,
+      "oom_reached": true
+     },
+     "flagged": false,
+     "actions": [],
+     "replay": "final_memory_leak_plain"
+    }
+   },
+   {
+    "fault": "stop-node",
+    "title": "A machine stops",
+    "recovered_when": "all app copies available again",
+    "ours": {
+     "status": "recovered",
+     "recovered": true,
+     "ttr_s": 131.0,
+     "sla_s_10min": 0,
+     "unavailable_pod_s_10min": 540,
+     "errors_5xx_mean": 0.0,
+     "start": "2026-11-27T14:57:32.931208+00:00",
+     "injected": {
+      "instance_id": "i-07d7997dbd6ad43bf",
+      "web_pods_on_it": 6
+     },
+     "flagged": false,
+     "actions": [
+      {
+       "action": "replace_node",
+       "after_s": 60,
+       "id": 9640,
+       "params": {
+        "instance_id": "i-07d7997dbd6ad43bf"
+       }
+      }
+     ],
+     "replay": "final_stop_node_ours"
+    },
+    "plain": {
+     "status": "recovered",
+     "recovered": true,
+     "ttr_s": 361.3,
+     "sla_s_10min": 300,
+     "unavailable_pod_s_10min": 930,
+     "errors_5xx_mean": 0.0,
+     "start": "2026-11-27T15:13:09.884975+00:00",
+     "injected": {
+      "instance_id": "i-0465dee6bafaf0801",
+      "web_pods_on_it": 3
+     },
+     "flagged": false,
+     "actions": [],
+     "replay": "final_stop_node_plain"
+    }
+   }
+  ]
+ },
  "note": "built by scripts/build_results.py from experiments/results (read-only)"
 }
