@@ -236,8 +236,10 @@ function OlderView({ o, win, setWin }: { o: Older; win: Win; setWin: (w: Win) =>
 
 export default function Results() {
   const options = [...(R.final ? [{ value: "final", label: "Final runs (3 repeats)" }] : []), ...R.older.map((o) => ({ value: o.run, label: `${o.badge} · ${o.run}` }))];
-  const [sel, setSel] = useState(options[0]?.value ?? "");
-  const [win, setWin] = useState<Win>("D_tail");
+  // deep links: /results?show=val1&win=D (defaults: the final runs, D + tail)
+  const q = new URLSearchParams(location.search);
+  const [sel, setSel] = useState(options.some((o) => o.value === q.get("show")) ? q.get("show")! : (options[0]?.value ?? ""));
+  const [win, setWin] = useState<Win>(q.get("win") === "D" ? "D" : "D_tail");
   const [note, setNote] = useState(false);
   const older = R.older.find((o) => o.run === sel) ?? null;
   if (!options.length) return <EmptyState>No result files were found in experiments/results.</EmptyState>;
