@@ -2,15 +2,17 @@
 
     python scripts/build_results.py          (run before `npm run build`; the Dockerfile build uses the committed JSON)
 
-Inputs: experiments/results/pilot_*/pilot_report.json (+ planb_samples.csv for the per-method timelines). The final
-runs (Nov 26) drop in the same way: any experiments/results/<kind>_<run>/pilot_report.json with methods a/b/c.
-The headline sentence is generated from the numbers by fixed rules (no LLM). Prices: the report's own
-price_worker_usd_per_hour. Only scenarios that exist in the files are listed.
+Main result: the FINAL runs (experiments/results/pilot_final/final_stats.json, written by experiments/final_stats.py:
+3 repeats per method on the reserved days, D and D + 20-min tail, mean / sd / 95 % CI / per-repeat values, paired
+differences vs b = HPA + ASG). Older single runs (selectable): pilot1 (a / b / c) and val1 (b + the Ours candidates
+c0 / c1 / c1b) from their pilot_report.json. Headlines are generated from the numbers by fixed rules (no LLM).
+Prices: the report's own price_worker_usd_per_hour. Nothing here is typed in by hand.
 """
 from __future__ import annotations
 
 import csv
 import json
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,90 +24,152 @@ METHODS = {
           "detail": "every 30 s: CPU / requested > 80 % → +1 pod, < 40 % for 5 min → −1; nodes: AWS ASG target tracking on server CPU 70 %"},
     "b": {"name": "HPA + ASG target tracking", "short": "HPA + ASG", "ours": False,
           "detail": "Kubernetes HPA (CPU 80 % of requests, min 3, max 10) + the same AWS target tracking"},
-    "c": {"name": "Our system (hybrid_p1)", "short": "Ours", "ours": True,
-          "detail": "the in-cluster agent loop, hybrid_p1, seasonal-naive forecaster, autonomous"},
+    "c": {"name": "Our system (hybrid_p1, frozen c1b)", "short": "Ours", "ours": True,
+          "detail": "the in-cluster agent loop, hybrid_p1, seasonal-naive forecaster, autonomous (final: frozen candidate c1b)"},
+    "c0": {"name": "Ours, candidate c0", "short": "Ours c0", "ours": True, "detail": "validation candidate c0"},
+    "c1": {"name": "Ours, candidate c1", "short": "Ours c1", "ours": True, "detail": "validation candidate c1"},
+    "c1b": {"name": "Ours, candidate c1b", "short": "Ours c1b", "ours": True, "detail": "validation candidate c1b"},
 }
-# plain words; the trace is a recorded Wikipedia day compressed to 60 min with the trace builder's flash sale
-# (docs/pilot_protocol.md), replayed after a warm-up day
-SCENARIO = {"pilot": "Recorded daily traffic (with a flash sale) + one injected spike"}
+WINDOWS = {"D": "measured day (60 min)", "D_tail": "measured day + 20-min tail"}
+METRICS = ["sla_violation_s", "p95_median_ms", "p95_max_ms", "web_worker_usd", "web_worker_hours", "pod_changes",
+           "worker_changes"]
+SCENARIO = {"pilot1": "Pilot: recorded daily traffic (with a flash sale) + one injected spike",
+            "val1": "Validation: choosing the final version of Ours (validation days)"}
 
 
-def best_baseline(m: dict) -> str:
-    """Best baseline = least SLA time; ties -> cheaper worker cost. Every Results card compares Ours with it."""
-    base = {k: v for k, v in m.items() if k != "c"}
-    return min(base, key=lambda k: (base[k]["sla_violation_s"], base[k]["web_worker_usd"]))
+def pct(x: float, base: float) -> int | None:
+    return None if not base else round(100 * (x - base) / base)
 
 
-def headline(m: dict, repeats: int) -> str:
-    c = m["c"]
-    bk = best_baseline(m)
-    b = m[bk]
-    if c["sla_violation_s"] == b["sla_violation_s"]:
-        sla = f"matched the best baseline ({METHODS[bk]['short']}) on SLA ({c['sla_violation_s']} s over target)"
-    elif c["sla_violation_s"] < b["sla_violation_s"]:
-        sla = f"spent less time over target than the best baseline ({METHODS[bk]['short']}): {c['sla_violation_s']} s vs {b['sla_violation_s']} s"
+def final_headline(win: dict, paired: dict, wname: str, d_cost_diffs: list) -> str:
+    """Fixed rules on the final numbers. Mentions SLA, cost (with the D-window spread across repeats), pod and node
+    changes, every one compared with b = HPA + ASG."""
+    c, b = win["c"], win["b"]
+    sla_d = list(paired["c-b"]["sla_violation_s"]["values"].values())
+    if all(v == 0 for v in sla_d):
+        sla = (f"Ours matched HPA + ASG on SLA ({c['sla_violation_s']['mean']:g} s over the target on average, the same "
+               f"as the baseline in every repeat)")
+    elif paired["c-b"]["sla_violation_s"]["mean"] < 0:
+        sla = f"Ours spent less time over the target than HPA + ASG ({c['sla_violation_s']['mean']:g} vs {b['sla_violation_s']['mean']:g} s)"
     else:
-        sla = f"spent more time over target than the best baseline ({METHODS[bk]['short']}): {c['sla_violation_s']} s vs {b['sla_violation_s']} s"
-    pc, pb = c["actions"]["pod_changes"], b["actions"]["pod_changes"]
-    if pc <= 0.5 * pb:
-        stab = f"with far fewer pod changes ({pc} vs {pb})"
-    elif pc < pb:
-        stab = f"with fewer pod changes ({pc} vs {pb})"
-    elif pc == pb:
-        stab = f"with the same number of pod changes ({pc})"
-    else:
-        stab = f"with more pod changes ({pc} vs {pb})"
-    pct = round(100 * (c["web_worker_usd"] - b["web_worker_usd"]) / b["web_worker_usd"])
-    cost = ("at about the same worker cost" if pct == 0 else
-            f"at about {abs(pct)}% {'higher' if pct > 0 else 'lower'} worker cost")
-    runs = "one repeat" if repeats == 1 else f"{repeats} repeats"
-    return f"In the pilot ({runs}), our system {sla}, {stab}, {cost}."
+        sla = f"Ours spent more time over the target than HPA + ASG ({c['sla_violation_s']['mean']:g} vs {b['sla_violation_s']['mean']:g} s)"
+    p = pct(c["web_worker_usd"]["mean"], b["web_worker_usd"]["mean"])
+    word = "lower" if p < 0 else "higher" if p > 0 else "the same"
+    cost = (f"at {abs(p)}% {word} worker cost (${c['web_worker_usd']['mean']:.4f} vs ${b['web_worker_usd']['mean']:.4f})"
+            if p else "at the same worker cost")
+    spread = ", ".join(f"{'−' if v < 0 else '+'}${abs(v):.4f}" for v in d_cost_diffs)
+    lo, hi = min(abs(v) for v in d_cost_diffs), max(abs(v) for v in d_cost_diffs)
+    var = (f"; in the measured day alone the saving varied a lot across repeats ({spread})"
+           if hi > 0 and (lo == 0 or hi / lo >= 3) else f"; in the measured day alone: {spread} per repeat")
+    pc, pb = c["pod_changes"]["mean"], b["pod_changes"]["mean"]
+    pods = (f"far fewer pod changes ({pc:.3g} vs {pb:.3g})" if pc <= 0.5 * pb else
+            f"fewer pod changes ({pc:.3g} vs {pb:.3g})" if pc < pb else
+            f"the same pod changes ({pc:.3g})" if pc == pb else f"more pod changes ({pc:.3g} vs {pb:.3g})")
+    nc, nb = c["worker_changes"]["mean"], b["worker_changes"]["mean"]
+    nodes = (f"more node changes ({nc:.3g} vs {nb:.3g})" if nc > nb else
+             f"fewer node changes ({nc:.3g} vs {nb:.3g})" if nc < nb else f"the same node changes ({nc:.3g})")
+    return f"Final runs, 3 repeats ({WINDOWS[wname]}): {sla}, {cost}{var}. It made {pods} but {nodes}."
 
 
-def timelines(d: Path) -> dict:
+def final_block() -> dict | None:
+    f = RES / "pilot_final" / "final_stats.json"
+    if not f.exists():
+        return None
+    s = json.loads(f.read_text())
+    rep = json.loads((RES / "pilot_final" / "pilot_report.json").read_text())
+    pm, pd_ = s["per_method"], s["paired_vs_b"]
+    d_cost = [round(v, 4) for v in pd_["D"]["c-b"]["web_worker_usd"]["values"].values()]
+    windows = {}
+    for w in WINDOWS:
+        per = {m: {k: pm[w][m][k] for k in METRICS} | {"candidates": pm[w][m].get("candidates")} for m in ("a", "b", "c")}
+        paired = {k: {mm: pd_[w][k][mm] for mm in METRICS} for k in ("a-b", "c-b")}
+        windows[w] = {"per_method": per, "paired": paired, "headline": final_headline(per, paired, w, d_cost)}
+    return {"run": "final", "source": "experiments/results/pilot_final/final_stats.json",
+            "badge": "Final runs (3 repeats, reserved days)", "repeats": 3, "excluded": s.get("excluded") or {},
+            "order": [r["entry"] for r in s["rows"] if r["window"] == "D"],
+            "price_worker_usd_per_hour": rep.get("price_worker_usd_per_hour"),
+            "bootstrap": s.get("bootstrap"), "windows": windows}
+
+
+def timelines(d: Path, methods: list) -> dict:
     f = d / "planb_samples.csv"
     if not f.exists():
         return {}
     out: dict[str, list] = {}
     t0: dict[str, str] = {}
-    from datetime import datetime
     for r in csv.DictReader(open(f)):
         m, ph = r.get("method"), r.get("phase")
-        if ph != "D" or m not in METHODS:
+        if ph != "D" or m not in methods:
             continue
         t = datetime.fromisoformat(r["time"])
         t0.setdefault(m, r["time"])
         mins = (t - datetime.fromisoformat(t0[m])).total_seconds() / 60
         p95 = float(r["p95"]) * 1000 if r.get("p95") else None
-        spec = float(r["replicas_spec"]) if r.get("replicas_spec") else None
-        rps = float(r["rps"]) if r.get("rps") else None
-        out.setdefault(m, []).append([round(mins, 2), None if p95 is None else round(p95), spec, None if rps is None else round(rps, 1)])
+        out.setdefault(m, []).append([round(mins, 2), None if p95 is None else round(p95)])
+    return out
+
+
+def single(m: dict, w: str) -> dict:
+    x = m if w == "D" else m.get("D_tail") or {}
+    a = x.get("actions") or {}
+    return {"sla_violation_s": x.get("sla_violation_s"), "p95_median_ms": x.get("p95_median_ms"),
+            "p95_max_ms": x.get("p95_max_ms"), "web_worker_usd": x.get("web_worker_usd"),
+            "web_worker_hours": x.get("web_worker_hours"), "pod_changes": a.get("pod_changes"),
+            "worker_changes": a.get("worker_changes")}
+
+
+def older_headline(name: str, per: dict, w: str) -> str:
+    keys = list(per)
+    ours = [k for k in keys if METHODS[k]["ours"]]
+    sla = {k: per[k]["sla_violation_s"] for k in keys}
+    if name == "val1":
+        cheapest = min(ours, key=lambda k: (per[k]["sla_violation_s"], per[k]["web_worker_usd"]))
+        return (f"Validation run (1 repeat each, {WINDOWS[w]}): time over target {', '.join(f'{METHODS[k]['short']} {sla[k]} s' for k in keys)}; "
+                f"cheapest Ours candidate {cheapest} (${per[cheapest]['web_worker_usd']:.4f} vs HPA + ASG "
+                f"${per['b']['web_worker_usd']:.4f}). The fixed rule (D + tail) chose c1b, which was frozen for the final runs.")
+    c, b = per["c"], per["b"]
+    p = pct(c["web_worker_usd"], b["web_worker_usd"])
+    return (f"Pilot run (1 repeat, {WINDOWS[w]}): Ours {c['sla_violation_s']} s over target vs HPA + ASG {b['sla_violation_s']} s, "
+            f"{c['pod_changes']} vs {b['pod_changes']} pod changes, worker cost {'+' if p > 0 else '−' if p < 0 else ''}{abs(p)}%. "
+            f"An early check of the setup, not the result.")
+
+
+def older_runs() -> list:
+    out = []
+    for name, keys in (("pilot1", ["a", "b", "c"]), ("val1", ["b", "c0", "c1", "c1b"])):
+        d = RES / f"pilot_{name}"
+        f = d / "pilot_report.json"
+        if not f.exists():
+            continue
+        j = json.loads(f.read_text())
+        meth = j["methods"]
+        if not all(k in meth for k in keys):
+            continue
+        windows = {}
+        for w in WINDOWS:
+            per = {k: single(meth[k], w) for k in keys}
+            if any(v["web_worker_usd"] is None for v in per.values()):
+                continue                                    # pilot1 has no D + tail numbers
+            windows[w] = {"per_method": per, "headline": older_headline(name, per, w)}
+        out.append({"run": name, "source": str(f.relative_to(ROOT)).replace("\\", "/"),
+                    "badge": "Pilot run (1 repeat)" if name == "pilot1" else "Validation run (1 repeat)",
+                    "scenario": SCENARIO[name], "methods": keys,
+                    "price_worker_usd_per_hour": j.get("price_worker_usd_per_hour"),
+                    "windows": windows, "timelines": timelines(d, keys)})
     return out
 
 
 def main():
-    runs = []
-    for rep in sorted(RES.glob("*_*/pilot_report.json")):
-        d = rep.parent
-        j = json.loads(rep.read_text())
-        meth = j.get("methods") or {}
-        if not all(k in meth for k in METHODS):
-            continue
-        kind = d.name.split("_", 1)[0]
-        repeats = 1
-        runs.append({
-            "run": d.name.split("_", 1)[1], "kind": kind, "source": str(rep.relative_to(ROOT)).replace("\\", "/"),
-            "badge": f"{kind.capitalize()} run ({repeats} repeat{'s' if repeats > 1 else ''})", "repeats": repeats,
-            "scenario": SCENARIO.get(kind, kind), "price_worker_usd_per_hour": j.get("price_worker_usd_per_hour"),
-            "methods": meth, "best_baseline": best_baseline(meth), "headline": headline(meth, repeats),
-            "timelines": timelines(d),
-            "measured_day_minutes": round(max(m["samples"] for m in meth.values()) * 15 / 60),
-        })
+    final = final_block()
+    older = older_runs()
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps({"methods": METHODS, "runs": runs,
+    OUT.write_text(json.dumps({"methods": METHODS, "windows": WINDOWS, "final": final, "older": older,
                                "note": "built by scripts/build_results.py from experiments/results (read-only)"}, indent=1))
-    for r in runs:
-        print(r["run"], "->", r["headline"])
+    if final:
+        for w, x in final["windows"].items():
+            print("final", w, "->", x["headline"])
+    for r in older:
+        print(r["run"], "->", r["windows"]["D"]["headline"])
 
 
 if __name__ == "__main__":
