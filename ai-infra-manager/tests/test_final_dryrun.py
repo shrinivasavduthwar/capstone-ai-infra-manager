@@ -671,3 +671,69 @@ def test_fault_setup_requests_a_worker_at_once_when_none_is_listed(fc):
     calls.clear()
     fc.K8sCluster(PB(["i-new"]), PL()).ensure_worker(600)
     assert calls == [("wait", 600)]                                       # a joining replacement: wait for it
+
+
+# ---------------- 2026-11-28 driver tidy-up: safe-state removal (final run 15:26:26Z drain 404) ----------------
+
+def planb_stubs(monkeypatch, pb, results, ids=("i-w",)):
+    acts, evs = [], []
+    monkeypatch.setattr(pb, "act", lambda a, prm, by="x": acts.append((a, prm, by)) or results.pop(0))
+    monkeypatch.setattr(pb, "web_worker_ids", lambda: (list(ids), {"asg_instances": list(ids) + ["i-lg"]}))
+    monkeypatch.setattr(pb, "web_settled", lambda t: evs.append(("settled", t)) or True)
+    monkeypatch.setattr(pb, "ev", lambda **e: evs.append(e))
+    monkeypatch.setattr(pb.STOP, "wait", lambda s: False)
+    return acts, evs
+
+
+def test_safe_state_removal_retries_like_the_boundary_and_logs_removed_only_on_success(monkeypatch):
+    p = load(monkeypatch)
+    pb = p.planb
+    acts, evs = planb_stubs(monkeypatch, pb, [R("failed", "NotFoundException: (404) pods web-x not found"), R("success")])
+    assert pb.remove_worker("i-w", "safe_state") is True
+    assert len(acts) == 2 and ("settled", 60) in evs
+    names = [e.get("event") for e in evs if isinstance(e, dict)]
+    assert names == ["worker_remove_retry", "worker_removed"]
+
+
+def test_a_failed_removal_is_never_logged_as_removed(monkeypatch):
+    p = load(monkeypatch)
+    pb = p.planb
+    acts, evs = planb_stubs(monkeypatch, pb, [R("failed")] * 3)
+    assert pb.remove_worker("i-w", "safe_state") is False and len(acts) == 3
+    names = [e.get("event") for e in evs if isinstance(e, dict)]
+    assert "worker_removed" not in names and names[-1] == "worker_remove_failed"
+    acts, evs = planb_stubs(monkeypatch, pb, [])
+    assert pb.remove_worker(None, "setup") is True and acts == []
+    assert [e.get("event") for e in evs if isinstance(e, dict)] == ["worker_remove_skipped"]
+
+
+def test_safe_state_lets_web_settle_before_draining(monkeypatch):
+    p = load(monkeypatch)
+    pb = p.planb
+    order = []
+    acts, evs = planb_stubs(monkeypatch, pb, [R("success")])
+    monkeypatch.setattr(pb, "web_patch", lambda **k: order.append(("web_patch", k.get("replicas"))))
+    monkeypatch.setattr(pb, "web_settled", lambda t: order.append(("settled", t)) or True)
+    real_act = pb.act
+    monkeypatch.setattr(pb, "act", lambda a, prm, by="x": order.append(("act", a)) or real_act(a, prm, by))
+
+    class Apps:
+        def patch_namespaced_deployment_scale(self, *a, **k):
+            return None
+
+    class Core:
+        def list_namespaced_pod(self, *a, **k):
+            return types.SimpleNamespace(items=[])
+    monkeypatch.setattr(pb, "k8s", lambda: types.SimpleNamespace(AppsV1Api=Apps, CoreV1Api=Core))
+    pb.safe_state("finished")
+    assert order.index(("web_patch", 3)) < order.index(("settled", 60)) < order.index(("act", "scale_nodes"))
+    names = [e.get("event") for e in evs if isinstance(e, dict)]
+    assert "worker_removed" in names and "safe_state_error" not in names
+
+
+def test_pilot_boundary_uses_the_shared_removal(monkeypatch):
+    p = load(monkeypatch)
+    seen = {}
+    monkeypatch.setattr(p.planb, "remove_worker", lambda iid, seg, tries=3, **k: seen.update(iid=iid, seg=seg, tries=tries, **k) or True)
+    assert p.remove_worker_retry("i-w", "c1b@r1-boundary") is True
+    assert seen["iid"] == "i-w" and seen["tries"] == 3 and seen["settle"] is p.web_settled and seen["emit"] is p.ev

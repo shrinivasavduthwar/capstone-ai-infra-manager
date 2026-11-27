@@ -300,10 +300,48 @@ def node_add(seg, t0):
     return iid
 
 
-def remove_worker(iid, seg_id):
-    if iid:
-        act("scale_nodes", {"delta": -1, "instance_id": iid}, by="teardown")
-    ev(event="worker_removed", segment=seg_id, instance_id=iid)
+def web_settled(timeout: float) -> bool:
+    """web at its spec: every pod available, none terminating (a drain then never meets a pod deleted mid-eviction)."""
+    def ok():
+        c = k8s()
+        d = c.AppsV1Api().read_namespaced_deployment("web", "demo")
+        pods = c.CoreV1Api().list_namespaced_pod("demo", label_selector="app=web").items
+        return ((d.status.available_replicas or 0) == d.spec.replicas == len(pods)
+                and not any(p.metadata.deletion_timestamp for p in pods))
+    t0 = time.time()
+    r = wait_until(ok, max(5, timeout), every=3)
+    ev(event="web_settled", ok=r, waited_s=round(time.time() - t0, 1))
+    return r
+
+
+def remove_worker(iid, seg_id, tries: int = 3, settle=None, emit=None, pause=None) -> bool:
+    """Audited removal (core.actions, teardown) with up to `tries` attempts; web is let settle between attempts (the
+    val1 boundary and the final run's safe state both met a drain 404: a web pod deleted mid-eviction). An instance
+    no longer in the ASG counts as removed (never a second decrement). `worker_removed` is logged ONLY after a
+    successful removal; a failed attempt is `worker_remove_retry`, the last one `worker_remove_failed`.
+    settle / emit / pause: the pilot driver passes its own (web_settled, ev, STOP.wait)."""
+    settle = settle or web_settled
+    emit = emit or ev
+    pause = pause or (lambda s: STOP.wait(s))
+    if not iid:
+        emit(event="worker_remove_skipped", segment=seg_id, reason="no instance id")
+        return True
+    for k in range(1, tries + 1):
+        ids, st = web_worker_ids()
+        if iid not in st.get("asg_instances", ids):
+            emit(event="worker_removed", segment=seg_id, instance_id=iid, attempt=k, note="not in the ASG any more")
+            return True
+        r = act("scale_nodes", {"delta": -1, "instance_id": iid}, by="teardown")
+        if r.status == "success":
+            emit(event="worker_removed", segment=seg_id, instance_id=iid, attempt=k, action_id=r.action_id)
+            return True
+        emit(event="worker_remove_retry", segment=seg_id, instance_id=iid, attempt=k, status=r.status,
+             message=(r.message or "")[:160])
+        if k < tries:
+            settle(60)
+            pause(10)
+    emit(event="worker_remove_failed", segment=seg_id, instance_id=iid, tries=tries)
+    return False
 
 
 def fault(seg, t0):
@@ -397,6 +435,8 @@ def safe_state(reason):
                 ev(event="safe_state_error", step=dep, error=str(e)[:200])
         web_patch(image="shrinivas02/web:v1.1", replicas=3)
         ids, _ = web_worker_ids()
+        if ids:
+            web_settled(60)                # final run 15:26:26Z: drain 404 on a pod of the 10 -> 3 scale-down
         for iid in ids:
             remove_worker(iid, "safe_state")
     except Exception as e:

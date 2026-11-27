@@ -283,24 +283,8 @@ def web_settled(timeout: float) -> bool:
 
 
 def remove_worker_retry(iid: str, seg_id: str, tries: int = 3) -> bool:
-    """Audited removal (core.actions, teardown) with up to `tries` attempts; between attempts web is let settle. An
-    instance no longer in the ASG counts as removed (never a second decrement)."""
-    for k in range(1, tries + 1):
-        ids, st = planb.web_worker_ids()
-        if iid not in st.get("asg_instances", ids):
-            ev(event="worker_removed", segment=seg_id, instance_id=iid, attempt=k, note="not in the ASG any more")
-            return True
-        r = planb.act("scale_nodes", {"delta": -1, "instance_id": iid}, by="teardown")
-        if r.status == "success":
-            ev(event="worker_removed", segment=seg_id, instance_id=iid, attempt=k)
-            return True
-        ev(event="worker_remove_retry", segment=seg_id, instance_id=iid, attempt=k, status=r.status,
-           message=(r.message or "")[:160])
-        if k < tries:
-            web_settled(60)
-            STOP.wait(10)
-    ev(event="worker_remove_failed", segment=seg_id, instance_id=iid, tries=tries)
-    return False
+    """The shared audited removal with retries (planb.remove_worker), with the driver's own settle / events / stop."""
+    return planb.remove_worker(iid, seg_id, tries, settle=web_settled, emit=ev, pause=STOP.wait)
 
 
 def check_entries(entries):
