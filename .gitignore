@@ -25,3 +25,5 @@ id_ed25519*
 credentials
 .claude/settings.local.json
 ai-infra-manager/wheels/
+# local-only design documents (not published)
+ai-infra-manager/docs/design/
