@@ -46,3 +46,18 @@ time_utc,event,note
 2026-11-21T17:48:30Z,night3_undo,web spread, Locust pin, load-generator taint and label removed
 2026-11-22T18:48:03Z,night3_setup,ASG desired -> 2 (load generator + web worker)
 2026-11-22T18:49:04Z,night3_setup,load generator i-022491c3f6ff26994 (tainted), web worker i-08947eed185884ca1, web spread per node, cycler 0
+2026-11-23T11:16:20Z,night3_undo,web spread, Locust pin, load-generator taint and label removed
+2026-11-25T19:05:16Z,night3_setup,ASG desired -> 2 (load generator + web worker)
+2026-11-25T19:06:13Z,night3_setup,load generator i-0580ca113bc355d6e (tainted), web worker i-0948f586a34331cf5, web spread per node, cycler 0
+2026-11-25T19:53:32Z,night3_setup,ASG desired -> 2 (load generator + web worker)
+2026-11-25T19:54:32Z,night3_setup,load generator i-060a74fde291c1493 (tainted), web worker i-0d866bcd59b99cefb, web spread per node, cycler 0
+2026-11-25T20:35:55Z,night3_setup,ASG desired -> 2 (load generator + web worker)
+2026-11-25T20:36:56Z,night3_setup,load generator i-07c8c29273dc3bda5 (tainted), web worker i-0863f2f962b079e9d, web spread per node, cycler 0
+2026-11-26T16:42:05Z,night3_setup,ASG desired -> 2 (load generator + web worker)
+2026-11-26T16:43:07Z,night3_setup,load generator i-0309c8b1f76f4a938 (tainted), web worker i-0d2a057c6d3728106, web spread per node, cycler 0
+2026-11-26T18:00:53Z,night3_setup,ASG desired -> 2 (load generator + web worker)
+2026-11-26T18:01:53Z,night3_setup,load generator i-059a3888017c31fe9 (tainted), web worker i-0800891b9b300a466, web spread per node, cycler 0
+2026-11-26T20:11:24Z,night3_setup,ASG desired -> 2 (load generator + web worker)
+2026-11-26T20:12:18Z,night3_setup,load generator i-00d1d1803bf5596fd (tainted), web worker i-0e5380a5d9860d96f, web spread per node, cycler 0
+2026-11-26T21:26:01Z,night3_setup,ASG desired -> 2 (load generator + web worker)
+2026-11-26T21:26:57Z,night3_setup,load generator i-09b59c74c76589fa7 (tainted), web worker i-0d7e900c3bf923050, web spread per node, cycler 0

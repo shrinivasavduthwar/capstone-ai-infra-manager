@@ -1,0 +1,89 @@
+{
+ "price_worker_usd_per_hour": 0.0923,
+ "methods": {
+  "b": {
+   "samples": 32,
+   "from": "2026-11-25T19:17:19.273971+00:00",
+   "to": "2026-11-25T19:25:03.000112+00:00",
+   "sla_violation_s": 0,
+   "p95_median_ms": 113.3,
+   "p95_max_ms": 122.9,
+   "served_rps_mean": 24.9,
+   "errors_5xx_mean": 0.0,
+   "web_worker_hours": 0.0,
+   "web_worker_usd": 0.0,
+   "first_web_worker_sample": null,
+   "actions": {
+    "pod_changes": 1,
+    "pods_max": 4,
+    "pods_min": 3,
+    "worker_changes": 0,
+    "threshold_scale_events": 0
+   },
+   "D_tail": {
+    "samples": 40,
+    "from": "2026-11-25T19:17:19.273971+00:00",
+    "to": "2026-11-25T19:27:03.000432+00:00",
+    "sla_violation_s": 0,
+    "p95_median_ms": 114.7,
+    "p95_max_ms": 122.9,
+    "served_rps_mean": 28.1,
+    "errors_5xx_mean": 0.0,
+    "web_worker_hours": 0.0,
+    "web_worker_usd": 0.0,
+    "first_web_worker_sample": null,
+    "actions": {
+     "pod_changes": 3,
+     "pods_max": 6,
+     "pods_min": 3,
+     "worker_changes": 0,
+     "threshold_scale_events": 0
+    }
+   },
+   "agent_actions": {}
+  },
+  "c1b": {
+   "samples": 32,
+   "from": "2026-11-25T19:36:25.936337+00:00",
+   "to": "2026-11-25T19:44:03.000419+00:00",
+   "sla_violation_s": 0,
+   "p95_median_ms": 109.2,
+   "p95_max_ms": 128.5,
+   "served_rps_mean": 23.9,
+   "errors_5xx_mean": 0.0,
+   "web_worker_hours": 0.0,
+   "web_worker_usd": 0.0,
+   "first_web_worker_sample": null,
+   "actions": {
+    "pod_changes": 1,
+    "pods_max": 4,
+    "pods_min": 3,
+    "worker_changes": 1,
+    "threshold_scale_events": 0
+   },
+   "D_tail": {
+    "samples": 40,
+    "from": "2026-11-25T19:36:25.936337+00:00",
+    "to": "2026-11-25T19:46:03.000107+00:00",
+    "sla_violation_s": 0,
+    "p95_median_ms": 110.8,
+    "p95_max_ms": 128.5,
+    "served_rps_mean": 27.5,
+    "errors_5xx_mean": 0.0,
+    "web_worker_hours": 0.0,
+    "web_worker_usd": 0.0,
+    "first_web_worker_sample": null,
+    "actions": {
+     "pod_changes": 1,
+     "pods_max": 4,
+     "pods_min": 3,
+     "worker_changes": 1,
+     "threshold_scale_events": 0
+    }
+   },
+   "agent_actions": {
+    "scale_pods success": 1
+   }
+  }
+ }
+}

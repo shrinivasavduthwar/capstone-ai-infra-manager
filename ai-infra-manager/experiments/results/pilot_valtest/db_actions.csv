@@ -1,0 +1,12 @@
+id,ts,action,params,requested_by,mode,status,verified,message
+9513,2026-11-25 19:07:29.281235+00,scale_nodes,"{""delta"": -1, ""instance_id"": ""i-0948f586a34331cf5""}",teardown,autonomous,success,f,"teardown (cooldown not applied): i-0948f586a34331cf5: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+9514,2026-11-25 19:27:19.29336+00,scale_nodes,"{""delta"": 1}",experiment,autonomous,success,f,ASG desired 1 -> 2
+9515,2026-11-25 19:36:19.213114+00,scale_nodes,"{""delta"": -1, ""instance_id"": ""i-0b0ebf3825f571eae""}",teardown,autonomous,success,f,"teardown (cooldown not applied): i-0b0ebf3825f571eae: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+9516,2026-11-25 19:36:48.261276+00,scale_pods,"{""replicas"": 4}",agent,autonomous,success,t,scaled web 3 -> 4 replicas
+9517,2026-11-25 19:46:28.308508+00,scale_nodes,"{""delta"": -1, ""instance_id"": ""i-0580ca113bc355d6e""}",teardown,recommend,failed,f,"ForbiddenException: (403)
+Reason: Forbidden
+HTTP response headers: HTTPHeaderDict({'Audit-Id': '85feea16-0906-46bb-b0b2-904881efd794', 'Cache-Control': 'no-cache, private', 'Content-Type': 'application/json', 'X-Content-Type-Options': 'nosniff', 'X-Kubernetes-Pf-Flowschema-Uid': 'b19aaa28-2ffc-4b8c-8c93-1544ccc1f932', 'X-Kubernetes-Pf-Prioritylevel-Uid': '6cfaf7ca-89d3-49c1-b291-2e734b815581', 'Date': 'Wed, 25 Nov 2026 19:46:28 GMT', 'Content-Length': '366'})
+HTTP response body: {""kind"":""Status"",""apiVersion"":""v1"",""metadata"":{},""status"":""Failure"",""message"":""pods \""locust-66f65d5d69-8rkhv\"" is forbidden: User \""system:serviceaccount:ai-manager:ai-manager-planb\"" cannot create resource \""pods/eviction\"" in API group \""\"" in the namespace \""loadgen\"""",""reason"":""Forbidden"",""details"":{""name"":""locust-66f65d5d69-8rkhv"",""kind"":""pods""},""code"":403}
+
+"
+9518,2026-11-25 19:47:59.870819+00,scale_nodes,"{""delta"": -1, ""instance_id"": ""i-0580ca113bc355d6e""}",teardown,recommend,success,f,"teardown (cooldown not applied): i-0580ca113bc355d6e: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 1 -> 0"

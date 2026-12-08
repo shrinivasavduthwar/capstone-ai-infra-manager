@@ -1,0 +1,15 @@
+id,ts,action,params,requested_by,mode,status,verified,message
+6552,2026-11-22 19:47:06.785896+00,scale_nodes,"{""delta"": 1}",experiment,autonomous,success,f,ASG desired 1 -> 2
+6553,2026-11-22 20:56:58.58616+00,scale_nodes,"{""delta"": -1, ""instance_id"": ""i-0f874756ece64886b""}",teardown,autonomous,success,f,"teardown (cooldown not applied): i-0f874756ece64886b: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+6554,2026-11-22 23:01:57.422167+00,scale_nodes,"{""delta"": -1, ""instance_id"": ""i-03eaded25efe5c4a2""}",teardown,autonomous,success,f,"teardown (cooldown not applied): i-03eaded25efe5c4a2: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+6555,2026-11-23 01:06:57.551149+00,scale_nodes,"{""delta"": -1, ""instance_id"": ""i-0b191cc0d061f50c9""}",teardown,autonomous,success,f,"teardown (cooldown not applied): i-0b191cc0d061f50c9: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+6556,2026-11-23 01:07:12.830218+00,scale_pods,"{""replicas"": 4}",agent,autonomous,success,t,scaled web 3 -> 4 replicas
+6557,2026-11-23 01:20:07.877708+00,scale_nodes,"{""delta"": 1}",agent,autonomous,success,t,ASG desired 1 -> 2
+6558,2026-11-23 01:21:07.447152+00,scale_pods,"{""replicas"": 8}",agent,autonomous,success,t,scaled web 4 -> 8 replicas
+6559,2026-11-23 02:04:38.089137+00,scale_nodes,"{""delta"": -1}",agent,autonomous,success,t,"i-061b9d78552da80e8: drained, terminated in ASG (desired -1), Node object deleted; ASG desired 2 -> 1"
+6560,2026-11-23 02:07:04.423103+00,scale_nodes,"{""delta"": -1, ""instance_id"": ""i-022491c3f6ff26994""}",teardown,recommend,failed,f,"ForbiddenException: (403)
+Reason: Forbidden
+HTTP response headers: HTTPHeaderDict({'Audit-Id': '1d2e4e10-4c16-454a-92fc-2c34e382e02c', 'Cache-Control': 'no-cache, private', 'Content-Type': 'application/json', 'X-Content-Type-Options': 'nosniff', 'X-Kubernetes-Pf-Flowschema-Uid': 'b19aaa28-2ffc-4b8c-8c93-1544ccc1f932', 'X-Kubernetes-Pf-Prioritylevel-Uid': '6cfaf7ca-89d3-49c1-b291-2e734b815581', 'Date': 'Mon, 23 Nov 2026 02:07:04 GMT', 'Content-Length': '387'})
+HTTP response body: {""kind"":""Status"",""apiVersion"":""v1"",""metadata"":{},""status"":""Failure"",""message"":""pods \""ai-manager-loop-5b7665fb5c-jwtqp\"" is forbidden: User \""system:serviceaccount:ai-manager:ai-manager-planb\"" cannot create resource \""pods/eviction\"" in API group \""\"" in the namespace \""ai-manager\"""",""reason"":""Forbidden"",""details"":{""name"":""ai-manager-loop-5b7665fb5c-jwtqp"",""kind"":""pods""},""code"":403}
+
+"

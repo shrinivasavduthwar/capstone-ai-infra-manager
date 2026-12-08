@@ -1,0 +1,71 @@
+{
+ "price_worker_usd_per_hour": 0.0923,
+ "methods": {
+  "a": {
+   "samples": 240,
+   "from": "2026-11-22T20:57:06.257097+00:00",
+   "to": "2026-11-22T21:56:42.000104+00:00",
+   "sla_violation_s": 45,
+   "p95_median_ms": 121.3,
+   "p95_max_ms": 455.7,
+   "served_rps_mean": 123.2,
+   "errors_5xx_mean": 0.0,
+   "web_worker_hours": 0.708,
+   "web_worker_usd": 0.0654,
+   "first_web_worker_sample": "2026-11-22T20:57:06.257097+00:00",
+   "actions": {
+    "pod_changes": 8,
+    "pods_max": 10,
+    "pods_min": 3,
+    "worker_changes": 2,
+    "threshold_scale_events": 7
+   },
+   "agent_actions": {}
+  },
+  "b": {
+   "samples": 240,
+   "from": "2026-11-22T23:02:05.165487+00:00",
+   "to": "2026-11-23T00:01:42.000112+00:00",
+   "sla_violation_s": 0,
+   "p95_median_ms": 123.3,
+   "p95_max_ms": 193.7,
+   "served_rps_mean": 123.1,
+   "errors_5xx_mean": 0.0,
+   "web_worker_hours": 0.696,
+   "web_worker_usd": 0.0642,
+   "first_web_worker_sample": "2026-11-22T23:02:05.165487+00:00",
+   "actions": {
+    "pod_changes": 8,
+    "pods_max": 10,
+    "pods_min": 3,
+    "worker_changes": 2,
+    "threshold_scale_events": 0
+   },
+   "agent_actions": {
+    "scale_nodes success": 2,
+    "scale_pods success": 2
+   }
+  },
+  "c": {
+   "samples": 240,
+   "from": "2026-11-23T01:07:04.292338+00:00",
+   "to": "2026-11-23T02:06:42.000112+00:00",
+   "sla_violation_s": 0,
+   "p95_median_ms": 133.3,
+   "p95_max_ms": 241.1,
+   "served_rps_mean": 123.1,
+   "errors_5xx_mean": 0.0,
+   "web_worker_hours": 0.767,
+   "web_worker_usd": 0.0708,
+   "first_web_worker_sample": "2026-11-23T01:07:04.292338+00:00",
+   "actions": {
+    "pod_changes": 3,
+    "pods_max": 8,
+    "pods_min": 3,
+    "worker_changes": 3,
+    "threshold_scale_events": 0
+   },
+   "agent_actions": {}
+  }
+ }
+}
