@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Gentle, steady TEST traffic so the dashboard's Live view shows real measured traffic (demo).
 #
-#   ./scripts/demo_traffic.sh start [RPS] [HOURS]   default 30 req/s, auto-stop after 4 h; RPS is capped at 60
+#   ./scripts/demo_traffic.sh start [RPS] [HOURS]   default 30 req/s, auto-stop after 4 h (max 13); RPS is capped at 60
 #   ./scripts/demo_traffic.sh status
 #   ./scripts/demo_traffic.sh stop
 #
@@ -28,7 +28,7 @@ running_pid() { [[ -f $PIDFILE ]] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null && 
 start() {
   local rps=${1:-30} hours=${2:-4}
   [[ $rps =~ ^[0-9]+$ ]] && (( rps >= 1 && rps <= MAX_RPS )) || { echo "RPS must be 1..$MAX_RPS (got '$rps')" >&2; exit 2; }
-  [[ $hours =~ ^[0-9]+$ ]] && (( hours >= 1 && hours <= 12 )) || { echo "HOURS must be 1..12 (got '$hours')" >&2; exit 2; }
+  [[ $hours =~ ^[0-9]+$ ]] && (( hours >= 1 && hours <= 13 )) || { echo "HOURS must be 1..13 (got '$hours')" >&2; exit 2; }
   if kc -n $NS get deploy $NAME >/dev/null 2>&1; then
     echo "already running (deployment $NS/$NAME); use: $0 status | stop"; exit 0
   fi
